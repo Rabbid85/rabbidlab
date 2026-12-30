@@ -274,7 +274,18 @@
 <script src="Assets/watch-window.js" defer></script>
 <script src="Assets/netblock.js" defer></script>
 <script src="Assets/recovery.js" defer></script>
-<script src="Assets/gpo.js" defer></script>
+<script src="Assets/gpo-data.js" defer></script>
+<script src="Assets/gpo-login.js" defer></script>
+<script src="Assets/gpo-gpmc.js" defer></script>
+<script src="Assets/gpo-lists.js" defer></script>
+<script src="Assets/gpo-windows.js" defer></script>
+<script src="Assets/gpo-commands.js" defer></script>
+<script src="Assets/gpo-menu.js" defer></script>
+<script src="Assets/gpo-panel.js" defer></script>
+<script src="Assets/gpo-page.js" defer></script>
+<script src="Assets/gpo-trustees.js" defer></script>
+<script src="Assets/gpo-devices.js" defer></script>
+<script src="Assets/gpo-home.js" defer></script>
 <script src="Assets/network-address.js" defer></script>
 <script src="Assets/network-words.js" defer></script>
 <script src="Assets/network-data.js" defer></script>
@@ -1595,12 +1606,12 @@
   </div>
   </section>
 
-  <!-- Group Policy: GPOs, links, WMI filters and backups, laid out like Active Directory with its own top and list (gpo.js). -->
+  <!-- Group Policy: GPOs, links, WMI filters and backups, laid out like Active Directory with its own top and list (gpo-page.js). -->
   <section class="page home dir-top people-page dir-page gpo-page" id="page-gpo" data-page="gpo" data-title="Group Policy" hidden>
     <header class="ptop" id="gpo-top">
       <h1>Group Policy</h1>
       <div class="ptop-nums" id="gpo-stats"></div>
-      <!-- The commands at the right end: what each list makes (gpo.js draws them). -->
+      <!-- The commands at the right end: what each list makes (gpo-page.js draws them). -->
       <div class="cmdbar tl-cmds" id="gpo-cmdbar" role="toolbar" aria-label="Group Policy"><span class="cmd-set" id="gpo-cmd"></span></div>
     </header>
     <div class="dir-area">
@@ -3110,7 +3121,7 @@
   <div class="dialog-foot"><button type="button" id="idle-out">Sign out</button><button type="button" class="primary" id="idle-stay" autofocus>Stay signed in</button></div>
 </dialog>
 
-<!-- Group Policy: the single dialog its changes use (gpo.js fills the form), the domain admin login for a change the service account can't make (never stored), and the Actions menu. -->
+<!-- Group Policy: the single dialog its changes use (gpo-windows.js fills the form), the domain admin login for a change the service account can't make (never stored), and the Actions menu. -->
 <dialog class="dialog" id="gpo-dialog" aria-labelledby="gpo-d-title">
   <h2 id="gpo-d-title"></h2>
   <p class="dialog-lead" id="gpo-d-lead"></p>
@@ -3125,7 +3136,7 @@
     <label for="gpo-l-user">Username</label><input id="gpo-l-user" autocomplete="username" spellcheck="false" placeholder="CONTOSO\administrator">
     <label for="gpo-l-password">Password</label><input id="gpo-l-password" type="password" autocomplete="current-password">
   </div>
-  <p class="hint">These credentials are used for this change and any others in the next 15 minutes, then cleared. They are held in this tab only and are never stored.</p>
+  <p class="hint">These credentials are used for this change only, then cleared. They are never stored.</p>
   <p class="hint problem" id="gpo-l-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="gpo-l-cancel">Cancel</button><button type="button" class="primary" id="gpo-l-go">Sign in</button></div>
 </dialog>

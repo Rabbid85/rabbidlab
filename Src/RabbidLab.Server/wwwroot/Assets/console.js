@@ -1,5 +1,19 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.656', [
+    'The code of Group Policy is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
+    'A GPO whose settings cannot be read says why. It used to ask the server again and again without saying anything.',
+    'Blocking inheritance on several OUs, or deleting several WMI filters, asks for the domain admin login once instead of once for each.',
+    'Cancelling that login no longer says the GPOs were deleted. If some changes were already made, the page shows them.',
+    'Linking several GPOs says how many links could not be created.',
+    'Blocking inheritance with only the domain selected asks you to select an OU.',
+    'After opening a GPO from a WMI filter, WMI filters in the menu works again.',
+    'One damaged WMI filter in Active Directory no longer breaks the whole page.',
+    'The activity log shows the name of a WMI filter, not its ID.',
+    'The login window says how long the credentials are used: for this change only. It used to say 15 minutes, which was never true.',
+    'The list of who made each backup is saved safely, so a crash cannot lose it.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.655', [
     'The code of Network is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
     'A device is only called a smart device when the vendor really makes them. Anything made by a company with Engineering or Manufacturing in its name was one, because of the word ring.',
@@ -2419,6 +2433,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.656': ['2026-12-29', 'fix', 'Group Policy asks for a login once', 'gpologin.jpg'],
   '1.1.655': ['2026-12-29', 'fix', 'Network recognizes devices better', 'networktypes.jpg'],
   '1.1.654': ['2026-12-29', 'fix', 'The org chart opens with two managers in a loop', 'orgchart.jpg'],
   '1.1.653': ['2026-12-29', 'feature', 'Sensors shows the whole device', 'sensordevices.jpg'],

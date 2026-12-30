@@ -171,10 +171,10 @@ public sealed partial class DirectoryTools
                 return gpo;
             }
 
-            await Taken(ldap, ClientGpoName, null, stop);
+            await RefuseTakenGpoName(ldap, ClientGpoName, null, stop);
         }
 
-        return await Gpm(login, target => Gpmc.Create(target, ClientGpoName, stop), stop);
+        return await RunGpmc(login, target => Gpmc.Create(target, ClientGpoName), stop);
     }
 
     private async Task WriteClientGpo(GpoFiles files, ClientInstaller installer, CancellationToken stop)

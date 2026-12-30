@@ -1,18 +1,18 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Security;
 using System.Text;
 using Microsoft.Win32;
 
 namespace RabbidLab.Server;
 
-/// <summary>Installs Group Policy Management on this server as SYSTEM with the right command for the OS: the GPMC feature on Windows Server, the RSAT capability on Windows 10 and 11. Fixed commands only. Runs in the background while the page polls; the result goes to the activity log.</summary>
+/// <summary>installs Group Policy Management on this server. It runs in the background and the page keeps asking how far it is</summary>
 public sealed class GpmcSetup(ActivityLog log)
 {
-    /// <summary>Restart: Windows installed it and wants a restart before it works.</summary>
-    public sealed record View(bool Here, bool Can, string Command, bool Running, bool? Ok, string? Output, DateTime? Started, DateTime? Finished, string Machine,
-        int? Percent, bool Restart);
+    private const int LongestOutput = 4000;
+    private const int LongestLogDetail = 500;
 
-    /// <summary>How a run ended: whether Windows said it installed, whether it wants a restart, and what it wrote.</summary>
-    public sealed record Ended(bool Ok, bool Restart, string Text);
+    private static readonly TimeSpan TimeLimit = TimeSpan.FromMinutes(30);
 
     private readonly Lock gate = new();
     private Task? running;
@@ -23,32 +23,67 @@ public sealed class GpmcSetup(ActivityLog log)
     private DateTime? started;
     private DateTime? finished;
 
-    /// <summary>Windows Server installs it as a feature; Windows 10 and 11 as an optional capability from Windows Update.</summary>
+    /// <summary>Restart is when it's installed but Windows wants one before it works</summary>
+    public sealed record View(
+        bool Here,
+        bool Can,
+        string Command,
+        bool Running,
+        bool? Ok,
+        string? Output,
+        DateTime? Started,
+        DateTime? Finished,
+        string Machine,
+        int? Percent,
+        bool Restart);
+
+    /// <summary>Text is whatever the command wrote</summary>
+    public sealed record Ended(bool Ok, bool Restart, string Text);
+
+    /// <summary>a feature on Windows Server, on Windows 10 and 11 it comes from Windows Update</summary>
     public static string Command => IsServer()
         ? "Install-WindowsFeature -Name GPMC"
         : "Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0";
 
     public static bool Can => OperatingSystem.IsWindows() && !Product.InContainer;
 
+    private bool IsRunning => running is { IsCompleted: false };
+
     public View Now(bool here)
     {
         lock (gate)
         {
-            var busy = running is { IsCompleted: false };
-            return new View(here, Can, Command, busy, ok, output, started, finished, Environment.MachineName, busy ? percent : null, ok == true && restart && !here);
+            return new View(
+                Here: here,
+                Can: Can,
+                Command: Command,
+                Running: IsRunning,
+                Ok: ok,
+                Output: output,
+                Started: started,
+                Finished: finished,
+                Machine: Environment.MachineName,
+                Percent: IsRunning ? percent : null,
+                Restart: ok == true && restart && !here);
         }
     }
 
-    /// <summary>Starts it; false when it's already running.</summary>
+    /// <summary>false when it's already running</summary>
     public bool Start(string by, string? from)
     {
         lock (gate)
         {
-            if (running is { IsCompleted: false })
+            if (IsRunning)
             {
                 return false;
             }
-            (ok, restart, percent, output, started, finished) = (null, false, null, null, DateTime.UtcNow, null);
+
+            ok = null;
+            restart = false;
+            percent = null;
+            output = null;
+            started = DateTime.UtcNow;
+            finished = null;
             running = Task.Run(() => Run(by, from));
             return true;
         }
@@ -57,28 +92,56 @@ public sealed class GpmcSetup(ActivityLog log)
     private async Task Run(string by, string? from)
     {
         var command = Command;
-        Ended ended;
-        try
-        {
-            ended = await Install(command, p => { lock (gate) { percent = p; } }, TimeSpan.FromMinutes(30));
-        }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException or IOException)
-        {
-            ended = new Ended(false, false, e.Message);
-        }
-        var text = ended.Text;
+        var ended = await TryInstall(command);
         lock (gate)
         {
-            (ok, restart, output, finished) = (ended.Ok, ended.Restart, text.Length > 4000 ? text[^4000..] : text, DateTime.UtcNow);
+            ok = ended.Ok;
+            restart = ended.Restart;
+            output = LastPart(ended.Text, LongestOutput);
+            finished = DateTime.UtcNow;
         }
-        var summary = !ended.Ok ? "Could not install Group Policy Management on this server"
-            : ended.Restart ? "Installed Group Policy Management on this server. Restart required"
-            : "Installed Group Policy Management on this server";
-        log.Record(by, from, "users", "gpo.gpmc", summary, ended.Ok ? "ok" : "failed", $"{command}{(text.Length > 0 ? $": {(text.Length > 500 ? text[^500..] : text)}" : "")}");
+
+        var detail = ended.Text.Length > 0 ? $"{command}: {LastPart(ended.Text, LongestLogDetail)}" : command;
+        log.Record(by, from, "users", "gpo.gpmc", Summary(ended), ended.Ok ? "ok" : "failed", detail);
     }
 
-    /// <summary>Runs the command in its own runspace so progress can be read: a PCT line per new percentage, then one RESULT line (success, restart needed). A warning is reported but isn't a failure.</summary>
-    internal static string Script(string command) => $$"""
+    private async Task<Ended> TryInstall(string command)
+    {
+        try
+        {
+            return await Install(command, SetPercent, TimeLimit);
+        }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception or TimeoutException or IOException)
+        {
+            return new Ended(false, false, e.Message);
+        }
+    }
+
+    private void SetPercent(int value)
+    {
+        lock (gate)
+        {
+            percent = value;
+        }
+    }
+
+    // the end says what went wrong
+    private static string LastPart(string text, int longest) => text.Length > longest ? text[^longest..] : text;
+
+    private static string Summary(Ended ended)
+    {
+        if (!ended.Ok)
+        {
+            return "Could not install Group Policy Management on this server";
+        }
+
+        return ended.Restart
+            ? "Installed Group Policy Management on this server. Restart required"
+            : "Installed Group Policy Management on this server";
+    }
+
+    // in its own runspace, or its progress can't be read. Writes a PCT line for each new percentage and RESULT at the end
+    private static string Script(string command) => $$"""
         $ErrorActionPreference = 'Stop'
         $ps = [powershell]::Create()
         [void]$ps.AddScript({{DeviceScripts.Quote(command)}})
@@ -86,69 +149,92 @@ public sealed class GpmcSetup(ActivityLog log)
         $run = $ps.BeginInvoke()
         while (-not $run.IsCompleted) {
             Start-Sleep -Milliseconds 400
-            $n = $ps.Streams.Progress.Count
-            if ($n) {
-                $p = $ps.Streams.Progress[$n - 1].PercentComplete
-                if ($p -gt $seen -and $p -le 100) { $seen = $p; "PCT $p" }
+            $count = $ps.Streams.Progress.Count
+            if ($count) {
+                $percent = $ps.Streams.Progress[$count - 1].PercentComplete
+                if ($percent -gt $seen -and $percent -le 100) {
+                    $seen = $percent
+                    "PCT $percent"
+                }
             }
         }
-        $r = @($ps.EndInvoke($run)) | Select-Object -Last 1
-        foreach ($w in $ps.Streams.Warning) { "$w" }
+        $result = @($ps.EndInvoke($run)) | Select-Object -Last 1
+        foreach ($warning in $ps.Streams.Warning) { "$warning" }
         if ($ps.Streams.Error.Count) {
-            foreach ($e in $ps.Streams.Error) { [Console]::Error.WriteLine("$e") }
+            foreach ($problem in $ps.Streams.Error) { [Console]::Error.WriteLine("$problem") }
             exit 1
         }
-        $worked = $null -eq $r -or $null -eq $r.Success -or [bool]$r.Success
-        $restart = $null -ne $r -and "$($r.RestartNeeded)" -in 'Yes', 'True'
+        $worked = $null -eq $result -or $null -eq $result.Success -or [bool]$result.Success
+        $restart = $null -ne $result -and "$($result.RestartNeeded)" -in 'Yes', 'True'
         "RESULT $worked $restart"
         if (-not $worked) { exit 1 }
         """;
 
-    /// <summary>Runs the command with Windows PowerShell and says how it ended; percent hears each new percentage.</summary>
+    /// <summary>percent gets every new percentage</summary>
     public static async Task<Ended> Install(string command, Action<int> percent, TimeSpan limit)
     {
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(Script(command)));
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}")
-        { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        using var p = Process.Start(start) ?? throw new InvalidOperationException("PowerShell did not start.");
-        var said = new StringBuilder();
-        bool? worked = null;
-        var restart = false;
-        var reading = Task.Run(async () =>
+        using var process = Process.Start(PowerShell(Script(command))) ?? throw new InvalidOperationException("PowerShell did not start.");
+        var reading = ReadOutput(process.StandardOutput, percent);
+        var errors = process.StandardError.ReadToEndAsync();
+        await WaitForExit(process, limit);
+
+        var ended = await reading;
+        var text = $"{ended.Text}\n{(await errors).Trim()}".Trim();
+        return new Ended(process.ExitCode == 0 && ended.Ok, ended.Restart, text);
+    }
+
+    private static ProcessStartInfo PowerShell(string script)
+    {
+        var path = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        return new ProcessStartInfo(path, $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}")
         {
-            while (await p.StandardOutput.ReadLineAsync() is { } line)
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+    }
+
+    // Ok stays false when there was no RESULT line
+    private static async Task<Ended> ReadOutput(StreamReader output, Action<int> percent)
+    {
+        var text = new StringBuilder();
+        var isInstalled = false;
+        var needsRestart = false;
+        while (await output.ReadLineAsync() is { } line)
+        {
+            var parts = line.Split(' ');
+            if (parts is ["PCT", var number] && int.TryParse(number, out var value))
             {
-                var parts = line.Split(' ');
-                if (parts is ["PCT", var n] && int.TryParse(n, out var at))
-                {
-                    percent(at);
-                }
-                else if (parts is ["RESULT", var w, var r])
-                {
-                    (worked, restart) = (w == "True", r == "True");
-                }
-                else if (line.Trim().Length > 0)
-                {
-                    said.AppendLine(line.Trim());
-                }
+                percent(value);
             }
-        });
-        var errors = p.StandardError.ReadToEndAsync();
+            else if (parts is ["RESULT", var worked, var restart])
+            {
+                isInstalled = worked == "True";
+                needsRestart = restart == "True";
+            }
+            else if (line.Trim().Length > 0)
+            {
+                text.AppendLine(line.Trim());
+            }
+        }
+
+        return new Ended(isInstalled, needsRestart, text.ToString().Trim());
+    }
+
+    private static async Task WaitForExit(Process process, TimeSpan limit)
+    {
         using var stop = new CancellationTokenSource(limit);
         try
         {
-            await p.WaitForExitAsync(stop.Token);
+            await process.WaitForExitAsync(stop.Token);
         }
         catch (OperationCanceledException)
         {
-            p.Kill(entireProcessTree: true);
+            process.Kill(entireProcessTree: true);
             throw new TimeoutException($"The installation timed out after {limit.TotalMinutes:0} minutes and was stopped.");
         }
-        await reading;
-        var err = (await errors).Trim();
-        var text = $"{said.ToString().Trim()}\n{err}".Trim();
-        return new Ended(p.ExitCode == 0 && worked == true, restart, text);
     }
 
     private static bool IsServer()
@@ -157,12 +243,14 @@ public sealed class GpmcSetup(ActivityLog log)
         {
             return false;
         }
+
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
-            return (key?.GetValue("InstallationType") as string)?.StartsWith("Server", StringComparison.OrdinalIgnoreCase) == true;
+            var type = key?.GetValue("InstallationType") as string;
+            return type?.StartsWith("Server", StringComparison.OrdinalIgnoreCase) == true;
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
         {
             return false;
         }

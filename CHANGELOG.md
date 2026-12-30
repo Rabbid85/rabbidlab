@@ -2,6 +2,21 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.656 (2026-12-29)
+
+- The code of Group Policy is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.
+- A GPO whose settings cannot be read says why. It used to ask the server again and again without saying anything.
+- Blocking inheritance on several OUs, or deleting several WMI filters, asks for the domain admin login once instead of once for each.
+- Cancelling that login no longer says the GPOs were deleted. If some changes were already made, the page shows them.
+- Linking several GPOs says how many links could not be created.
+- Blocking inheritance with only the domain selected asks you to select an OU.
+- After opening a GPO from a WMI filter, WMI filters in the menu works again.
+- One damaged WMI filter in Active Directory no longer breaks the whole page.
+- The activity log shows the name of a WMI filter, not its ID.
+- The login window says how long the credentials are used: for this change only. It used to say 15 minutes, which was never true.
+- The list of who made each backup is saved safely, so a crash cannot lose it.
+- There is no new client in this version.
+
 ## 1.1.655 (2026-12-29)
 
 - The code of Network is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.

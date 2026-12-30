@@ -435,7 +435,7 @@
     every: 60000, // it all comes from AD
   };
 
-  // gpo.js just installed it
+  // gpo-gpmc.js just installed it
   document.addEventListener('rabbidlab:gpmc', () => {
     if (deployment || isOpen()) {
       deployment = null;

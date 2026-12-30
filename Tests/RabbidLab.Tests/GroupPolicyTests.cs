@@ -16,7 +16,7 @@ public sealed class GroupPolicyTests : IDisposable
     private const string Drives = "{AAAAAAAA-0000-0000-0000-000000000002}";
     private const string Spare = "{AAAAAAAA-0000-0000-0000-000000000003}";
     private const string Win11 = "{FFFFFFFF-0000-0000-0000-000000000001}";
-    private static readonly GpoLogin None = new(null, null);
+    private static readonly GpoLogin None = GpoLogin.None;
     private static readonly CancellationToken Stop = CancellationToken.None;
 
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-gpo-" + Guid.NewGuid().ToString("N"));
@@ -94,6 +94,9 @@ public sealed class GroupPolicyTests : IDisposable
         Assert.Equal(new List<(string, string)> { (@"root\CIMv2", "SELECT * FROM Win32_Battery"), (@"root\CIMv2", "SELECT 1") }, two);
         Assert.Single(WmiQueries.Parse(@"1;3;10;12;WQL;root\CIMv2;SELECT a; b;"));
         Assert.Empty(WmiQueries.Parse("not a filter"));
+        Assert.Empty(WmiQueries.Parse("1;3;-10;-8;WQL;root;SELECT 1;"));
+        Assert.Empty(WmiQueries.Parse("1;3;2147483647;2147483647;WQL;root;SELECT 1;"));
+        Assert.Single(WmiQueries.Parse(@"2;3;10;8;WQL;root\CIMv2;SELECT 1"));
         Assert.Equal(new DateTime(2021, 11, 25, 6, 29, 7, DateTimeKind.Utc), WmiQueries.Date("20211125062907.000000-000"));
     }
 
@@ -144,8 +147,8 @@ public sealed class GroupPolicyTests : IDisposable
         await tools.RenameGpo(Spare, "Test - kept", None, Stop);
         await tools.SetGpoStatus(Ddp, computer: false, user: true, None, Stop);
         await tools.SetBlocked(Lab, false, None, Stop);
-        await tools.SetGpoWmi(Ddp, Win11, None, Stop);
-        await tools.SetGpoWmi(Firewall, "", None, Stop);
+        Assert.Equal("Windows 11 only", await tools.SetGpoWmi(Ddp, Win11, None, Stop));
+        Assert.Null(await tools.SetGpoWmi(Firewall, "", None, Stop));
 
         string Value(string attribute) => (string) ad.Mods.Last(m => m.Mod.Attribute == attribute && m.Mod.Values.Length > 0).Mod.Values[0];
         Assert.Equal("Test - kept", Value("displayName"));
@@ -162,17 +165,17 @@ public sealed class GroupPolicyTests : IDisposable
     public async Task WMI_filters_are_made_changed_and_only_deleted_when_nothing_uses_them()
     {
         await Connect();
-        var id = await tools.SaveWmiFilter(null, "Laptops", "Anything with a battery", "SELECT *\r\n  FROM Win32_Battery", null, None, "awiles", Stop);
+        var id = await tools.SaveWmiFilter(new WmiFilterEdit(null, "Laptops", "Anything with a battery", "SELECT *\r\n  FROM Win32_Battery", null), None, "awiles", Stop);
         var added = ad.Rows.Single(r => r.Dn == $"CN={id},{Som}");
         Assert.Equal(@"1;3;10;27;WQL;root\CIMv2;SELECT * FROM Win32_Battery;", added.Values["msWMI-Parm2"][0]);
         Assert.Equal("awiles", added.Values["msWMI-Author"][0]);
 
-        await tools.SaveWmiFilter(Win11, "Windows 11", null, "SELECT * FROM Win32_OperatingSystem", null, None, "awiles", Stop);
+        await tools.SaveWmiFilter(new WmiFilterEdit(Win11, "Windows 11", null, "SELECT * FROM Win32_OperatingSystem", null), None, "awiles", Stop);
         Assert.Contains(ad.Mods, m => m.Mod.Attribute == "msWMI-Name" && (string) m.Mod.Values[0] == "Windows 11");
 
-        Assert.Contains("WMI filter named laptops already exists", (await Assert.ThrowsAsync<ToolProblem>(() => tools.SaveWmiFilter(null, "laptops", null, "SELECT 1 FROM X", null, None, "awiles", Stop))).Message);
-        await Assert.ThrowsAsync<ToolProblem>(() => tools.SaveWmiFilter(null, "Bad", null, "DELETE FROM Win32_Battery", null, None, "awiles", Stop));
-        await Assert.ThrowsAsync<ToolProblem>(() => tools.SaveWmiFilter(null, "Bad", null, "SELECT 1; SELECT 2", null, None, "awiles", Stop));
+        Assert.Contains("WMI filter named laptops already exists", (await Assert.ThrowsAsync<ToolProblem>(() => tools.SaveWmiFilter(new WmiFilterEdit(null, "laptops", null, "SELECT 1 FROM X", null), None, "awiles", Stop))).Message);
+        await Assert.ThrowsAsync<ToolProblem>(() => tools.SaveWmiFilter(new WmiFilterEdit(null, "Bad", null, "DELETE FROM Win32_Battery", null), None, "awiles", Stop));
+        await Assert.ThrowsAsync<ToolProblem>(() => tools.SaveWmiFilter(new WmiFilterEdit(null, "Bad", null, "SELECT 1; SELECT 2", null), None, "awiles", Stop));
         Assert.Contains("C-Firewall uses this filter", (await Assert.ThrowsAsync<ToolProblem>(() => tools.DeleteWmiFilter(Win11, None, Stop))).Message);
         await tools.DeleteWmiFilter(id, None, Stop);
         Assert.DoesNotContain(ad.Rows, r => r.Dn == $"CN={id},{Som}");
@@ -194,9 +197,9 @@ public sealed class GroupPolicyTests : IDisposable
 
         ad.Fail = null;
         gpmc.Deny = true;
-        await Assert.ThrowsAsync<GpoNeedsLogin>(() => tools.NewGpo("C-New", null, null, None, "awiles", Stop));
+        await Assert.ThrowsAsync<GpoNeedsLogin>(() => tools.NewGpo("C-New", null, null, None, Stop));
         gpmc.Deny = false;
-        await tools.NewGpo("C-New", null, null, new GpoLogin("awiles", "right"), "awiles", Stop);
+        await tools.NewGpo("C-New", null, null, new GpoLogin("awiles", "right"), Stop);
         Assert.Equal("awiles@amw.com", gpmc.As);
     }
 
@@ -204,15 +207,15 @@ public sealed class GroupPolicyTests : IDisposable
     public async Task New_GPOs_copies_deletes_and_restores_go_through_Group_Policy_Management()
     {
         await Connect();
-        var (id, warning) = await tools.NewGpo("C-Screen lock", null, Lab, None, "awiles", Stop);
+        var (id, warning) = await tools.NewGpo("C-Screen lock", null, Lab, None, Stop);
         Assert.Null(warning);
         Assert.Equal($"create C-Screen lock", gpmc.Calls[0]);
         Assert.Equal(id, Written(Lab).Last().Gpo);
         Assert.Equal("svc-existing@amw.com", gpmc.As);
 
-        await tools.NewGpo("C-Firewall 2", Firewall, null, None, "awiles", Stop);
+        await tools.NewGpo("C-Firewall 2", Firewall, null, None, Stop);
         Assert.Equal($"copy {Firewall} as C-Firewall 2", gpmc.Calls[1]);
-        Assert.Contains("GPO named c-firewall already exists", (await Assert.ThrowsAsync<ToolProblem>(() => tools.NewGpo("c-firewall", null, null, None, "awiles", Stop))).Message);
+        Assert.Contains("GPO named c-firewall already exists", (await Assert.ThrowsAsync<ToolProblem>(() => tools.NewGpo("c-firewall", null, null, None, Stop))).Message);
 
         // Kept first, then its links go, then the GPO.
         gpmc.Calls.Clear();
@@ -221,6 +224,7 @@ public sealed class GroupPolicyTests : IDisposable
         Assert.Equal([Firewall], Written(Lab).Select(e => e.Gpo));
         var kept = (await tools.GroupPolicy(Stop)).Backups.Single();
         Assert.Equal(("U-Drive maps", "awiles"), (kept.Name, kept.By));
+        Assert.Contains("awiles", await File.ReadAllTextAsync(Path.Combine(data, "gpo-backups.json"), Stop));
         Assert.Contains("required by Windows", (await Assert.ThrowsAsync<ToolProblem>(() => tools.DeleteGpo(Ddp, None, "awiles", Stop))).Message);
 
         // Restoring keeps what it has now too, when it's still there.
@@ -238,7 +242,7 @@ public sealed class GroupPolicyTests : IDisposable
         await Connect();
         tools.Gpmc = new NoGpmc();
 
-        var refused = await Assert.ThrowsAsync<ToolProblem>(() => tools.NewGpo("C-New", null, null, None, "awiles", Stop));
+        var refused = await Assert.ThrowsAsync<ToolProblem>(() => tools.NewGpo("C-New", null, null, None, Stop));
         Assert.Equal(StatusCodes.Status501NotImplemented, refused.Status);
         Assert.Contains("Rsat.GroupPolicy.Management.Tools", refused.Message);
         await Assert.ThrowsAsync<ToolProblem>(() => tools.GpoDetail(Ddp, Stop));
@@ -405,9 +409,9 @@ public sealed class FakeGpmc : IGpmc
 
     public bool Here => true;
 
-    private Task<T> Do<T>(GpmcTarget t, string call, Func<T> result)
+    private Task<T> Do<T>(GpmcTarget target, string call, Func<T> result)
     {
-        As = t.Username;
+        As = target.Username;
         if (Deny)
         {
             return Task.FromException<T>(new GpmcDenied("Access is denied."));
@@ -416,7 +420,7 @@ public sealed class FakeGpmc : IGpmc
         return Task.FromResult(result());
     }
 
-    public Task<string> Report(GpmcTarget t, string gpo, bool html, CancellationToken stop) => Do(t, $"report {gpo}", () =>
+    public Task<string> Report(GpmcTarget target, string gpo, bool isHtml) => Do(target, $"report {gpo}", () =>
     {
         Reports++;
         return Xml;
@@ -425,30 +429,30 @@ public sealed class FakeGpmc : IGpmc
     /// <summary>A GPO it made, for the stand-in Active Directory to have too.</summary>
     public Action<string, string>? Made { get; set; }
 
-    public Task<string> Create(GpmcTarget t, string name, CancellationToken stop) => Do(t, $"create {name}", () =>
+    public Task<string> Create(GpmcTarget target, string name) => Do(target, $"create {name}", () =>
     {
         Made?.Invoke("{CCCCCCCC-0000-0000-0000-000000000001}", name);
         return "{CCCCCCCC-0000-0000-0000-000000000001}";
     });
 
-    public Task<string> Copy(GpmcTarget t, string gpo, string name, CancellationToken stop) => Do(t, $"copy {gpo} as {name}", () =>
+    public Task<string> Copy(GpmcTarget target, string gpo, string name) => Do(target, $"copy {gpo} as {name}", () =>
     {
         Made?.Invoke("{CCCCCCCC-0000-0000-0000-000000000002}", name);
         return "{CCCCCCCC-0000-0000-0000-000000000002}";
     });
 
-    public Task Delete(GpmcTarget t, string gpo, CancellationToken stop) => Do(t, $"delete {gpo}", () => true);
+    public Task Delete(GpmcTarget target, string gpo) => Do(target, $"delete {gpo}", () => true);
 
-    public Task<GpmcBackup> Backup(GpmcTarget t, string gpo, string folder, string comment, CancellationToken stop) => Do(t, $"backup {gpo} {comment}", () =>
+    public Task<GpmcBackup> Backup(GpmcTarget target, string gpo, string folder, string comment) => Do(target, $"backup {gpo} {comment}", () =>
     {
         var b = new GpmcBackup($"{{BBBBBBBB-0000-0000-0000-{kept.Count + 1:D12}}}", gpo, gpo == "{AAAAAAAA-0000-0000-0000-000000000002}" ? "U-Drive maps" : gpo, new DateTime(2026, 11, 15, 21, 4, 0, DateTimeKind.Utc), comment);
         kept.Add(b);
         return b;
     });
 
-    public Task<string> Restore(GpmcTarget t, string folder, string backup, CancellationToken stop) => Do(t, $"restore {backup}", () => kept.First(b => b.Id == backup).Gpo);
+    public Task<string> Restore(GpmcTarget target, string folder, string backup) => Do(target, $"restore {backup}", () => kept.First(b => b.Id == backup).Gpo);
 
-    public Task SetApply(GpmcTarget t, string gpo, string trustee, bool apply, CancellationToken stop) => Do(t, $"apply {gpo} {trustee} {apply}", () => true);
+    public Task SetApply(GpmcTarget target, string gpo, string trustee, bool apply) => Do(target, $"apply {gpo} {trustee} {apply}", () => true);
 
     public IReadOnlyList<GpmcBackup> Backups(string folder) => kept;
 }

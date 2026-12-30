@@ -1,225 +1,339 @@
+using System.Text;
+
 namespace RabbidLab.Server;
 
-/// <summary>Everything a Group Policy change can carry, plus the domain admin login when Rabbid Lab's own account isn't allowed (never stored).</summary>
-public sealed record GpoForm(string? Name = null, string? From = null, string? Link = null, string? Gpo = null, string? Target = null, bool? Computer = null, bool? User = null,
-    string? Filter = null, string? Trustee = null, bool? Apply = null, string? Comment = null, string? Backup = null, bool Add = false, bool Remove = false, bool? Enabled = null,
-    bool? Enforced = null, int? Order = null, bool? Blocked = null, string? Id = null, string? Description = null, string? Query = null, string? Space = null,
-    string? Username = null, string? Password = null)
+/// <summary>whatever a change needs, plus a domain admin login when the service account isn't allowed</summary>
+public sealed record GpoForm(
+    string? Name = null,
+    string? From = null,
+    string? Link = null,
+    string? Gpo = null,
+    string? Target = null,
+    bool? Computer = null,
+    bool? User = null,
+    string? Filter = null,
+    string? Trustee = null,
+    bool? Apply = null,
+    string? Comment = null,
+    string? Backup = null,
+    bool Add = false,
+    bool Remove = false,
+    bool? Enabled = null,
+    bool? Enforced = null,
+    int? Order = null,
+    bool? Blocked = null,
+    string? Id = null,
+    string? Description = null,
+    string? Query = null,
+    string? Space = null,
+    string? Username = null,
+    string? Password = null)
 {
     public GpoLogin Login => new(Username, Password);
 }
 
-/// <summary>Group Policy API: GPOs, links, WMI filters, backups. Viewing needs gpo.view; each change needs its permission and a confirmed session, and is logged. A change the service account can't make returns login: true and the page asks for a domain admin login.</summary>
 public static class GroupPolicyApi
 {
     public static void MapGroupPolicyApi(this WebApplication app)
     {
-        app.MapGet("/api/gpo", (HttpContext context, IGroupPolicy gp) => Gpo(context, Permissions.GpoView, async () =>
-            Results.Ok(await gp.GroupPolicy(context.RequestAborted)), change: false));
+        app.MapGet("/api/gpo", ReadAll);
+        app.MapGet("/api/gpo/{id}", Read);
+        app.MapGet("/api/gpo/{id}/report", ReadReport);
 
-        app.MapGet("/api/gpo/{id}", (string id, HttpContext context, IGroupPolicy gp) => Gpo(context, Permissions.GpoView, async () =>
-            Results.Ok(await gp.GpoDetail(id, context.RequestAborted)), change: false));
+        app.MapPost("/api/gpo", Create);
+        app.MapPost("/api/gpo/{id}/rename", Rename);
+        app.MapPost("/api/gpo/{id}/status", SetStatus);
+        app.MapPost("/api/gpo/{id}/wmi", SetWmiFilter);
+        app.MapPost("/api/gpo/{id}/apply", SetApply);
+        app.MapPost("/api/gpo/{id}/delete", Delete);
+        app.MapPost("/api/gpo/{id}/backup", Backup);
 
-        // The settings report, as Group Policy Management saves it.
-        app.MapGet("/api/gpo/{id}/report", (string id, HttpContext context, IGroupPolicy gp) => Gpo(context, Permissions.GpoView, async () =>
+        app.MapPost("/api/gpo/backup-all", BackupAll);
+        app.MapPost("/api/gpo/restore", Restore);
+        app.MapPost("/api/gpo/link", Link);
+        app.MapPost("/api/gpo/block", Block);
+        app.MapPost("/api/gpo/wmi-filters", SaveWmiFilter);
+        app.MapPost("/api/gpo/wmi-filters/{id}/delete", DeleteWmiFilter);
+
+        app.MapGet("/api/gpo/gpmc", ReadGpmc);
+        app.MapPost("/api/gpo/gpmc/install", InstallGpmc);
+
+        app.MapClientDeployApi();
+    }
+
+    internal static Task<IResult> View(HttpContext context, Func<Task<IResult>> work) =>
+        UsersApi.Try(context, Permissions.GpoView, work, change: false);
+
+    /// <summary>login tells the page to ask for a domain admin</summary>
+    internal static Task<IResult> Change(HttpContext context, string permission, Func<Task<IResult>> work) =>
+        UsersApi.Try(
+            context,
+            permission,
+            async () =>
+            {
+                try
+                {
+                    return await work();
+                }
+                catch (GpoNeedsLogin e)
+                {
+                    return Results.Json(new { error = e.Message, login = true }, statusCode: StatusCodes.Status403Forbidden);
+                }
+            },
+            confirm: true);
+
+    internal static IResult Bad(string problem) => Results.BadRequest(new { error = problem });
+
+    private static IResult Done() => Results.Ok(new { });
+
+    private static Task<IResult> ReadAll(HttpContext context, IGroupPolicy policies) =>
+        View(context, async () => Results.Ok(await policies.GroupPolicy(context.RequestAborted)));
+
+    private static Task<IResult> Read(string id, HttpContext context, IGroupPolicy policies) =>
+        View(context, async () => Results.Ok(await policies.GpoDetail(id, context.RequestAborted)));
+
+    private static Task<IResult> ReadReport(string id, HttpContext context, IGroupPolicy policies) =>
+        View(context, async () =>
         {
-            var (html, name) = await gp.GpoReport(id, context.RequestAborted);
-            var file = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
-            return Results.File(System.Text.Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8", $"{file}.html");
-        }, change: false));
+            var (html, name) = await policies.GpoReport(id, context.RequestAborted);
+            var fileName = string.Join('-', name.Split(Path.GetInvalidFileNameChars()));
+            return Results.File(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8", $"{fileName}.html");
+        });
 
-        app.MapPost("/api/gpo", (GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
+    private static Task<IResult> Create(GpoForm form, HttpContext context, IGroupPolicy policies, ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
         {
-            var (id, warning) = await gp.NewGpo(form.Name ?? "", form.From, form.Link, form.Login, ActivityLog.Who(context), context.RequestAborted);
+            var stop = context.RequestAborted;
+            var (id, warning) = await policies.NewGpo(form.Name ?? "", form.From, form.Link, form.Login, stop);
+
             var name = form.Name?.Trim();
-            log.Record(context, "users", "gpo.new", string.IsNullOrWhiteSpace(form.From) ? $"Created the GPO {name}" : $"Created the GPO {name} as a copy of {await gp.GpoName(form.From, context.RequestAborted)}",
-                warning is null ? "ok" : "warning", warning);
+            var source = string.IsNullOrWhiteSpace(form.From) ? "" : $" as a copy of {await policies.GpoName(form.From, stop)}";
+            log.Record(context, "users", "gpo.new", $"Created the GPO {name}{source}", warning is null ? "ok" : "warning", warning);
             if (!string.IsNullOrWhiteSpace(form.Link) && warning is null)
             {
-                log.Record(context, "users", "gpo.link", $"Linked {name} to {gp.PlaceName(form.Link)}");
+                log.Record(context, "users", "gpo.link", $"Linked {name} to {policies.PlaceName(form.Link)}");
             }
+
             return Results.Ok(new { id, warning });
-        }));
+        });
 
-        app.MapPost("/api/gpo/{id}/rename", (string id, GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
+    private static Task<IResult> Rename(
+        string id,
+        GpoForm form,
+        HttpContext context,
+        IGroupPolicy policies,
+        ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
         {
-            var was = await gp.GpoName(id, context.RequestAborted);
-            await gp.RenameGpo(id, form.Name ?? "", form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.rename", $"Renamed the GPO {was} to {form.Name?.Trim()}");
-            return Results.Ok(new { });
-        }));
+            var before = await policies.GpoName(id, context.RequestAborted);
+            await policies.RenameGpo(id, form.Name ?? "", form.Login, context.RequestAborted);
+            log.Record(context, "users", "gpo.rename", $"Renamed the GPO {before} to {form.Name?.Trim()}");
+            return Done();
+        });
 
-        app.MapPost("/api/gpo/{id}/status", (string id, GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
+    private static Task<IResult> SetStatus(
+        string id,
+        GpoForm form,
+        HttpContext context,
+        IGroupPolicy policies,
+        ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
         {
-            bool computer = form.Computer ?? true, user = form.User ?? true;
-            await gp.SetGpoStatus(id, computer, user, form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.status", $"Set the GPO status of {await gp.GpoName(id, context.RequestAborted)} to " + (computer && user ? "Enabled" : computer ? "User configuration settings disabled"
-                : user ? "Computer configuration settings disabled" : "All settings disabled"));
-            return Results.Ok(new { });
-        }));
+            var computer = form.Computer ?? true;
+            var user = form.User ?? true;
+            await policies.SetGpoStatus(id, computer, user, form.Login, context.RequestAborted);
 
-        app.MapPost("/api/gpo/{id}/wmi", (string id, GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
-        {
-            await gp.SetGpoWmi(id, form.Filter, form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.wmi", string.IsNullOrWhiteSpace(form.Filter) ? $"Removed the WMI filter from {await gp.GpoName(id, context.RequestAborted)}"
-                : $"Applied a WMI filter to {await gp.GpoName(id, context.RequestAborted)} ({form.Filter})");
-            return Results.Ok(new { });
-        }));
+            var name = await policies.GpoName(id, context.RequestAborted);
+            log.Record(context, "users", "gpo.status", $"Set the GPO status of {name} to {StatusText(computer, user)}");
+            return Done();
+        });
 
-        app.MapPost("/api/gpo/{id}/apply", (string id, GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
-        {
-            await gp.SetGpoApply(id, form.Trustee ?? "", form.Apply ?? true, form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.apply", form.Apply ?? true ? $"Added {form.Trustee?.Trim()} to security filtering on {await gp.GpoName(id, context.RequestAborted)}"
-                : $"Removed {form.Trustee?.Trim()} from security filtering on {await gp.GpoName(id, context.RequestAborted)}");
-            return Results.Ok(new { });
-        }));
+    private static string StatusText(bool computer, bool user) => (computer, user) switch
+    {
+        (true, true) => "Enabled",
+        (true, false) => "User configuration settings disabled",
+        (false, true) => "Computer configuration settings disabled",
+        _ => "All settings disabled",
+    };
 
-        app.MapPost("/api/gpo/{id}/delete", (string id, GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoDelete, async () =>
+    private static Task<IResult> SetWmiFilter(
+        string id,
+        GpoForm form,
+        HttpContext context,
+        IGroupPolicy policies,
+        ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
         {
-            var name = await gp.GpoName(id, context.RequestAborted);
-            await gp.DeleteGpo(id, form.Login, ActivityLog.Who(context), context.RequestAborted);
+            var filter = await policies.SetGpoWmi(id, form.Filter, form.Login, context.RequestAborted);
+
+            var name = await policies.GpoName(id, context.RequestAborted);
+            log.Record(context, "users", "gpo.wmi", filter is null
+                ? $"Removed the WMI filter from {name}"
+                : $"Applied the WMI filter {filter} to {name}");
+            return Done();
+        });
+
+    private static Task<IResult> SetApply(
+        string id,
+        GpoForm form,
+        HttpContext context,
+        IGroupPolicy policies,
+        ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
+        {
+            var apply = form.Apply ?? true;
+            await policies.SetGpoApply(id, form.Trustee ?? "", apply, form.Login, context.RequestAborted);
+
+            var trustee = form.Trustee?.Trim();
+            var name = await policies.GpoName(id, context.RequestAborted);
+            log.Record(context, "users", "gpo.apply", apply
+                ? $"Added {trustee} to security filtering on {name}"
+                : $"Removed {trustee} from security filtering on {name}");
+            return Done();
+        });
+
+    private static Task<IResult> Delete(
+        string id,
+        GpoForm form,
+        HttpContext context,
+        IGroupPolicy policies,
+        ActivityLog log) =>
+        Change(context, Permissions.GpoDelete, async () =>
+        {
+            var name = await policies.GpoName(id, context.RequestAborted);
+            await policies.DeleteGpo(id, form.Login, ActivityLog.Who(context), context.RequestAborted);
             log.Record(context, "users", "gpo.delete", $"Deleted the GPO {name} and its links. A backup was created first");
-            return Results.Ok(new { });
-        }));
+            return Done();
+        });
 
-        app.MapPost("/api/gpo/{id}/backup", (string id, GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
+    private static Task<IResult> Backup(
+        string id,
+        GpoForm form,
+        HttpContext context,
+        IGroupPolicy policies,
+        ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
         {
-            var b = await gp.BackupGpo(id, form.Comment, form.Login, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "users", "gpo.backup", $"Backed up the GPO {b.Name}");
-            return Results.Ok(b);
-        }));
+            var backup = await policies.BackupGpo(id, form.Comment, form.Login, ActivityLog.Who(context), context.RequestAborted);
+            log.Record(context, "users", "gpo.backup", $"Backed up the GPO {backup.Name}");
+            return Results.Ok(backup);
+        });
 
-        app.MapPost("/api/gpo/backup-all", (GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
+    private static Task<IResult> BackupAll(GpoForm form, HttpContext context, IGroupPolicy policies, ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
         {
-            var (done, failed) = await gp.BackupAll(form.Comment, form.Login, ActivityLog.Who(context), context.RequestAborted);
+            var (done, failed) = await policies.BackupAll(form.Comment, form.Login, ActivityLog.Who(context), context.RequestAborted);
             var warning = failed.Count > 0 ? $"Could not back up: {string.Join(", ", failed)}" : null;
             log.Record(context, "users", "gpo.backup", $"Backed up {done} GPOs", warning is null ? "ok" : "warning", warning);
             return Results.Ok(new { done, failed });
-        }));
+        });
 
-        app.MapPost("/api/gpo/restore", (GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
+    private static Task<IResult> Restore(GpoForm form, HttpContext context, IGroupPolicy policies, ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
         {
-            var id = await gp.RestoreGpo(form.Backup ?? "", form.Login, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "users", "gpo.restore", $"Restored the GPO {await gp.GpoName(id, context.RequestAborted)} from a backup");
+            var id = await policies.RestoreGpo(form.Backup ?? "", form.Login, ActivityLog.Who(context), context.RequestAborted);
+            var name = await policies.GpoName(id, context.RequestAborted);
+            log.Record(context, "users", "gpo.restore", $"Restored the GPO {name} from a backup");
             return Results.Ok(new { id });
-        }));
+        });
 
-        app.MapPost("/api/gpo/link", (GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoLink, async () =>
+    private static Task<IResult> Link(GpoForm form, HttpContext context, IGroupPolicy policies, ActivityLog log) =>
+        Change(context, Permissions.GpoLink, async () =>
         {
+            var gpo = form.Gpo ?? "";
+            var target = form.Target ?? "";
             var change = new GpoLinkChange(form.Add, form.Remove, form.Enabled, form.Enforced, form.Order);
-            await gp.Link(form.Gpo ?? "", form.Target ?? "", change, form.Login, context.RequestAborted);
-            var name = await gp.GpoName(form.Gpo ?? "", context.RequestAborted);
-            var where = gp.PlaceName(form.Target ?? "");
-            log.Record(context, "users", "gpo.link", form.Add ? $"Linked {name} to {where}{(form.Enforced == true ? " (enforced)" : "")}" : form.Remove ? $"Unlinked {name} from {where}"
-                : form.Order is { } o ? $"Changed the link order of {name} on {where} to {o}" : form.Enabled is { } on ? $"{(on ? "Enabled" : "Disabled")} the link of {name} on {where}"
-                : $"Set the link of {name} on {where} to {(form.Enforced == true ? "enforced" : "not enforced")}");
-            return Results.Ok(new { });
-        }));
+            await policies.Link(gpo, target, change, form.Login, context.RequestAborted);
 
-        app.MapPost("/api/gpo/block", (GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoLink, async () =>
+            var name = await policies.GpoName(gpo, context.RequestAborted);
+            log.Record(context, "users", "gpo.link", LinkText(change, name, policies.PlaceName(target)));
+            return Done();
+        });
+
+    private static string LinkText(GpoLinkChange change, string name, string place)
+    {
+        if (change.Add)
         {
-            await gp.SetBlocked(form.Target ?? "", form.Blocked ?? true, form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.block", form.Blocked ?? true ? $"Blocked inheritance on {gp.PlaceName(form.Target ?? "")}" : $"Removed the inheritance block on {gp.PlaceName(form.Target ?? "")}");
-            return Results.Ok(new { });
-        }));
+            return $"Linked {name} to {place}{(change.Enforced == true ? " (enforced)" : "")}";
+        }
 
-        app.MapPost("/api/gpo/wmi-filters", (GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
+        if (change.Remove)
         {
-            var id = await gp.SaveWmiFilter(form.Id, form.Name ?? "", form.Description, form.Query ?? "", form.Space, form.Login, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "users", "gpo.wmifilter", string.IsNullOrWhiteSpace(form.Id) ? $"Created the WMI filter {form.Name?.Trim()}" : $"Changed the WMI filter {form.Name?.Trim()}", "ok", form.Query);
-            return Results.Ok(new { id });
-        }));
+            return $"Unlinked {name} from {place}";
+        }
 
-
-        // Devices > Deploy: the client on every computer through the Rabbid Lab Client GPO. Needs both Add computers and the Group Policy permission, a confirmed session, and is logged.
-        app.MapGet("/api/gpo/client", (HttpContext context, IGroupPolicy gp) => Gpo(context, Permissions.GpoView, async () =>
-            Results.Ok(await gp.ClientDeploy(context.RequestAborted)), change: false));
-
-        app.MapPost("/api/gpo/client", (ClientDeployForm form, HttpContext context, IGroupPolicy gp, IConfiguration config, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
+        if (change.Order is { } order)
         {
-            if (Access.RefuseUnless(context, Permissions.SeatsAdd) is { } refused)
-            {
-                return refused;
-            }
-            if (!File.Exists(ClientFiles.Msi))
-            {
-                return Results.BadRequest(new { error = "The client installer was not found on this server. Run Setup again to restore it." });
-            }
-            // Use the key fingerprint, as everywhere else: valid at every console address. Up to 1.1.445 the cert's own was given, and a computer sent to an added address could install but never connect.
-            var fingerprint = ClientFiles.KeyFingerprint(config);
-            var installer = new ClientInstaller(await File.ReadAllBytesAsync(ClientFiles.Msi, context.RequestAborted), form.Server, fingerprint);
-            var id = await gp.DeployClient(installer, form.Login, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "users", "gpo.client", $"Deployed client version {Product.ClientVersion} to all computers with the GPO {DirectoryTools.ClientGpoName}, using server {form.Server}");
-            return Results.Ok(new { id });
-        }));
+            return $"Changed the link order of {name} on {place} to {order}";
+        }
 
-        // Every computer in the domain, with or without the client, from AD and the clients that check in.
-        app.MapGet("/api/gpo/client/computers", (HttpContext context, DirectoryTools tools, Clients clients) => Gpo(context, Permissions.GpoView, async () =>
-            Access.Can(context, Permissions.SeatsAdd) ? Results.Ok(await tools.DeployComputers(new KnownClients(clients.All(), clients.IsOnline), context.RequestAborted)) : Access.NotAllowed(), change: false));
-
-        // Reads one computer's install log from that computer as a local admin. Asks for a login if Rabbid Lab's own account isn't one; it is used once and not stored. Confirmed and logged, like deploying.
-        app.MapPost("/api/gpo/client/log", (InstallLogForm form, HttpContext context, DirectoryTools tools, Clients clients, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
-        {
-            if (Access.RefuseUnless(context, Permissions.SeatsAdd) is { } refused)
-            {
-                return refused;
-            }
-            var answer = await tools.ReadInstallLog(form, ActivityLog.Who(context), new KnownClients(clients.All(), clients.IsOnline), context.RequestAborted);
-            log.Record(context, "users", "gpo.client.log", $"Read the client install log on {answer.Computer.Name}");
-            return Results.Ok(answer);
-        }));
-
-        app.MapPost("/api/gpo/client/stop", (GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoLink, async () =>
-        {
-            await gp.StopClientDeploy(form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.client.stop", $"Stopped deploying the client. Unlinked {DirectoryTools.ClientGpoName} from the domain");
-            return Results.Ok(new { });
-        }));
-
-        // GPMC on this server: whether it is installed, and installing it (the command is shown first).
-        app.MapGet("/api/gpo/gpmc", (HttpContext context, DirectoryTools tools, GpmcSetup setup) => Gpo(context, Permissions.GpoView, () =>
-            Task.FromResult(Results.Ok(setup.Now(tools.Gpmc.Here))), change: false));
-
-        app.MapPost("/api/gpo/gpmc/install", (HttpContext context, DirectoryTools tools, GpmcSetup setup, ActivityLog log) => Gpo(context, Permissions.GpoChange, () =>
-        {
-            if (!GpmcSetup.Can)
-            {
-                return Task.FromResult(Results.BadRequest(new { error = $"Group Policy Management can be installed only when {Product.Title} runs on Windows." }));
-            }
-            if (tools.Gpmc.Here)
-            {
-                return Task.FromResult(Results.BadRequest(new { error = "Group Policy Management is already installed on this server." }));
-            }
-            if (!setup.Start(ActivityLog.Who(context), ActivityLog.Address(context)))
-            {
-                return Task.FromResult(Results.BadRequest(new { error = "Group Policy Management is already being installed." }));
-            }
-            log.Record(context, "users", "gpo.gpmc.start", "Started installing Group Policy Management on this server", "ok", GpmcSetup.Command);
-            return Task.FromResult(Results.Ok(setup.Now(false)));
-        }));
-        app.MapPost("/api/gpo/wmi-filters/{id}/delete", (string id, GpoForm form, HttpContext context, IGroupPolicy gp, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
-        {
-            await gp.DeleteWmiFilter(id, form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.wmifilter", $"Deleted the WMI filter {form.Name?.Trim() ?? id}");
-            return Results.Ok(new { });
-        }));
+        return change.Enabled is { } isEnabled
+            ? $"{(isEnabled ? "Enabled" : "Disabled")} the link of {name} on {place}"
+            : $"Set the link of {name} on {place} to {(change.Enforced == true ? "enforced" : "not enforced")}";
     }
 
-    // Allowed, confirmed for a change, and a refusal for rights said so the page asks for a login.
-    private static Task<IResult> Gpo(HttpContext context, string permission, Func<Task<IResult>> work, bool change = true) =>
-        UsersApi.Try(context, permission, async () =>
+    private static Task<IResult> Block(GpoForm form, HttpContext context, IGroupPolicy policies, ActivityLog log) =>
+        Change(context, Permissions.GpoLink, async () =>
         {
-            if (change && context.RequestServices.GetRequiredService<Confirmations>().Refuse(context) is { } refused)
-            {
-                return refused;
-            }
-            try
-            {
-                return await work();
-            }
-            catch (GpoNeedsLogin e)
-            {
-                return Results.Json(new { error = e.Message, login = true }, statusCode: StatusCodes.Status403Forbidden);
-            }
-        }, change);
+            var target = form.Target ?? "";
+            var isBlocked = form.Blocked ?? true;
+            await policies.SetBlocked(target, isBlocked, form.Login, context.RequestAborted);
+
+            var place = policies.PlaceName(target);
+            log.Record(context, "users", "gpo.block", isBlocked
+                ? $"Blocked inheritance on {place}"
+                : $"Removed the inheritance block on {place}");
+            return Done();
+        });
+
+    private static Task<IResult> SaveWmiFilter(GpoForm form, HttpContext context, IGroupPolicy policies, ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
+        {
+            var edit = new WmiFilterEdit(form.Id, form.Name, form.Description, form.Query, form.Space);
+            var id = await policies.SaveWmiFilter(edit, form.Login, ActivityLog.Who(context), context.RequestAborted);
+
+            var word = string.IsNullOrWhiteSpace(form.Id) ? "Created" : "Changed";
+            log.Record(context, "users", "gpo.wmifilter", $"{word} the WMI filter {form.Name?.Trim()}", "ok", form.Query);
+            return Results.Ok(new { id });
+        });
+
+    private static Task<IResult> DeleteWmiFilter(
+        string id,
+        GpoForm form,
+        HttpContext context,
+        IGroupPolicy policies,
+        ActivityLog log) =>
+        Change(context, Permissions.GpoChange, async () =>
+        {
+            await policies.DeleteWmiFilter(id, form.Login, context.RequestAborted);
+            log.Record(context, "users", "gpo.wmifilter", $"Deleted the WMI filter {form.Name?.Trim() ?? id}");
+            return Done();
+        });
+
+    private static Task<IResult> ReadGpmc(HttpContext context, DirectoryTools tools, GpmcSetup setup) =>
+        View(context, () => Task.FromResult(Results.Ok(setup.Now(tools.Gpmc.Here))));
+
+    private static Task<IResult> InstallGpmc(HttpContext context, DirectoryTools tools, GpmcSetup setup, ActivityLog log) =>
+        Change(context, Permissions.GpoChange, () => Task.FromResult(StartInstall(context, tools, setup, log)));
+
+    private static IResult StartInstall(HttpContext context, DirectoryTools tools, GpmcSetup setup, ActivityLog log)
+    {
+        if (!GpmcSetup.Can)
+        {
+            return Bad($"Group Policy Management can be installed only when {Product.Title} runs on Windows.");
+        }
+
+        if (tools.Gpmc.Here)
+        {
+            return Bad("Group Policy Management is already installed on this server.");
+        }
+
+        if (!setup.Start(ActivityLog.Who(context), ActivityLog.Address(context)))
+        {
+            return Bad("Group Policy Management is already being installed.");
+        }
+
+        log.Record(context, "users", "gpo.gpmc.start", "Started installing Group Policy Management on this server", "ok", GpmcSetup.Command);
+        return Results.Ok(setup.Now(false));
+    }
 }
