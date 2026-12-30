@@ -37,7 +37,7 @@
     return values.size > 1 && ![...values].every((value) => NUMBERISH.test(value));
   }
 
-  function shownChips(bar) {
+  function usualChips(bar) {
     const chosen = saved(`${bar.name()}.chips`);
     if (chosen) {
       return chosen.filter(bar.columnOf);
@@ -56,6 +56,13 @@
       }
     }
     return keys.slice(0, CHIPS);
+  }
+
+  // a link can pick something in a column that has no chip, then it gets one
+  function shownChips(bar) {
+    const { chips } = bar.state();
+    const picked = Object.keys(chips).filter((key) => chips[key].size && bar.columnOf(key));
+    return [...new Set([...usualChips(bar), ...picked])];
   }
 
   // rows: what is left once everything else that's picked is applied

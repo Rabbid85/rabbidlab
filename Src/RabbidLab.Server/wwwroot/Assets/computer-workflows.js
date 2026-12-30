@@ -103,7 +103,7 @@
       return '';
     }
 
-    const saved = `Saved ${when(draft.changed)}${draft.by ? ` by ${draft.by}` : ''}.`;
+    const saved = `Saved ${when(draft.changed)}${draft.by ? ` by ${R.personName(draft.by)}` : ''}.`;
     return section(`Draft: ${changesText(draft)}`, `
       <p class="dw-how">${esc(saved)} Computers run what is published until the draft is published.</p>
       <div class="dw-list fl-view">
@@ -123,7 +123,7 @@
     }
     const button = lastJobRun && `
       <div class="seat-acts">
-        <button type="button" class="small" data-wp-last>${svg('list')}Open in Queue</button>
+        <button type="button" class="small" data-wp-last>${svg('list')}Open in Activity</button>
       </div>`;
     return section('Last run', facts([['When', esc(when(lastRun))]]) + (button || ''));
   }
@@ -164,7 +164,7 @@
     panel.body.scrollTop = scroll;
   }
 
-  // the Queue and a job's panel link here
+  // a job's panel links here
   async function show(id) {
     location.hash = '#workflows';
     try {
@@ -255,8 +255,8 @@
     sure(`Run ${workflow.name} now?`, runText(workflow, erased), 'Run now', async () => {
       try {
         const started = await send(`/api/devices/workflows/${workflow.id}/run`, { count: erased || null });
-        const openQueue = { label: 'Queue', run: () => R.queue.open(`run:${started.id}`) };
-        toast('Workflow started.', `On ${count(started.computers, 'computer')}.`, { action: openQueue });
+        const openActivity = { label: 'Activity', run: () => R.queue.open(`run:${started.id}`) };
+        toast('Workflow started.', `On ${count(started.computers, 'computer')}.`, { action: openActivity });
         await reload();
       } catch (error) {
         if (error.answer?.count) {
@@ -294,7 +294,7 @@
   }
 
   function askDelete({ id, name }) {
-    const stays = 'The workflow no longer runs. Its jobs stay in Jobs, and what it ran stays in the Queue.';
+    const stays = 'The workflow no longer runs. Its jobs stay in Jobs, and what it ran stays in Activity.';
     sure(`Delete ${name}?`, stays, 'Delete', async () => {
       try {
         await del([id]);

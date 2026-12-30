@@ -12,7 +12,7 @@
   const packageOf = (id) => (packages || []).find((item) => item.id === id);
   const typeName = (item) => software.shortTypes[item.type] || item.type;
   const sourceOf = (item) => (item.type === 'winget' ? item.winget : item.path || '');
-  const addedBy = (item) => (item.builtIn ? 'Built-in' : item.by || '');
+  const addedBy = (item) => (item.builtIn ? 'Built-in' : R.personName(item.by));
   const mutedIf = (empty) => (empty ? 'muted' : '');
 
   async function load() {

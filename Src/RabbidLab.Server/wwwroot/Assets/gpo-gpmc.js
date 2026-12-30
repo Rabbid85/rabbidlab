@@ -35,7 +35,7 @@
       toast('Group Policy Management installed.', what, { stay: true });
     } else {
       const lastLine = (output || '').split('\n').filter(Boolean).pop();
-      const why = lastLine || 'See the Activity log for details.';
+      const why = lastLine || 'See Activity for details.';
       toast('Could not install Group Policy Management.', why, { tone: 'warn', stay: true });
     }
   }

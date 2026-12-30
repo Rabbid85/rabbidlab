@@ -98,7 +98,7 @@ public static partial class SignIn
         return new
         {
             username = principal.Identity?.Name,
-            name = principal.FindFirstValue("name"),
+            name = PersonName.Shown(principal.FindFirstValue("name") ?? ""),
             source = principal.FindFirstValue("source"),
             domain = principal.FindFirstValue("domain"),
             server = principal.FindFirstValue("server"),

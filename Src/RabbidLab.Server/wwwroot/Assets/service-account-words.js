@@ -44,7 +44,7 @@
         answers: [
           'Reads users, groups, computers, OUs and GPOs.',
           'Makes the changes requested by users with the right role: create, edit, move, disable, delete, reset passwords and change group membership.',
-          'Checks every change against the allowed OUs before sending it, and records the change in the activity log with the requesting user.',
+          'Checks every change against the allowed OUs before sending it, and records the change in Activity with the requesting user.',
         ],
       },
       {

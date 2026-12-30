@@ -108,10 +108,17 @@ public static class GroupPolicyApi
 
             var name = form.Name?.Trim();
             var source = string.IsNullOrWhiteSpace(form.From) ? "" : $" as a copy of {await policies.GpoName(form.From, stop)}";
-            log.Record(context, "users", "gpo.new", $"Created the GPO {name}{source}", warning is null ? "ok" : "warning", warning);
+            log.Record(
+                context,
+                "users",
+                "gpo.new",
+                $"Created the GPO {name}{source}",
+                warning is null ? "ok" : "warning",
+                warning,
+                target: name);
             if (!string.IsNullOrWhiteSpace(form.Link) && warning is null)
             {
-                log.Record(context, "users", "gpo.link", $"Linked {name} to {policies.PlaceName(form.Link)}");
+                log.Record(context, "users", "gpo.link", $"Linked {name} to {policies.PlaceName(form.Link)}", target: name);
             }
 
             return Results.Ok(new { id, warning });
@@ -127,7 +134,7 @@ public static class GroupPolicyApi
         {
             var before = await policies.GpoName(id, context.RequestAborted);
             await policies.RenameGpo(id, form.Name ?? "", form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.rename", $"Renamed the GPO {before} to {form.Name?.Trim()}");
+            log.Record(context, "users", "gpo.rename", $"Renamed the GPO {before} to {form.Name?.Trim()}", target: form.Name?.Trim());
             return Done();
         });
 
@@ -144,7 +151,7 @@ public static class GroupPolicyApi
             await policies.SetGpoStatus(id, computer, user, form.Login, context.RequestAborted);
 
             var name = await policies.GpoName(id, context.RequestAborted);
-            log.Record(context, "users", "gpo.status", $"Set the GPO status of {name} to {StatusText(computer, user)}");
+            log.Record(context, "users", "gpo.status", $"Set the GPO status of {name} to {StatusText(computer, user)}", target: name);
             return Done();
         });
 
@@ -167,9 +174,8 @@ public static class GroupPolicyApi
             var filter = await policies.SetGpoWmi(id, form.Filter, form.Login, context.RequestAborted);
 
             var name = await policies.GpoName(id, context.RequestAborted);
-            log.Record(context, "users", "gpo.wmi", filter is null
-                ? $"Removed the WMI filter from {name}"
-                : $"Applied the WMI filter {filter} to {name}");
+            var title = filter is null ? $"Removed the WMI filter from {name}" : $"Applied the WMI filter {filter} to {name}";
+            log.Record(context, "users", "gpo.wmi", title, target: name);
             return Done();
         });
 
@@ -186,9 +192,8 @@ public static class GroupPolicyApi
 
             var trustee = form.Trustee?.Trim();
             var name = await policies.GpoName(id, context.RequestAborted);
-            log.Record(context, "users", "gpo.apply", apply
-                ? $"Added {trustee} to security filtering on {name}"
-                : $"Removed {trustee} from security filtering on {name}");
+            var change = apply ? $"Added {trustee} to" : $"Removed {trustee} from";
+            log.Record(context, "users", "gpo.apply", $"{change} security filtering on {name}", target: name);
             return Done();
         });
 
@@ -202,7 +207,7 @@ public static class GroupPolicyApi
         {
             var name = await policies.GpoName(id, context.RequestAborted);
             await policies.DeleteGpo(id, form.Login, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "users", "gpo.delete", $"Deleted the GPO {name} and its links. A backup was created first");
+            log.Record(context, "users", "gpo.delete", $"Deleted the GPO {name} and its links. A backup was created first", target: name);
             return Done();
         });
 
@@ -215,7 +220,7 @@ public static class GroupPolicyApi
         Change(context, Permissions.GpoChange, async () =>
         {
             var backup = await policies.BackupGpo(id, form.Comment, form.Login, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "users", "gpo.backup", $"Backed up the GPO {backup.Name}");
+            log.Record(context, "users", "gpo.backup", $"Backed up the GPO {backup.Name}", target: backup.Name);
             return Results.Ok(backup);
         });
 
@@ -233,7 +238,7 @@ public static class GroupPolicyApi
         {
             var id = await policies.RestoreGpo(form.Backup ?? "", form.Login, ActivityLog.Who(context), context.RequestAborted);
             var name = await policies.GpoName(id, context.RequestAborted);
-            log.Record(context, "users", "gpo.restore", $"Restored the GPO {name} from a backup");
+            log.Record(context, "users", "gpo.restore", $"Restored the GPO {name} from a backup", target: name);
             return Results.Ok(new { id });
         });
 
@@ -246,7 +251,7 @@ public static class GroupPolicyApi
             await policies.Link(gpo, target, change, form.Login, context.RequestAborted);
 
             var name = await policies.GpoName(gpo, context.RequestAborted);
-            log.Record(context, "users", "gpo.link", LinkText(change, name, policies.PlaceName(target)));
+            log.Record(context, "users", "gpo.link", LinkText(change, name, policies.PlaceName(target)), target: name);
             return Done();
         });
 
@@ -280,9 +285,8 @@ public static class GroupPolicyApi
             await policies.SetBlocked(target, isBlocked, form.Login, context.RequestAborted);
 
             var place = policies.PlaceName(target);
-            log.Record(context, "users", "gpo.block", isBlocked
-                ? $"Blocked inheritance on {place}"
-                : $"Removed the inheritance block on {place}");
+            var title = isBlocked ? $"Blocked inheritance on {place}" : $"Removed the inheritance block on {place}";
+            log.Record(context, "users", "gpo.block", title, target: place);
             return Done();
         });
 
@@ -293,7 +297,14 @@ public static class GroupPolicyApi
             var id = await policies.SaveWmiFilter(edit, form.Login, ActivityLog.Who(context), context.RequestAborted);
 
             var word = string.IsNullOrWhiteSpace(form.Id) ? "Created" : "Changed";
-            log.Record(context, "users", "gpo.wmifilter", $"{word} the WMI filter {form.Name?.Trim()}", "ok", form.Query);
+            log.Record(
+                context,
+                "users",
+                "gpo.wmifilter",
+                $"{word} the WMI filter {form.Name?.Trim()}",
+                "ok",
+                form.Query,
+                target: form.Name?.Trim());
             return Results.Ok(new { id });
         });
 
@@ -306,7 +317,7 @@ public static class GroupPolicyApi
         Change(context, Permissions.GpoChange, async () =>
         {
             await policies.DeleteWmiFilter(id, form.Login, context.RequestAborted);
-            log.Record(context, "users", "gpo.wmifilter", $"Deleted the WMI filter {form.Name?.Trim() ?? id}");
+            log.Record(context, "users", "gpo.wmifilter", $"Deleted the WMI filter {form.Name?.Trim() ?? id}", target: form.Name?.Trim());
             return Done();
         });
 

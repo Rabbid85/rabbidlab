@@ -41,11 +41,12 @@
 
   function groupText(computer) {
     const reason = computer.groupWhy ? `: ${computer.groupWhy}` : '';
-    return `${D.groupName(computer) || 'Unknown'}, ${computer.groupBy ? `set by ${computer.groupBy}${reason}` : 'set by itself'}`;
+    const who = computer.groupBy ? R.personName(computer.groupBy) + reason : 'itself';
+    return `${D.groupName(computer) || 'Unknown'}, set by ${who}`;
   }
 
   function whenAndWho(iso, who) {
-    return `${when(iso)}${who ? ` by ${who}` : ''}`;
+    return `${when(iso)}${who ? ` by ${R.personName(who)}` : ''}`;
   }
 
   function details(computer) {

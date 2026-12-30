@@ -64,7 +64,7 @@
       label: 'By',
       w: 130,
       on: true,
-      get: (computer) => computer.by || '',
+      get: (computer) => R.personName(computer.by),
     },
     {
       key: 'client',
@@ -283,7 +283,7 @@
         ['Group', esc(R.groups.name(computer.group) || 'Unknown')],
       ])
       + R.section('Details', R.facts([
-        ['Decommissioned', esc(when(computer.decommissioned) + (computer.by ? ` by ${computer.by}` : ''))],
+        ['Decommissioned', esc(when(computer.decommissioned) + (computer.by ? ` by ${R.personName(computer.by)}` : ''))],
         ['Its client', esc(client)],
         ['Last seen', esc(when(computer.lastSeen))],
         ['First connected', esc(when(computer.joined))],

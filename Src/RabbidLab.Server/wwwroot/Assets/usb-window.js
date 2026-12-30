@@ -97,7 +97,7 @@
     }
     const answer = await get(`${jobUrl}/output/${encodeURIComponent(target.client)}`).catch(() => null);
     const lines = (answer?.output?.[0] || '').trim().split('\n');
-    return lines[lines.length - 1] || 'See it in the Queue.';
+    return lines[lines.length - 1] || 'See it in Activity.';
   }
 
   async function waitFor(jobUrl) {
@@ -125,7 +125,7 @@
 
     const target = await waitFor(jobUrl);
     if (!target) {
-      toast('The USB drive could not be followed.', 'See how it went in the Queue.', { tone: 'warn' });
+      toast('The USB drive could not be followed.', 'See how it went in Activity.', { tone: 'warn' });
     } else if (target.state === 'done') {
       toast('The USB drive is ready.', 'Start a new computer from it, from its boot menu (F12 on a Dell).');
     } else {

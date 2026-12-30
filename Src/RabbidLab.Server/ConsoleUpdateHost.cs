@@ -26,7 +26,15 @@ public sealed class ConsoleUpdateHost(SettingsStore settings, DataFolder folder,
     public void Record(UpdateAttempt attempt)
     {
         var what = $"Install update: {Product.Software} {attempt.Version}";
-        log.Record(AutomaticBy, null, "admin", "update.install", what, attempt.Problem is null ? "ok" : "failed", attempt.Problem);
+        log.Record(
+            AutomaticBy,
+            null,
+            "admin",
+            "update.install",
+            what,
+            attempt.Problem is null ? "ok" : "failed",
+            attempt.Problem,
+            target: ActivityEntry.ThisServer);
     }
 }
 

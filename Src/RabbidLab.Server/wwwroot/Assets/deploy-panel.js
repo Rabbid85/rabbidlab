@@ -82,7 +82,7 @@
     }
 
     if (log) {
-      rows.push(['Log read', `${stamp(log.read)} by ${esc(log.by)}`]);
+      rows.push(['Log read', `${stamp(log.read)} by ${esc(R.personName(log.by))}`]);
     } else {
       rows.push(['Last sign-in', lastSignIn ? day(lastSignIn) : 'Never']);
     }

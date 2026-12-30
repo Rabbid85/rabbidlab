@@ -54,7 +54,7 @@
   // Priya Nair modified 4 attributes on Greg Sutton, with who and what marked as names
   function sentenceParts(changes) {
     const [first] = changes;
-    const who = { name: first.by || 'Unknown user', isUnknown: !first.by };
+    const who = { name: R.personName(first.by) || 'Unknown user', isUnknown: !first.by };
     const target = { name: first.name };
     const kind = first.kind === 'ou' ? 'OU' : first.kind;
     const only = changes.length === 1 ? first : null;
@@ -178,7 +178,7 @@
 
   const csv = [
     ['When', (change) => change.at],
-    ['Modified by', (change) => change.by],
+    ['Modified by', (change) => R.personName(change.by)],
     ['Account', (change) => change.account],
     ['Object', (change) => change.name],
     ['Type', (change) => change.kind],
@@ -208,10 +208,10 @@
 
   const cols = [
     column('when', 'When', 112, (change) => toMs(change.at), { on: true, cell: (change) => esc(R.dayAndTime(change.at)) }),
-    column('by', 'Modified by', 104, (change) => change.by || '', {
+    column('by', 'Modified by', 104, (change) => R.personName(change.by), {
       on: true,
       filter: true,
-      cell: (change) => (change.by ? R.ell(change.by) : UNKNOWN),
+      cell: (change) => (change.by ? R.ell(R.personName(change.by)) : UNKNOWN),
     }),
     column('name', 'Object', 132, (change) => change.name, {
       fixed: true,
@@ -405,14 +405,14 @@
         ${fact('Event', esc(`${change.event}: ${EVENTS[change.event] || ''}`), true)}
         ${fact('Log', esc(`Security on ${change.dc}`))}
         ${fact('Account', esc(change.account || ''))}
-        ${change.app ? fact('Made in', esc(`${R.app()}, by ${change.by}`), true) : ''}
+        ${change.app ? fact('Made in', esc(`${R.app()}, by ${R.personName(change.by)}`), true) : ''}
         ${fact('Correlation ID', `<span class="mono">${esc(change.op)}</span>`, true)}
       </div>`;
   }
 
   function drawPanel(change) {
     const { name, label, by, dc, event } = change;
-    const byWords = by ? ` by ${by}` : '';
+    const byWords = by ? ` by ${R.personName(by)}` : '';
     const openButton = `<div class="dw-bar">${R.qa('data-dwa-open', 'right', `Open ${name}`)}</div>`;
     return `
       ${R.pictureHead(picture(change.kind, name, 'dw-pic'), name, `${label}: ${CHANGE_WORDS[change.what].toLowerCase()}${byWords}`)}
@@ -459,7 +459,7 @@
     key: (change) => change.id,
     load,
     find: (change) => [
-      change.name, change.where, change.label, change.attribute, change.by, change.account, change.dc,
+      change.name, change.where, change.label, change.attribute, R.personName(change.by), change.account, change.dc,
       ...(change.old || []),
       ...(change.new || []),
     ],

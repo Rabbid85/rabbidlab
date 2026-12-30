@@ -117,7 +117,7 @@
       </div>
     </div>
     <p class="hint" id="fld-note" hidden>
-      Only roles with See secret fields can show its value, and each time is recorded in the activity log.
+      Only roles with See secret fields can show its value, and each time is recorded in Activity.
     </p>
     <p class="hint problem" id="fld-problem" role="alert" hidden></p>
     <div class="dialog-foot">

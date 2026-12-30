@@ -354,7 +354,7 @@
       + section('Details', facts([
         ['GPO', esc(backup.name)],
         ['Backed up', esc(stamp(backup.at))],
-        ['By', backup.by ? esc(backup.by) : muted('Not set')],
+        ['By', backup.by ? esc(R.personName(backup.by)) : muted('Not set')],
         ['Comment', backup.comment ? esc(backup.comment) : muted('None')],
         ['GPO status', gpo ? esc(`In the domain as ${gpo.name}`) : badge('Deleted', 'amber')],
         ['GPO ID', mono(backup.gpo)],

@@ -170,7 +170,7 @@
     settingColumn('help', 160),
     settingColumn('pictures', 170),
     settingColumn('unlock', 220),
-    { key: 'who', label: 'Changed by', w: 130, get: (p) => p.by || '' },
+    { key: 'who', label: 'Changed by', w: 130, get: (p) => R.personName(p.by) },
     {
       key: 'changed',
       label: 'Modified',
@@ -422,7 +422,7 @@
       ['Used by', esc(usedBy(policy))],
     ];
     if (policy.changed) {
-      const by = policy.by ? `, by ${policy.by}` : '';
+      const by = policy.by ? `, by ${R.personName(policy.by)}` : '';
       top.push(['Changed', esc(when(policy.changed) + by)]);
     }
     return strip(top);

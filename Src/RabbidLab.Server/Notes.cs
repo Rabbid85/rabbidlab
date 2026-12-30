@@ -259,7 +259,7 @@ public static class NotesApi
                 return Results.BadRequest(new { error = problem });
             }
 
-            log.Record(context, Notes.Area(on), "note.add", $"Added a note on {NameOf(form, on)}");
+            log.Record(context, Notes.Area(on), "note.add", $"Added a note on {NameOf(form, on)}", target: NameOf(form, on));
             return Results.Ok(new { id = note.Id });
         });
 
@@ -291,7 +291,12 @@ public static class NotesApi
                 return Results.BadRequest(new { error = problem });
             }
 
-            log.Record(context, Notes.Area(note.On), "note.change", $"Changed a note on {NameOf(form, note.On)}");
+            log.Record(
+                context,
+                Notes.Area(note.On),
+                "note.change",
+                $"Changed a note on {NameOf(form, note.On)}",
+                target: NameOf(form, note.On));
             return Results.Ok();
         });
 
@@ -321,7 +326,12 @@ public static class NotesApi
 
             notes.Delete(id);
             var whose = isTheirs ? "their" : $"{note.By}'s";
-            log.Record(context, Notes.Area(note.On), "note.delete", $"Deleted {whose} note on {NameOf(form, note.On)}");
+            log.Record(
+                context,
+                Notes.Area(note.On),
+                "note.delete",
+                $"Deleted {whose} note on {NameOf(form, note.On)}",
+                target: NameOf(form, note.On));
             return Results.Ok();
         });
     }

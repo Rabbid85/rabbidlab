@@ -117,7 +117,7 @@ public sealed partial class Workflows
         });
 
         var what = $"The workflow {workflow.Name} started on {Computers(computers)}";
-        log.Record(by ?? "Workflow", null, "clients", "workflow.run", what, "ok", $"Run {run.Id}");
+        log.Record(by ?? "Workflow", null, "clients", "workflow.run", what, "ok", $"Run {run.Id}", target: Computers(computers));
         return run.Id;
     }
 
@@ -127,7 +127,8 @@ public sealed partial class Workflows
         "clients",
         "workflow.failed",
         $"The workflow {workflow.Name} did not run because {why}",
-        "failed");
+        "failed",
+        target: workflow.Name);
 
     /// <summary>by name when there are a few, a number when there are many</summary>
     public static string Computers(IReadOnlyList<Client> computers)

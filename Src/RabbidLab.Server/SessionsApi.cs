@@ -96,7 +96,7 @@ public static class SessionsApi
 
         sessions.End(id);
         var device = BrowserName.From(session.Agent);
-        log.Record(context, "sign-in", "session.end", $"Signed out {session.Name} ({session.Username}) on {device}");
+        log.Record(context, "sign-in", "session.end", $"Signed out {session.Name} ({session.Username}) on {device}", target: session.Name);
         return Results.Ok(new { ended = id });
     }
 

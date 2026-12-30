@@ -82,7 +82,14 @@ public static class DevicesApi
             detail += $", message: {form.Text!.Trim()}";
         }
 
-        log.Record(context, "clients", "job.run", work.Logged(Workflows.Computers(computers)), "ok", detail);
+        log.Record(
+            context,
+            "clients",
+            "job.run",
+            work.Logged(Workflows.Computers(computers)),
+            "ok",
+            detail,
+            target: Workflows.Computers(computers));
         return Results.Ok(new { id = job.Id });
     }
 
@@ -115,7 +122,14 @@ public static class DevicesApi
         var detail = string.Join("; ", results.Select(result => result.Problem is null
             ? $"{result.Computer} from {string.Join(" and ", result.Via)}"
             : $"{result.Computer}: {result.Problem}"));
-        log.Record(context, "clients", "devices.wake", $"Sent a wake-up to {Workflows.Computers(computers)}", outcome, detail);
+        log.Record(
+            context,
+            "clients",
+            "devices.wake",
+            $"Sent a wake-up to {Workflows.Computers(computers)}",
+            outcome,
+            detail,
+            target: Workflows.Computers(computers));
 
         return Results.Ok(new
         {

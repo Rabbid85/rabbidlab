@@ -15,7 +15,7 @@ public static partial class BotsApi
         var server = found.Servers[0];
         foreach (var channel in server.Channels)
         {
-            await line.Post(channel.Id, new BotMessage("Test post", $"{Product.Lab} can post here. Sent by {by}."));
+            await line.Post(channel.Id, new BotMessage("Test post", $"{Product.Lab} can post here. Sent by {PersonName.Shown(by)}."));
         }
         return new { sent = server.Name };
     });
@@ -29,7 +29,7 @@ public static partial class BotsApi
             var wanted = new NewBot(form.Platform ?? Bots.Discord, form.Secret(), form.Server, form.Name, form.Tell);
             var bot = await bots.Add(wanted, by, context.RequestAborted);
             var where = $"{bots.Platform(bot.Platform).Name}: {bot.ServerName}.";
-            Record(context, "add", $"Added the bot {bot.Name}", where);
+            Record(context, bot, "add", $"Added the bot {bot.Name}", where);
             return new { bot.Id, bot.Name, bot.ServerName };
         }
     }
@@ -46,7 +46,7 @@ public static partial class BotsApi
             }
 
             await bots.NewToken(id, form.Token, context.RequestAborted);
-            Record(context, "token", $"Replaced the token of the bot {bots.Get(id).Name}");
+            Record(context, bots.Get(id), "token", $"Replaced the token of the bot {bots.Get(id).Name}");
         }
     }
 
@@ -54,7 +54,7 @@ public static partial class BotsApi
     {
         await bots.Turn(id, form.On, context.RequestAborted);
         bots.Wrote(id, by, form.On ? "Bot started" : "Bot stopped");
-        Record(context, "power", $"{(form.On ? "Started" : "Stopped")} the bot {bots.Get(id).Name}");
+        Record(context, bots.Get(id), "power", $"{(form.On ? "Started" : "Stopped")} the bot {bots.Get(id).Name}");
     });
 
     private static Task<IResult> Restart(string id, HttpContext context, Bots bots) => Change(context, async by =>
@@ -72,7 +72,7 @@ public static partial class BotsApi
             var bot = bots.Get(id);
             await bots.Remove(id);
             var detail = $"Its posts stay in {bot.ServerName}. Its saved token was deleted.";
-            Record(context, "remove", $"Removed the bot {bot.Name}", detail);
+            Record(context, bot, "remove", $"Removed the bot {bot.Name}", detail);
         }
     }
 
@@ -80,12 +80,12 @@ public static partial class BotsApi
     private static Task<IResult> SaveHook(string id, BotHookForm form, HttpContext context, Bots bots) => Change(context, async by =>
     {
         await bots.SaveHook(id, new BotHook((form.Name ?? "").Trim(), form.Url ?? ""), by, context.RequestAborted);
-        Record(context, "channel", $"Saved a Teams channel of the bot {bots.Get(id).Name}", form.Name);
+        Record(context, bots.Get(id), "channel", $"Saved a Teams channel of the bot {bots.Get(id).Name}", form.Name);
     });
 
     private static Task<IResult> RemoveHook(string id, BotHookForm form, HttpContext context, Bots bots) => Change(context, async by =>
     {
         await bots.RemoveHook(id, form.Name ?? "", by, context.RequestAborted);
-        Record(context, "channel", $"Removed a Teams channel of the bot {bots.Get(id).Name}", form.Name);
+        Record(context, bots.Get(id), "channel", $"Removed a Teams channel of the bot {bots.Get(id).Name}", form.Name);
     });
 }

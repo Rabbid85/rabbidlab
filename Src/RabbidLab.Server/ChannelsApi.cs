@@ -26,7 +26,12 @@ public static class ChannelsApi
         {
             return Results.BadRequest(new { error = problem });
         }
-        log.Record(context, "sensors", "channel.add", $"Added the notification {channel.Name} ({Channels.KindNames[channel.Kind]})");
+        log.Record(
+            context,
+            "sensors",
+            "channel.add",
+            $"Added the notification {channel.Name} ({Channels.KindNames[channel.Kind]})",
+            target: channel.Name);
         return Results.Ok(new { id = channel.Id, now = channels.View(uses.Of) });
     }
 
@@ -73,7 +78,7 @@ public static class ChannelsApi
         }
 
         alerts.RetrySoon(id);
-        log.Record(context, "sensors", "channel.change", $"Changed the notification {channels.Name(id)}");
+        log.Record(context, "sensors", "channel.change", $"Changed the notification {channels.Name(id)}", target: channels.Name(id));
         return Results.Ok(channels.View(uses.Of));
     }
 
@@ -94,7 +99,12 @@ public static class ChannelsApi
             return Results.BadRequest(new { error = "Notification or severity not found. Refresh the page and try again." });
         }
 
-        log.Record(context, "sensors", "channel.level", $"Changed which alerts the notification {channels.Name(id)} gets by severity");
+        log.Record(
+            context,
+            "sensors",
+            "channel.level",
+            $"Changed which alerts the notification {channels.Name(id)} gets by severity",
+            target: channels.Name(id));
         return Results.Ok(channels.View(uses.Of));
     }
 
@@ -125,7 +135,7 @@ public static class ChannelsApi
 
         alerts.Forget(id);
         events.Forget(id);
-        log.Record(context, "sensors", "channel.delete", $"Deleted the notification {name}");
+        log.Record(context, "sensors", "channel.delete", $"Deleted the notification {name}", target: name);
         return Results.Ok(channels.View(uses.Of));
     }
 }

@@ -55,7 +55,7 @@
         <div>
           ${P.timeline(plan)}
           <p class="pj-by">
-            <span>${esc(`Started by ${plan.by}`)}</span>
+            <span>${esc(`Started by ${R.personName(plan.by)}`)}</span>
             ${undo}
           </p>
         </div>

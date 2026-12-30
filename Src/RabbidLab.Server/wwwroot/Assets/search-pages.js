@@ -3,7 +3,7 @@
   const R = window.RabbidLab;
   const { has } = R;
 
-  // people can change these in Settings, Keyboard shortcuts. the ids are saved with them
+  // people can change these in Settings, Keyboard shortcuts. the ids are saved with them, so Activity is still queue
   const LETTERS = {
     overview: 'o',
     links: 'l',
@@ -26,10 +26,11 @@
   };
 
   const DIRECTORY = 'ad.view ad.connect';
-  const QUEUE = 'ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows';
+  const JOBS = 'ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows';
   const SECTIONS = {
     Lab: [
       { id: 'overview', label: 'Overview', icon: 'overview', can: 'overview.view' },
+      { id: 'queue', label: 'Activity', icon: 'list', can: `activity.view ${JOBS}` },
       { id: 'links', label: 'Links', icon: 'link', can: 'links.view' },
       { id: 'sensors', label: 'Sensors', icon: 'activity', can: 'sensors.view' },
       { id: 'devices', label: 'Devices', icon: 'monitor', can: 'seats.view sessions.view' },
@@ -53,7 +54,7 @@
       { id: 'alerts', label: 'Alerts', icon: 'bell', can: 'sensors.alerts' },
     ],
     Automation: [
-      { id: 'queue', label: 'Queue', icon: 'list', can: QUEUE },
+
       { id: 'jobs', label: 'Jobs', icon: 'history', can: 'jobs.view jobs.manage' },
       { id: 'workflows', label: 'Workflows', icon: 'org', can: 'ad.view seats.workflows' },
       { id: 'scripts', label: 'Scripts', icon: 'code', can: 'seats.scripts.run seats.scripts.edit seats.workflows' },
@@ -68,6 +69,7 @@
     ],
   };
   const HASHES = {
+    queue: '#activity',
     devices: '#seats',
     users: '#ad/users',
     groups: '#ad/groups',

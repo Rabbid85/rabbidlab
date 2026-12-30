@@ -161,9 +161,10 @@
   function endsHtml() {
     const isDated = form.ends === 'date';
     const box = `<input type="date" class="pp-input pp-date" id="gv-date" value="${form.date}" min="${isoDay(new Date())}" max="${isoDay(inDays(5 * 365))}" aria-label="Ends on">`;
-    return choice('e', form.ends, [['never', 'Never'], ['date', 'On a date']])
-      + (isDated ? box : '')
-      + hint(isDated ? 'The assignment stops working at the end of that day. The activity log records it.' : 'The assignment stays until someone removes it.');
+    const ends = isDated
+      ? 'The assignment stops working at the end of that day. It is recorded in Activity.'
+      : 'The assignment stays until someone removes it.';
+    return choice('e', form.ends, [['never', 'Never'], ['date', 'On a date']]) + (isDated ? box : '') + hint(ends);
   }
 
   function draw() {

@@ -111,7 +111,7 @@
     if (!stage.ranShown) {
       return stage.shown;
     }
-    return stage.ranBy ? `${stage.ranShown}, by ${stage.ranBy}` : stage.ranShown;
+    return stage.ranBy ? `${stage.ranShown}, by ${R.personName(stage.ranBy)}` : stage.ranShown;
   }
 
   function timelineStep(step) {

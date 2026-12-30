@@ -52,7 +52,7 @@
   // without the computers in the middle a line opens what fixes it
   function whatOpens(key, fix) {
     if (key === 'failed') {
-      return 'data-hm-queue';
+      return 'data-hm-failed';
     }
     if (fix?.computers) {
       const ids = fix.computers.map((computer) => computer.id);
@@ -149,9 +149,7 @@
 
   Object.assign(O.clicks, {
     hmFix: (key, element) => O.fixComputers(key, element.dataset.on.split(',')),
-    hmQueue() {
-      location.hash = '#queue';
-    },
+    hmFailed: () => R.activity.showFailedJobs(),
     hmSeats() {
       location.hash = '#seats';
     },

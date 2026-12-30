@@ -10,7 +10,7 @@
     }
     if (fired.approval !== 'waiting') {
       const word = fired.approval === 'approved' ? 'Approved and run' : 'Dismissed';
-      return section('Workflow', `<p class="ea-ask">${word} by ${esc(fired.approvalBy)}.</p>`);
+      return section('Workflow', `<p class="ea-ask">${word} by ${esc(R.personName(fired.approvalBy))}.</p>`);
     }
 
     const workflow = A.workflowOf(fired);

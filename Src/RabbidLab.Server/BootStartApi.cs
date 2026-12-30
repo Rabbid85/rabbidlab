@@ -30,7 +30,7 @@ public static class BootStartApi
 
         computer.Problem = installs.StartedAgain(computer.Serial, computer.Mac);
         var title = $"{BootApi.Words(computer)} started from the boot media and is waiting";
-        log.Record("Boot media", address, "clients", "boot.hello", title, "ok", computer.Problem);
+        log.Record("Boot media", address, "clients", "boot.hello", title, "ok", computer.Problem, target: BootApi.Words(computer));
         return Results.Ok(new { id = computer.Id, secret = computer.Secret });
     }
 

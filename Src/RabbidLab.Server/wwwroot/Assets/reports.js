@@ -285,7 +285,7 @@
       ])}
       ${R.section(`Sent to <small>${report.to.length}</small>`, `<div class="dw-list">${report.to.map(channelRow).join('')}</div>`)}
       ${report.why ? R.section('Error', `<p class="rp-why">${esc(report.why)}</p>`) : ''}
-      ${R.section('Sent by', `<p class="rp-by">${esc(report.by)}</p>`)}`;
+      ${R.section('Sent by', `<p class="rp-by">${esc(R.personName(report.by))}</p>`)}`;
   }
 
   function redrawPanel() {

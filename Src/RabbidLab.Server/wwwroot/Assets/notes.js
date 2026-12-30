@@ -155,7 +155,7 @@
     card.innerHTML = `
       <div class="note-top">
         <span class="pic note-pic">${esc(R.initials(note.by))}</span>
-        <b class="ell">${esc(note.by)}</b>
+        <b class="ell">${esc(R.personName(note.by))}</b>
         <span class="note-when" data-tip="${esc(R.when(note.at))}">${esc(ago(note.at))}</span>
         ${note.changed ? changed : ''}
         <span class="grow"></span>
@@ -183,7 +183,7 @@
     }
 
     const words = find.value.trim().toLowerCase();
-    const matches = notes.filter((n) => !words || `${n.by} ${noteText.plain(n.text)}`.toLowerCase().includes(words));
+    const matches = notes.filter((n) => !words || `${R.personName(n.by)} ${noteText.plain(n.text)}`.toLowerCase().includes(words));
 
     if (!matches.some((n) => n.id === item.view.editing?.id)) {
       item.view.editing = null;
@@ -271,7 +271,7 @@
   function askDelete(item, note) {
     const lead = note.mine
       ? 'The note is deleted for all users.'
-      : `This note was written by ${note.by}. It is deleted for all users.`;
+      : `This note was written by ${R.personName(note.by)}. It is deleted for all users.`;
 
     R.sure('Delete this note?', lead, 'Delete', async () => {
       try {

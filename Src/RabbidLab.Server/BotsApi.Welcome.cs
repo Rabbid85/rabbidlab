@@ -13,7 +13,7 @@ public static partial class BotsApi
         {
             await bots.SetWelcomeChannel(id, form.Channel ?? "", by);
         }
-        Record(context, "welcome", $"Changed the welcome channel of the bot {bots.Get(id).Name}");
+        Record(context, bots.Get(id), "welcome", $"Changed the welcome channel of the bot {bots.Get(id).Name}");
     });
 
     private static Task<IResult> SetGreeting(string id, string kind, BotGreetingForm form, HttpContext context, Bots bots)
@@ -30,7 +30,7 @@ public static partial class BotsApi
                 Channel = form.Channel,
             };
             var did = await bots.SetGreeting(id, kind, message, by);
-            Record(context, "welcome", $"Changed a welcome message of the bot {bots.Get(id).Name}", did);
+            Record(context, bots.Get(id), "welcome", $"Changed a welcome message of the bot {bots.Get(id).Name}", did);
         }
     }
 }

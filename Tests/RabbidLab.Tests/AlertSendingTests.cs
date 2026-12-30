@@ -214,13 +214,18 @@ public sealed class AlertSendingTests : AppTests
     {
         var admin = await App.SignedIn();
         var version = (await admin.GetJson("/api/banners")).GetProperty("version").GetInt64();
+        var lifetime = App.Services.GetRequiredService<IHostApplicationLifetime>();
 
-        var waiting = admin.GetAsync($"/api/banners?since={version}");
+        // the real server lets open requests finish before it's gone, the test server doesn't
+        Task<HttpResponseMessage>? waiting = null;
+        lifetime.ApplicationStopping.Register(() => Task.WaitAny([waiting!], TimeSpan.FromSeconds(5)));
+
+        waiting = admin.GetAsync($"/api/banners?since={version}");
 
         // one that is not held would be answered by now too
         await admin.GetJson("/api/banners");
         var early = waiting.IsCompleted;
-        App.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+        lifetime.StopApplication();
 
         Assert.False(early);
         Assert.Equal(HttpStatusCode.OK, await waiting.WaitAsync(TimeSpan.FromSeconds(5)).Status());

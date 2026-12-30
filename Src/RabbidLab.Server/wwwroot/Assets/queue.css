@@ -1,21 +1,4 @@
-/* Automation, Queue */
-.queue-page .tk {
-  display: grid;
-  place-items: center;
-  align-self: stretch;
-  cursor: pointer;
-}
-.queue-page .tk input { margin: 0; accent-color: var(--accent); }
-
-/* nothing gets cut, a long name takes a second line */
-.qu-w, .qu-st, .queue-page .qu-name b, .qu-under { font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
-.queue-page .tr :is(.qu-name, .qu-st, .qu-under) b { display: inline; overflow: visible; white-space: normal; }
-.qu-name {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
+/* a job of Activity: its sign in the list, and its steps and computers in the side panel */
 .qu-sign {
   flex: none;
   display: grid;
@@ -27,55 +10,11 @@
   border-radius: 50%;
 }
 .qu-sign svg { width: 10px; height: 10px; stroke-width: 3.2; }
-.qu-sign.done { border: 0; background: var(--ok); color: var(--night); }
 .qu-sign.failed { border: 0; background: var(--red); color: var(--night); }
-.qu-sign:is(.stopped, .retried) { border: 0; background: var(--muted); color: var(--night); }
+.qu-sign.stopped { border: 0; background: var(--muted); color: var(--night); }
 .qu-sign.queued { border-color: var(--amber); }
 .qu-sign.running { border-color: var(--accent-soft); border-right-color: transparent; animation: qu-turn .9s linear infinite; }
 @keyframes qu-turn { to { transform: rotate(360deg); } }
-.qu-st {
-  display: grid;
-  grid-template-columns: 82px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-.queue-page .qu-st b { color: var(--muted); }
-.queue-page .qu-st.running b { color: color-mix(in srgb, var(--accent-soft) 58%, var(--title)); }
-.queue-page .qu-st.queued b { color: var(--amber); }
-.queue-page .qu-st.failed b { color: var(--red); }
-.queue-page .qu-st.done b { color: var(--ok); }
-
-/* the error under a failed one, kept inside what shows of the list */
-.queue-page #qu-table { container-type: inline-size; }
-.queue-page .dgrid .tr.err { row-gap: 5px; padding-top: 10px; padding-bottom: 12px; }
-.queue-page .dgrid .tr.err > .tr-tail {
-  grid-column: 2 / -1;
-  grid-row: 2;
-  justify-content: stretch;
-  max-width: calc(100cqi - 70px);
-  overflow: visible;
-  padding-left: 27px;
-}
-.qu-under {
-  flex: 1;
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  color: var(--muted);
-}
-.queue-page .tr .qu-under b { margin-right: 8px; }
-.qu-under .linkish {
-  min-height: 0;
-  margin-left: 16px;
-  color: var(--title);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-.qu-under .linkish:first-child { margin-left: 0; }
-.qu-under .linkish:hover { text-decoration-thickness: 2px; }
 
 /* steps, in the side panel */
 .qu-steps {

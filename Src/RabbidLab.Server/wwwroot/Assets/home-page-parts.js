@@ -35,7 +35,7 @@
       })),
       ...newestFirst(sessions).map((session) => ({
         id: `app|${session.id}`,
-        name: session.name || session.username,
+        name: session.name || R.personName(session.username),
         v: [session.address, R.app(), { at: session.lastSeen }],
       })),
     ],
@@ -95,13 +95,13 @@
   const RESULT_TONES = { ok: '', warning: 'warn' };
 
   R.homePart('signins', {
-    group: 'Settings',
-    page: 'Activity log',
+    group: 'Activity',
+    page: 'Activity',
     title: 'Sign-ins',
     icon: 'key',
     about: 'Who signed in here, and who could not',
     can: () => has('activity.view'),
-    open: ['Activity log', '#settings/activity/signins'],
+    open: ['Activity', '#activity/signins'],
     cols: ['Person', 'What happened', 'From', 'When'],
     none: 'Nobody has signed in yet.',
     every: 30000,
@@ -109,11 +109,11 @@
     rows: (entries) => entries.map((entry, index) => ({
       id: String(index),
       tone: RESULT_TONES[entry.result] ?? 'bad',
-      name: entry.by,
+      name: R.personName(entry.by),
       v: [entry.title, entry.from, { at: entry.at }],
     })),
     go() {
-      location.hash = '#settings/activity/signins';
+      location.hash = '#activity/signins';
     },
   });
 })();

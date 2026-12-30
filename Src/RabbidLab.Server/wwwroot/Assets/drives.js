@@ -144,7 +144,7 @@
     noun: 'drive',
     about: 'Drives, disks and BitLocker, read as SYSTEM.',
     foot: 'Free up space, Check for errors and Eject run as jobs, so their output is in the Run history tab. '
-      + 'Every change is recorded in the activity log.',
+      + 'Every change is recorded in Activity.',
     sort: { key: 'drive', dir: 1 },
     columns: COLUMNS,
     empty: 'No drives.',

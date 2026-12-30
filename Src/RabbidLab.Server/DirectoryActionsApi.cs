@@ -17,7 +17,12 @@ public static class DirectoryActionsApi
             {
                 var computer = await tools.CreateComputer(form, context.RequestAborted);
                 var place = computer.Where.Length > 0 ? computer.Where : "the domain";
-                log.Record(context, "users", "ad.computer.create", $"Created the computer account {computer.Name} in {place}");
+                log.Record(
+                    context,
+                    "users",
+                    "ad.computer.create",
+                    $"Created the computer account {computer.Name} in {place}",
+                    target: computer.Name);
                 return Results.Ok(computer);
             }));
 
@@ -25,7 +30,7 @@ public static class DirectoryActionsApi
             UsersApi.Try(context, Permissions.AdChange, async () =>
             {
                 var where = await tools.MoveObject(form.Dn ?? "", form.Ou ?? "", context.RequestAborted);
-                log.Record(context, "users", "ad.move", $"Moved {Ldap.Name(form.Dn!)} to {where}");
+                log.Record(context, "users", "ad.move", $"Moved {Ldap.Name(form.Dn!)} to {where}", target: Ldap.Name(form.Dn!));
                 return Results.Ok(new { where });
             }));
 
@@ -41,7 +46,8 @@ public static class DirectoryActionsApi
                     "ad.memberof",
                     $"Changed group membership for {Ldap.Name(form.Dn!)}",
                     warning is null ? "ok" : "warning",
-                    DescribeGroups(add, remove, warning));
+                    DescribeGroups(add, remove, warning),
+                    target: Ldap.Name(form.Dn!));
                 return Results.Ok(new { warning });
             }));
 
@@ -66,7 +72,12 @@ public static class DirectoryActionsApi
             {
                 var option = AccountOptions.Get(form.Flag);
                 await tools.SetFlag(username, option.Id, form.On, context.RequestAborted);
-                log.Record(context, "users", $"ad.flag.{option.Id}.{(form.On ? "on" : "off")}", option.Describe(username, form.On));
+                log.Record(
+                    context,
+                    "users",
+                    $"ad.flag.{option.Id}.{(form.On ? "on" : "off")}",
+                    option.Describe(username, form.On),
+                    target: username);
                 return Results.Ok();
             }));
 
@@ -82,11 +93,16 @@ public static class DirectoryActionsApi
                 await tools.SetExpiry(username, last, context.RequestAborted);
                 if (last is null)
                 {
-                    log.Record(context, "users", "ad.expiry.clear", $"Removed {username}'s account expiration");
+                    log.Record(context, "users", "ad.expiry.clear", $"Removed {username}'s account expiration", target: username);
                 }
                 else
                 {
-                    log.Record(context, "users", "ad.expiry", $"Set {username}'s account to expire at the end of {last:yyyy-MM-dd}");
+                    log.Record(
+                        context,
+                        "users",
+                        "ad.expiry",
+                        $"Set {username}'s account to expire at the end of {last:yyyy-MM-dd}",
+                        target: username);
                 }
 
                 return Results.Ok();
@@ -114,7 +130,7 @@ public static class DirectoryActionsApi
             UsersApi.Try(context, Permissions.AdChange, async () =>
             {
                 await tools.Rename(username, form.Name ?? "", context.RequestAborted);
-                log.Record(context, "users", "ad.rename", $"Renamed {username} to {form.Name!.Trim()}");
+                log.Record(context, "users", "ad.rename", $"Renamed {username} to {form.Name!.Trim()}", target: username);
                 return Results.Ok();
             }));
 
@@ -127,7 +143,7 @@ public static class DirectoryActionsApi
             UsersApi.Try(context, Permissions.AdChange, async () =>
             {
                 var where = await tools.Move(username, form.Ou ?? "", context.RequestAborted);
-                log.Record(context, "users", "ad.move", $"Moved {username} to {where}");
+                log.Record(context, "users", "ad.move", $"Moved {username} to {where}", target: username);
                 return Results.Ok(new { where });
             }));
     }
@@ -154,7 +170,13 @@ public static class DirectoryActionsApi
     {
         if (changed.Count > 0)
         {
-            log.Record(context, "users", "ad.edit", $"Edited properties of {name}", detail: $"Changed {string.Join(", ", changed)}");
+            log.Record(
+                context,
+                "users",
+                "ad.edit",
+                $"Edited properties of {name}",
+                detail: $"Changed {string.Join(", ", changed)}",
+                target: name);
         }
     }
 

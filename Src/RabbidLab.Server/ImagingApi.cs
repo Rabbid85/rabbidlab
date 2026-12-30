@@ -97,7 +97,14 @@ public static class ImagingApi
         }
 
         var blocks = string.Join(", then ", form.Blocks!.Select(block => block.Name?.Trim()));
-        log.Record(context, "clients", "setup.save", $"{(isNew ? "Added" : "Changed")} the setup {setup.Name}", "ok", $"Blocks: {blocks}.");
+        log.Record(
+            context,
+            "clients",
+            "setup.save",
+            $"{(isNew ? "Added" : "Changed")} the setup {setup.Name}",
+            "ok",
+            $"Blocks: {blocks}.",
+            target: setup.Name);
         return Results.Ok(new { id = setup.Id });
     }
 
@@ -145,7 +152,7 @@ public static class ImagingApi
         {
             return Gone();
         }
-        log.Record(context, "clients", "setup.delete", $"Deleted the setup {deleted.Name}");
+        log.Record(context, "clients", "setup.delete", $"Deleted the setup {deleted.Name}", target: deleted.Name);
         return Results.Ok();
     }
 
@@ -161,11 +168,11 @@ public static class ImagingApi
         {
             return Bad(problem);
         }
-        log.Record(context, "clients", "setup.block.delete", $"Deleted the block {deleted.Name}");
+        log.Record(context, "clients", "setup.block.delete", $"Deleted the block {deleted.Name}", target: deleted.Name);
         return Results.Ok();
     }
 
-    // it runs as a job run, so it's in the Queue and waits for restarts
+    // it runs as a job run, so it's in Activity and waits for restarts
     private static IResult Run(
         string id,
         SetupRunForm form,

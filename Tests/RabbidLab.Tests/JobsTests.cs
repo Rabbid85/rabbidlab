@@ -507,7 +507,7 @@ public sealed class JobsTests : JobsTestsBase
         Assert.Equal(JobRunner.Stopped, run.State);
         Assert.Equal([client], run.OffOn);
         Assert.Empty(run.Clients);
-        Assert.All(run.Steps, step => Assert.Equal("Stopped by admin.", step.Note));
+        Assert.All(run.Steps, step => Assert.Equal("Stopped by Admin.", step.Note));
         Assert.Equal("This run has already finished.", Engine.Stop(run.Id, "admin"));
     }
 }

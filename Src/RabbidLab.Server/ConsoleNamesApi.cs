@@ -60,7 +60,7 @@ public static class ConsoleNamesApi
         }
 
         var withAlias = change.Steps.Exists(s => s.Title == "Alias added in DNS") ? ", with its alias in DNS" : "";
-        log.Record(context, "settings", "console.name.add", $"Added the console address {change.Full}{withAlias}");
+        log.Record(context, "settings", "console.name.add", $"Added the console address {change.Full}{withAlias}", target: change.Full);
         return Results.Ok(new { full = change.Full, steps = change.Steps });
     }
 
@@ -78,7 +78,7 @@ public static class ConsoleNamesApi
         }
 
         var andAlias = change.Steps.Exists(s => s.Title == "Out of DNS") ? " and its alias in DNS" : "";
-        log.Record(context, "settings", "console.name.remove", $"Removed the console address {change.Full}{andAlias}");
+        log.Record(context, "settings", "console.name.remove", $"Removed the console address {change.Full}{andAlias}", target: change.Full);
         return Results.Ok(new { full = change.Full, steps = change.Steps });
     }
 
@@ -94,7 +94,7 @@ public static class ConsoleNamesApi
             return Results.BadRequest(new { error = "Select an address to remove from the list." });
         }
 
-        log.Record(context, "settings", "console.name.hide", $"Removed {form.Name} from the console address list");
+        log.Record(context, "settings", "console.name.hide", $"Removed {form.Name} from the console address list", target: form.Name);
         return Results.Ok(new { });
     }
 

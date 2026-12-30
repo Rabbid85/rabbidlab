@@ -146,7 +146,7 @@
         <span class="pic small">${svg(isFailed ? 'alert' : 'check')}</span>
         <div class="two">
           <b class="ap-wrap">${esc(line.text)}</b>
-          <small>${esc(`${R.when(line.at)} · ${line.by}`)}</small>
+          <small>${esc(`${R.when(line.at)} · ${R.personName(line.by)}`)}</small>
         </div>
         ${isFailed ? badge('Failed', 'red') : ''}
       </div>`;

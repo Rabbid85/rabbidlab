@@ -149,7 +149,8 @@ public static class MfaApi
             "mfa.reset",
             $"Reset MFA for {person.Username}",
             "ok",
-            "Issued a one-time code to set up MFA again");
+            "Issued a one-time code to set up MFA again",
+            target: person.Username);
         return Results.Ok(new { code, hours = (int) Mfa.ResetLife.TotalHours });
     }
 

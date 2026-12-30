@@ -165,7 +165,7 @@
       text: (rule) => (rule.on ? 'On' : 'Off'),
       cell: (rule) => onSwitch(`data-ea-rule="${esc(rule.id)}"`, rule.on, 'On'),
     },
-    { key: 'by', label: 'Added by', w: 120, get: (rule) => rule.by },
+    { key: 'by', label: 'Added by', w: 120, get: (rule) => R.personName(rule.by) },
   ];
 
   const FIRED_STATES = [['Workflow waiting', 'amber'], ['New', 'amber'], ['Acknowledged', 'grey']];

@@ -223,8 +223,8 @@
     const hasPeople = workflows.some(({ category }) => category === 'People');
     const text = [
       isOne
-        ? 'It no longer runs. Its jobs stay in Jobs, and what it ran stays in the Queue.'
-        : 'They no longer run. Their jobs stay in Jobs, and what they ran stays in the Queue.',
+        ? 'It no longer runs. Its jobs stay in Jobs, and what it ran stays in Activity.'
+        : 'They no longer run. Their jobs stay in Jobs, and what they ran stays in Activity.',
       hasPeople && 'What is already scheduled for people still runs.',
     ].filter(Boolean).join(' ');
 

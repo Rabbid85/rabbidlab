@@ -53,7 +53,7 @@ public sealed partial class Bots
     public void Wrote(string id, string by, string text, BotNews? news = null)
     {
         KeepInLog(id, by, text);
-        var where = by == Product.Title ? $"By {by}." : $"By {by}, in {Product.Title}.";
+        var where = by == Product.Title ? $"By {by}." : $"By {PersonName.Shown(by)}, in {Product.Title}.";
         news ??= new BotNews(Edited, new BotMessage(text, where));
         Did?.Invoke(news with { Bot = id });
     }

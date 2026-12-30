@@ -51,7 +51,7 @@
       get: (setup) => setup.about || '',
       cell: (setup) => ell(setup.about || '', 'muted'),
     },
-    { key: 'by', label: 'Changed by', w: 130, get: (setup) => setup.by || '' },
+    { key: 'by', label: 'Changed by', w: 130, get: (setup) => R.personName(setup.by) },
     {
       key: 'changed',
       label: 'Modified',
@@ -173,12 +173,13 @@
       return none('Not run yet.');
     }
 
-    const started = `${going ? 'Started' : RUN_ENDED[last.state]} ${when(run.started)}, by ${run.by}, on ${count(run.of, 'computer')}.`;
+    const who = `by ${R.personName(run.by)}, on ${count(run.of, 'computer')}`;
+    const started = `${going ? 'Started' : RUN_ENDED[last.state]} ${when(run.started)}, ${who}.`;
     const problem = run.problem ? `<p class="dw-how">${esc(run.problem)}</p>` : '';
     return `
       <p class="dw-how">${esc(started)}</p>
       ${problem}
-      <p class="dw-how"><a href="#queue">See it in the Queue</a></p>`;
+      <p class="dw-how"><a href="#activity">See it in Activity</a></p>`;
   }
 
   function panelHtml(setup) {
@@ -205,7 +206,7 @@
       ]),
       section('Blocks', setup.blocks.map(blockPart(setup)).join('')),
       section('Last run', lastRunPart(setup)),
-      `<p class="dw-how">${esc(`Saved by ${setup.by || 'someone'} ${when(setup.changed)}. ${how}`)}</p>`,
+      `<p class="dw-how">${esc(`Saved by ${R.personName(setup.by) || 'someone'} ${when(setup.changed)}. ${how}`)}</p>`,
     ].join('');
   }
 

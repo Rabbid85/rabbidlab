@@ -49,7 +49,7 @@ public static class GroupsApi
             workflows.ForgetGroup(id);
             policies.ForgetGroup(id);
 
-            log.Record(context, "clients", "group.delete", $"Deleted the group {gone.Name}");
+            log.Record(context, "clients", "group.delete", $"Deleted the group {gone.Name}", target: gone.Name);
             return Results.Ok();
         });
 
@@ -105,12 +105,12 @@ public static class GroupsApi
 
         if (oldName is not null)
         {
-            log.Record(context, "clients", "group.rename", $"Renamed the group {oldName} to {group.Name}");
+            log.Record(context, "clients", "group.rename", $"Renamed the group {oldName} to {group.Name}", target: group.Name);
         }
         else
         {
             var where = group.Parent is null ? "A group of its own" : $"Inside {groups.Find(group.Parent)?.Name}";
-            log.Record(context, "clients", "group.add", $"Made the group {group.Name}", "ok", where);
+            log.Record(context, "clients", "group.add", $"Made the group {group.Name}", "ok", where, target: group.Name);
         }
         return Results.Ok(new { id = group.Id });
     }
@@ -188,7 +188,8 @@ public static class GroupsApi
             "client.group",
             isMove ? $"Moved {client.Computer} from {from} to {into}" : $"Changed why {client.Computer} is in {into}",
             "ok",
-            reason is null ? null : $"Reason: {reason}");
+            reason is null ? null : $"Reason: {reason}",
+            target: client.Computer);
 
         if (client.Approved is not null)
         {

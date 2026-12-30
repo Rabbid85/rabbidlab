@@ -1,4 +1,4 @@
-// Queue: one line of it in the side panel, with its steps, its computers and what they wrote
+// a job from Activity in the side panel, with its steps, its computers and what they wrote
 (() => {
   const R = window.RabbidLab;
   const Q = R.queue;
@@ -196,6 +196,7 @@
       about ? `<p class="dw-how">${esc(about)}</p>` : '',
       stepsSection(),
       computersSection(),
+      R.activity.relatedHtml({ job: row.name, by: Q.startedBy(row) }),
     ].join('');
 
     panel.body.scrollTop = scroll;
@@ -217,7 +218,7 @@
       update(id, await Q.readDetail(id));
       panel.body.scrollTop = 0;
       panel.open('queue', id);
-      Q.markOpenRow();
+      R.activity.markOpenRow();
     } catch (error) {
       oops(error);
     }

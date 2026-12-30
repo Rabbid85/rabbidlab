@@ -377,7 +377,7 @@ public sealed class PersonJobsTests : PeopleTestsBase
         var step = Plans.Find(plan.Id)!.Stages[0].Steps[0];
         Assert.Equal("failed", step.State);
         Assert.Equal(
-            "Signing out of WS-01. This is in the Queue."
+            "Signing out of WS-01. This is in Activity."
                 + " Jordan Reyes is signed in to 1 computer that the roles of helper do not cover."
                 + " Someone with access to it can retry this.",
             step.Detail);

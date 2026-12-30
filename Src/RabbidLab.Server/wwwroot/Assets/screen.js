@@ -90,7 +90,7 @@
     pane.innerHTML = `
       <div class="fbar tools-bar scr-bar" id="scr-bar"></div>
       <div id="scr-view"></div>
-      <p class="tools-foot">Nothing is kept on the computer or on the server. Every screenshot is recorded in the activity log.</p>`;
+      <p class="tools-foot">Nothing is kept on the computer or on the server. Every screenshot is recorded in Activity.</p>`;
     pane.addEventListener('click', clicked);
     draw();
   }

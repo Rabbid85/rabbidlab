@@ -1,6 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>Automation, Queue, it keeps nothing itself and reads it all from where it lives</summary>
+/// <summary>the jobs on the Activity page, it keeps nothing itself and reads it all from where it lives</summary>
 public static class QueueApi
 {
     private const string Retry = "retry";
@@ -18,6 +18,8 @@ public static class QueueApi
             work = view.Work(),
         }));
         app.MapGet("/api/queue/{from}/{id}", ShowOne);
+        app.MapGet("/api/queue/run/{id}/each", (string id, HttpContext context) =>
+            Show(context, view => new { rows = view.EachRun(id) }));
 
         app.MapPost("/api/queue/run/{id}/stop", StopRun);
         app.MapPost("/api/queue/run/{id}/{act:regex(^(retry|again)$)}", RepeatRun);
@@ -44,7 +46,7 @@ public static class QueueApi
         return view.Detail(from, id) is { } detail ? Results.Ok(detail) : Gone();
     }
 
-    private static IResult Gone() => Results.NotFound(new { error = "This is no longer in the Queue." });
+    private static IResult Gone() => Results.NotFound(new { error = "This is no longer in Activity." });
 
     private static IResult StopRun(string id, HttpContext context, JobHistory history, JobRunner runner, ActivityLog log)
     {
@@ -68,7 +70,7 @@ public static class QueueApi
             return Results.BadRequest(new { error = problem });
         }
 
-        log.Record(context, "clients", "job.stop", $"Stopped {run.Name ?? "a job"}", "ok", $"Run {id}");
+        log.Record(context, "clients", "job.stop", $"Stopped {run.Name ?? "a job"}", "ok", $"Run {id}", target: run.Name);
         return Results.Ok();
     }
 
@@ -151,7 +153,7 @@ public static class QueueApi
             runner.Resolve(same, ActivityLog.Who(context));
         }
 
-        log.Record(context, "clients", "job.resolve", $"Marked {run.Name ?? "a job"} as resolved", "ok", $"Run {id}");
+        log.Record(context, "clients", "job.resolve", $"Marked {run.Name ?? "a job"} as resolved", "ok", $"Run {id}", target: run.Name);
         return Results.Ok();
     }
 
@@ -229,11 +231,12 @@ public static class QueueApi
             "job.run",
             $"Ran {QueueView.TitleOf(job)} again on {Workflows.Computers(computers)}",
             "ok",
-            $"Job {made.Id}, SHA-256 {DeviceActions.Fingerprint(made.Steps)}");
+            $"Job {made.Id}, SHA-256 {DeviceActions.Fingerprint(made.Steps)}",
+            target: Workflows.Computers(computers));
         return Results.Ok(new { id = $"{QueueView.FromDevices}:{made.Id}" });
     }
 
-    // what a job sent has its own run in the Queue
+    // what a job sent has a run of its own
     private static DeviceJob? FindByHand(DeviceJobs devices, string id) =>
         devices.Read(all => all.FirstOrDefault(sent => sent.Id == id && sent.Kind != DeviceJobs.ByJob));
 
@@ -255,7 +258,14 @@ public static class QueueApi
         }
 
         devices.Resolve(id, ActivityLog.Who(context));
-        log.Record(context, "clients", "job.resolve", $"Marked {QueueView.TitleOf(job)} as resolved", "ok", $"Job {id}");
+        log.Record(
+            context,
+            "clients",
+            "job.resolve",
+            $"Marked {QueueView.TitleOf(job)} as resolved",
+            "ok",
+            $"Job {id}",
+            target: QueueView.TitleOf(job));
         return Results.Ok();
     }
 
@@ -275,7 +285,7 @@ public static class QueueApi
         if (!JobSchedule.Repeats(job.When))
         {
             jobs.TurnOn(id, false);
-            log.Record(context, "clients", "job.on", $"Turned off the job {job.Name}");
+            log.Record(context, "clients", "job.on", $"Turned off the job {job.Name}", target: job.Name);
             return Results.Ok();
         }
 
@@ -284,7 +294,7 @@ public static class QueueApi
             return Results.BadRequest(new { error = $"{job.Name} has no run to skip." });
         }
 
-        log.Record(context, "clients", "job.skip", $"Skipped the next run of the job {job.Name}");
+        log.Record(context, "clients", "job.skip", $"Skipped the next run of the job {job.Name}", target: job.Name);
         return Results.Ok();
     }
 }

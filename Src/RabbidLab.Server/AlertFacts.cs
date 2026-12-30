@@ -29,7 +29,7 @@ public static class AlertFacts
     {
         var title = entry.Title;
         var detail = entry.Detail ?? "";
-        var by = $"By {entry.By}.";
+        var by = $"By {PersonName.Shown(entry.By)}.";
         var from = entry.From ?? "an unknown address";
         var fact = new AlertFact("", title, by, Address: entry.From, By: entry.By, At: entry.At);
 
@@ -150,7 +150,7 @@ public static class AlertFacts
         var fact = new AlertFact(
             "",
             $"The {KindWord(entry.Kind)} {name}",
-            $"By {who}, on {entry.Dc}.",
+            $"By {PersonName.Shown(who)}, on {entry.Dc}.",
             SubjectName: name,
             What: entry.Kind,
             By: who,

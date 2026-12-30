@@ -243,7 +243,7 @@ public static class DirectoryApi
                 var (user, warning) = await tools.Create(form, made ?? form.Password!, context.RequestAborted);
                 var place = user.Where.Length > 0 ? user.Where : tools.State()?.Domain;
                 var title = $"Created the AD user {user.Username} in {place}";
-                log.Record(context, "users", "ad.create", title, ResultOf(warning), warning);
+                log.Record(context, "users", "ad.create", title, ResultOf(warning), warning, target: user.Username);
                 return Results.Ok(new { user, warning, password = made });
             }, confirm: true));
 
@@ -257,7 +257,7 @@ public static class DirectoryApi
             {
                 var made = MakePassword(form.Password);
                 await tools.Password(username, made ?? form.Password!, form.MustChange, context.RequestAborted);
-                log.Record(context, "users", "ad.password", $"Reset the password for {username}{MustChangeNote(form)}");
+                log.Record(context, "users", "ad.password", $"Reset the password for {username}{MustChangeNote(form)}", target: username);
                 return Results.Ok(new { password = made });
             }, confirm: true));
 
@@ -269,7 +269,7 @@ public static class DirectoryApi
             UsersApi.Try(context, Permissions.AdPassword, async () =>
             {
                 await tools.Unlock(username, context.RequestAborted);
-                log.Record(context, "users", "ad.unlock", $"Unlocked {username}");
+                log.Record(context, "users", "ad.unlock", $"Unlocked {username}", target: username);
                 return Results.Ok();
             }));
 
@@ -283,7 +283,7 @@ public static class DirectoryApi
             {
                 await tools.Enable(username, form.On, context.RequestAborted);
                 var action = form.On ? "ad.enable" : "ad.disable";
-                log.Record(context, "users", action, $"{(form.On ? "Enabled" : "Disabled")} {username}");
+                log.Record(context, "users", action, $"{(form.On ? "Enabled" : "Disabled")} {username}", target: username);
                 return Results.Ok();
             }));
 
@@ -299,7 +299,7 @@ public static class DirectoryApi
                 var remove = PlainText.Filled(form.Remove);
                 var warning = await tools.ChangeGroups(username, add, remove, context.RequestAborted);
                 var title = $"Changed group membership for {username}{MembershipWords.Groups(NamesOf(add), NamesOf(remove))}";
-                log.Record(context, "users", "ad.groups", title, ResultOf(warning), warning);
+                log.Record(context, "users", "ad.groups", title, ResultOf(warning), warning, target: username);
                 return Results.Ok(new { warning });
             }, confirm: true));
 
@@ -311,7 +311,7 @@ public static class DirectoryApi
             UsersApi.Try(context, Permissions.AdDelete, async () =>
             {
                 await tools.Delete(username, context.RequestAborted);
-                log.Record(context, "users", "ad.delete", $"Deleted the AD user {username}");
+                log.Record(context, "users", "ad.delete", $"Deleted the AD user {username}", target: username);
                 return Results.Ok();
             }));
     }
@@ -338,7 +338,7 @@ public static class DirectoryApi
             UsersApi.Try(context, Permissions.AdCreate, async () =>
             {
                 var group = await tools.CreateGroup(form, context.RequestAborted);
-                log.Record(context, "users", "ad.group.create", $"Created the AD group {group.Name}");
+                log.Record(context, "users", "ad.group.create", $"Created the AD group {group.Name}", target: group.Name);
                 return Results.Ok(group);
             }));
 
@@ -350,7 +350,7 @@ public static class DirectoryApi
                 var remove = PlainText.Filled(form.Remove);
                 var warning = await tools.ChangeMembers(group, add, remove, context.RequestAborted);
                 var title = $"Changed members of {Ldap.Name(group)}{MembershipWords.Members(NamesOf(add), NamesOf(remove))}";
-                log.Record(context, "users", "ad.group.members", title, ResultOf(warning), warning);
+                log.Record(context, "users", "ad.group.members", title, ResultOf(warning), warning, target: Ldap.Name(group));
                 return Results.Ok(new { warning });
             }, confirm: true));
 
@@ -359,7 +359,7 @@ public static class DirectoryApi
             {
                 var group = form.Dn ?? "";
                 await tools.DeleteGroup(group, context.RequestAborted);
-                log.Record(context, "users", "ad.group.delete", $"Deleted the AD group {Ldap.Name(group)}");
+                log.Record(context, "users", "ad.group.delete", $"Deleted the AD group {Ldap.Name(group)}", target: Ldap.Name(group));
                 return Results.Ok();
             }));
     }
@@ -383,7 +383,7 @@ public static class DirectoryApi
             {
                 await tools.EnableComputer(name, form.On, context.RequestAborted);
                 var action = form.On ? "ad.computer.enable" : "ad.computer.disable";
-                log.Record(context, "users", action, $"{(form.On ? "Enabled" : "Disabled")} the computer {name} in AD");
+                log.Record(context, "users", action, $"{(form.On ? "Enabled" : "Disabled")} the computer {name} in AD", target: name);
                 return Results.Ok();
             }));
 
@@ -395,7 +395,7 @@ public static class DirectoryApi
             UsersApi.Try(context, Permissions.AdDelete, async () =>
             {
                 await tools.DeleteComputer(name, context.RequestAborted);
-                log.Record(context, "users", "ad.computer.delete", $"Deleted the computer {name} from AD");
+                log.Record(context, "users", "ad.computer.delete", $"Deleted the computer {name} from AD", target: name);
                 return Results.Ok();
             }));
     }

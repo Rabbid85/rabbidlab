@@ -86,7 +86,7 @@ public static class CompanyTemplatesApi
 
         var names = things.Where(thing => saved.Picks.Contains(thing.Key)).Select(thing => thing.Name);
         var title = $"{(isNew ? "Made" : "Changed")} the company template {saved.Name}";
-        log.Record(context, Area, "template.save", title, detail: string.Join(", ", names));
+        log.Record(context, Area, "template.save", title, detail: string.Join(", ", names), target: saved.Name);
         return Results.Ok(new { id = saved.Id });
     }
 
@@ -104,7 +104,13 @@ public static class CompanyTemplatesApi
             return Results.BadRequest(new { error = problem });
         }
 
-        log.Record(context, Area, "template.save", $"Made the company template {copy.Name}", detail: $"A copy of {original}");
+        log.Record(
+            context,
+            Area,
+            "template.save",
+            $"Made the company template {copy.Name}",
+            detail: $"A copy of {original}",
+            target: copy.Name);
         return Results.Ok(new { id = copy.Id, name = copy.Name });
     }
 
@@ -120,7 +126,13 @@ public static class CompanyTemplatesApi
             return NotFound(CompanyTemplates.Gone);
         }
 
-        log.Record(context, Area, "template.delete", $"Deleted the company template {gone.Name}", detail: "What was in it stays here.");
+        log.Record(
+            context,
+            Area,
+            "template.delete",
+            $"Deleted the company template {gone.Name}",
+            detail: "What was in it stays here.",
+            target: gone.Name);
         return Results.Ok();
     }
 
@@ -216,7 +228,14 @@ public static class CompanyTemplatesApi
         {
             logger.LogWarning(problem, "The export of {Template} did not finish", template.Name);
             var why = problem is OperationCanceledException ? "The download was cancelled." : problem.Message;
-            log.Record(context, Area, "template.export", $"Could not export the company template {template.Name}", "failed", why);
+            log.Record(
+                context,
+                Area,
+                "template.export",
+                $"Could not export the company template {template.Name}",
+                "failed",
+                why,
+                target: template.Name);
 
             // so the browser says it failed instead of keeping half a file
             context.Abort();
@@ -225,7 +244,13 @@ public static class CompanyTemplatesApi
 
         var hasInstallers = contents.Installers.Exists(installer => installer.Entry is not null);
         var detail = $"{given.File}, {(hasInstallers ? "with" : "without")} installers";
-        log.Record(context, Area, "template.export", $"Exported the company template {template.Name}", detail: detail);
+        log.Record(
+            context,
+            Area,
+            "template.export",
+            $"Exported the company template {template.Name}",
+            detail: detail,
+            target: template.Name);
         return Results.Empty;
     }
 

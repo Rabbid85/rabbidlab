@@ -54,9 +54,11 @@ public sealed class Change
 
 public sealed record ChangeUndone(string By, DateTime At, string? Change);
 
-/// <summary>for a list. Undo is whether the person asking can undo it, Why is why not</summary>
+/// <summary>for a list. Name and Kind are what it was made to, Undo is whether the person asking can undo it, Why is why not</summary>
 public sealed record ChangeBrief(
     string Id,
+    string Name,
+    string Kind,
     bool Undo,
     string? Why,
     ChangeUndone? Undone,

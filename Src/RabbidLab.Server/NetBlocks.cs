@@ -56,13 +56,22 @@ public static class NetBlocks
                     "client.unblock.local",
                     $"The network on {client.Computer} was unblocked at the computer",
                     "warning",
-                    opened);
+                    opened,
+                    target: client.Computer);
                 activity.Note(client.Id, DeviceActivity.Task, "Network unblocked at the computer", opened, client.User, bad: true);
                 break;
 
             case BlockChange.Adopted:
                 var why = string.IsNullOrWhiteSpace(form.BlockedWhy) ? "Its client blocked it." : form.BlockedWhy.Trim();
-                log.Record(sender, from, "clients", "client.block.self", $"{sender} blocked its network", "warning", why);
+                log.Record(
+                    sender,
+                    from,
+                    "clients",
+                    "client.block.self",
+                    $"{sender} blocked its network",
+                    "warning",
+                    why,
+                    target: client.Computer);
                 activity.Note(client.Id, DeviceActivity.Watch, "Network blocked by the client", why, null, bad: true);
                 break;
 

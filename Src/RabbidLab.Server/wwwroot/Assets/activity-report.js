@@ -90,7 +90,7 @@
     const isOn = picks.kinds.has(kind);
     return `
       <button type="button" class="fchip${isOn ? ' set' : ''}" data-rp-area="${kind}" aria-pressed="${isOn}">
-        ${svg(isOn ? 'check' : 'plus')}${esc(A.kindName(kind))}
+        ${svg(isOn ? 'check' : 'plus')}${esc(A.KINDS[kind].name)}
       </button>`;
   }
 
@@ -104,7 +104,7 @@
     if (picks.user) {
       people.add(picks.user);
     }
-    const choices = [...people].map((name) => [name, name]);
+    const choices = [...people].map((name) => [name, R.personName(name)]);
     $('rp-who').innerHTML = R.options([['', 'All users'], ...choices], picks.user);
 
     $('rp-areas').innerHTML = ALL_KINDS.map(areaButton).join('');
@@ -140,7 +140,7 @@
 
   function userRow(user) {
     const numbers = [user.entries, user.signIns, user.changes, user.problems];
-    return rowHtml([user.name, ...numbers.map(A.number)], user.problems);
+    return rowHtml([R.personName(user.name), ...numbers.map(A.number)], user.problems);
   }
 
   function areaRow(area) {
@@ -150,8 +150,8 @@
   function entryRow(entry) {
     const values = [
       `${dayText(entry.at, false)}, ${R.clock(entry.at)}`,
-      entry.by,
-      A.kindName(R.activityKind(entry.area)),
+      R.personName(entry.by),
+      A.KINDS[A.kindOf(entry.area)].name,
       entry.title,
       entry.detail || '',
       A.resultWord(entry.result),
@@ -235,7 +235,7 @@
     if (page.total > page.entries.length) {
       const shown = `The newest ${A.number(page.entries.length)} of ${A.number(page.total)} entries are shown.`;
       need(2);
-      add(`<p class="rp-none">${shown} Export in the Activity log has all of them.</p>`, 2);
+      add(`<p class="rp-none">${shown} Export on the Activity page has all of them.</p>`, 2);
     }
     return pages;
   }
@@ -250,8 +250,8 @@
 
   function firstHeader(company) {
     const me = R.me();
-    const made = `Generated ${dayText(new Date())}, ${R.clock(new Date())} by ${me.name || me.username}`;
-    const areas = picks.kinds.size === ALL_KINDS.length ? 'All areas' : pickedKinds().map(A.kindName).join(', ');
+    const made = `Generated ${dayText(new Date())}, ${R.clock(new Date())} by ${me.name || R.personName(me.username)}`;
+    const areas = picks.kinds.size === ALL_KINDS.length ? 'All areas' : pickedKinds().map((kind) => A.KINDS[kind].name).join(', ');
 
     return `
       <header class="rp-ph">
@@ -269,7 +269,7 @@
           <th>Period</th>
           <td>${esc(period().words)}</td>
           <th>User</th>
-          <td>${esc(picks.user || 'All users')}</td>
+          <td>${esc(R.personName(picks.user) || 'All users')}</td>
         </tr>
         <tr>
           <th>Areas</th>

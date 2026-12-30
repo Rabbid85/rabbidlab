@@ -89,7 +89,7 @@ public sealed class PrintQueuesTests : AppTests
 
         cancelled.EnsureSuccessStatusCode();
         var row = history.GetProperty("rows")[0];
-        Assert.Equal(("Floor plan.pdf", "Cancelled by admin"), (row.Text("document"), row.Text("result")));
+        Assert.Equal(("Floor plan.pdf", "Cancelled by Admin"), (row.Text("document"), row.Text("result")));
     }
 
     [Fact]

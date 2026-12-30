@@ -219,8 +219,8 @@ public sealed class ReportsTests : AppTests
         foreach (var part in new[]
         {
             "By user",
-            "jsmith",
-            "lbrooks",
+            "Jsmith",
+            "Lbrooks",
             "By area",
             "Sign-ins",
             "People and accounts",

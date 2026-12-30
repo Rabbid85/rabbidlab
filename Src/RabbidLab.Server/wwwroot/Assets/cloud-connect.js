@@ -186,7 +186,7 @@
       ];
     }
     // only the one who started it gets the address
-    const who = connecting.url ? 'You are' : `${connecting.by || 'An administrator'} is`;
+    const who = connecting.url ? 'You are' : `${R.personName(connecting.by) || 'An administrator'} is`;
     return [
       'Setting up Microsoft cloud',
       step,

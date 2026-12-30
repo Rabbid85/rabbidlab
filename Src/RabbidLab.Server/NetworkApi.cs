@@ -102,7 +102,7 @@ public static class NetworkApi
             return AlreadyRunning();
         }
         scan.Choose(step);
-        log.Record(context, "network", "network.scan", $"Scanned {ScanSteps.Label(step.Targets)}");
+        log.Record(context, "network", "network.scan", $"Scanned {ScanSteps.Label(step.Targets)}", target: ScanSteps.Label(step.Targets));
         return Page(context);
     }
 
@@ -120,7 +120,7 @@ public static class NetworkApi
         {
             return AlreadyRunning();
         }
-        log.Record(context, "network", "network.scan", $"Scanned {cidr}");
+        log.Record(context, "network", "network.scan", $"Scanned {cidr}", target: cidr);
         return Page(context);
     }
 
@@ -183,7 +183,12 @@ public static class NetworkApi
             {
                 return Results.NotFound(new { error = "That device is no longer in the list." });
             }
-            log.Record(context, "network", "network.edit", $"Edited {device.Custom ?? device.Name ?? device.Ip} ({device.Ip}) in Network");
+            log.Record(
+                context,
+                "network",
+                "network.edit",
+                $"Edited {device.Custom ?? device.Name ?? device.Ip} ({device.Ip}) in Network",
+                target: device.Custom ?? device.Name ?? device.Ip);
             return Page(context);
         }
         catch (ToolProblem problem)

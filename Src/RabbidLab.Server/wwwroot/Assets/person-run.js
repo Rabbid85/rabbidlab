@@ -398,7 +398,7 @@
     const [plan] = plans;
     const [stage] = plan.stages;
     const who = plans.length > 1 ? count(plans.length, 'user') : plan.name;
-    toast(`${plan.flowName || stage.name} scheduled.`, `For ${who}, ${stage.shown}.`, { action: R.offboard.openInQueue(plan, stage) });
+    toast(`${plan.flowName || stage.name} scheduled.`, `For ${who}, ${stage.shown}.`, { action: R.offboard.openInActivity(plan, stage) });
   }
 
   function sayStarted(plans) {

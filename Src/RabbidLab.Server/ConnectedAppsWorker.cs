@@ -67,7 +67,7 @@ public sealed class ConnectedAppsWorker(
             if (known is not null && !known.Contains(item.Key))
             {
                 var title = $"{item.UserName} has {item.GroupName} in {item.AppName} without a rule";
-                log.Record(Product.Title, null, "apps", "apps.hand", title, "warning", item.Why);
+                log.Record(Product.Title, null, "apps", "apps.hand", title, "warning", item.Why, target: item.UserName);
             }
         }
 

@@ -86,11 +86,11 @@ public sealed class QueueTests : AppTests
         var rows = await Rows(admin);
         Assert.Equal(2, rows.Count);
         Assert.Contains(rows, r => Of(r, "state") == "failed" && Of(r, "on") == "SHOP-2" && Can(r) == "retry resolve");
-        Assert.Contains(rows, r => Of(r, "state") == "retried" && Of(r, "detail") == "by admin" && Can(r) == "again");
+        Assert.Contains(rows, r => Of(r, "state") == "retried" && Of(r, "detail") == "by Admin" && Can(r) == "again");
 
         await Do(admin, rows.Single(r => Of(r, "state") == "failed"), "resolve").Ok();
         rows = await Rows(admin);
-        Assert.Equal(["by admin", "marked as resolved by admin"], rows.Select(r => Of(r, "detail")).Order());
+        Assert.Equal(["by Admin", "marked as resolved by Admin"], rows.Select(r => Of(r, "detail")).Order());
         Assert.Equal(["done", "retried"], rows.Select(r => Of(r, "state")).Order());
     }
 
@@ -197,7 +197,7 @@ public sealed class QueueTests : AppTests
 
         await Do(admin, Assert.Single(await Rows(admin)), "stop").Ok();
         var row = Assert.Single(await Rows(admin));
-        Assert.Equal(("stopped", "by admin", "again"), (Of(row, "state"), Of(row, "detail"), Can(row)));
+        Assert.Equal(("stopped", "by Admin", "again"), (Of(row, "state"), Of(row, "detail"), Can(row)));
 
         await pc.ReportJob(taken, 0).Ok();
         await App.Later(admin, 8);
@@ -240,7 +240,10 @@ public sealed class QueueTests : AppTests
             "every run to end");
         var rows = await Rows(admin);
         var done = Assert.Single(rows, r => Of(r, "state") == "done");
-        Assert.Matches("^[34] times today$", Of(done, "detail"));
+        Assert.InRange(done.Number("times"), 3, 4);
+        var each = (await admin.GetJson($"/api/queue/{Of(done, "id").Replace(':', '/')}/each")).Items("rows");
+        Assert.Equal(done.Number("times"), each.Count);
+        Assert.All(each, run => Assert.Equal(("done", 1), (Of(run, "state"), run.Number("times"))));
 
         var next = Assert.Single(rows, r => Of(r, "state") == "scheduled");
         Assert.Equal(("now skip", "m5"), (Can(next), Of(next.GetProperty("schedule"), "when")));

@@ -157,7 +157,13 @@ public static class PeopleRunsApi
                 var runsNow = PlanTimes.IsNow(form.When) && first.Days == 0;
                 var what = PlanTimes.IsNow(form.When) ? "Started" : "Scheduled";
                 var detail = $"{first.Name} runs {(runsNow ? "now" : times.Long(first.At))}.";
-                log.Record(context, "users", "ad.workflow.plan", $"{what} {source.Name} for {plan.UserOrName}", detail: detail);
+                log.Record(
+                    context,
+                    "users",
+                    "ad.workflow.plan",
+                    $"{what} {source.Name} for {plan.UserOrName}",
+                    detail: detail,
+                    target: plan.Name);
 
                 if (runsNow)
                 {
@@ -232,7 +238,13 @@ public static class PeopleRunsApi
             }
 
             var detail = $"{left[0].Name} runs {times.Long(left[0].At)}.";
-            log.Record(context, "users", "ad.workflow.plan", $"Changed {plan.FlowName} for {plan.UserOrName}", detail: detail);
+            log.Record(
+                context,
+                "users",
+                "ad.workflow.plan",
+                $"Changed {plan.FlowName} for {plan.UserOrName}",
+                detail: detail,
+                target: plan.Name);
             return Task.FromResult(Results.Ok(new { plans = new[] { view.Full(plans.Find(id)!, true) } }));
         });
 
@@ -274,7 +286,13 @@ public static class PeopleRunsApi
 
             var what = plan.Stages.Count > cancelled ? $"the rest of {plan.FlowName}" : plan.FlowName;
             var detail = $"{PlainText.Count(cancelled, "job", "jobs")} will not run";
-            log.Record(context, "users", "ad.workflow.cancel", $"Cancelled {what} for {plan.UserOrName}", detail: detail);
+            log.Record(
+                context,
+                "users",
+                "ad.workflow.cancel",
+                $"Cancelled {what} for {plan.UserOrName}",
+                detail: detail,
+                target: plan.Name);
             return Task.FromResult(Results.Ok(new { cancelled, plan = view.Full(plans.Find(id)!, true) }));
         });
 
@@ -284,7 +302,12 @@ public static class PeopleRunsApi
             var plan = Changeable(plans, new PeopleAccess(context), id);
             var stage = plans.Resolve(id, ActivityLog.Who(context))
                 ?? throw new ToolProblem("This is no longer waiting for anyone.", StatusCodes.Status409Conflict);
-            log.Record(context, "users", "ad.workflow.resolve", $"Marked {stage.Name} for {plan.UserOrName} as resolved");
+            log.Record(
+                context,
+                "users",
+                "ad.workflow.resolve",
+                $"Marked {stage.Name} for {plan.UserOrName} as resolved",
+                target: plan.Name);
             return Task.FromResult(Results.Ok(new { plan = view.Full(plans.Find(id)!, true) }));
         });
 
@@ -322,7 +345,7 @@ public static class PeopleRunsApi
     private static PersonPlan Seen(PersonPlans plans, PeopleAccess access, string id) =>
         plans.Find(id) is { } plan && access.Sees(plan)
             ? plan
-            : throw new ToolProblem("This is no longer in the Queue.", StatusCodes.Status404NotFound);
+            : throw new ToolProblem("This is no longer in Activity.", StatusCodes.Status404NotFound);
 
     private static PersonPlan Changeable(PersonPlans plans, PeopleAccess access, string id)
     {

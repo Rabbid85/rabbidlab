@@ -144,7 +144,7 @@
     const title = links ? `Updated ${R.listed(parts)} on ${count(links, 'link')}.` : `Refreshed ${count(total, 'link')}.`;
     toast(title, texts.join(' '), {
       tone: silent ? 'warn' : '',
-      action: links || silent ? { label: 'Details', href: '#settings/activity/lab' } : null,
+      action: links || silent ? { label: 'Details', href: '#activity' } : null,
     });
   }
 

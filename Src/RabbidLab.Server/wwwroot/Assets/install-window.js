@@ -157,7 +157,7 @@
       howText(packages),
       ...extensionText(packages),
       offlineText(computers),
-      'The output and who ran it are recorded in the Queue.',
+      'The output and who ran it are recorded in Activity.',
     ].filter(Boolean).join(' ');
   }
 

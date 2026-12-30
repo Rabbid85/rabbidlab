@@ -1,7 +1,7 @@
-// Automation, Queue: every job for computers and people in one list, the side panel is in queue-panel.js
+// Jobs that are running, waiting, coming up or over: their words, and what can be done with them. The list is in activity.js
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, BRAKE } = R;
+  const { svg, has, panel, toast, sure, get, send, count, oops, BRAKE } = R;
 
   const CAN_SEE = [
     'ad.view',
@@ -14,16 +14,16 @@
     'seats.workflows',
   ];
 
-  // rank is the order in the list, group is the order when it's grouped by status
+  // rank is the order on Overview
   const STATES = {
-    running: { name: 'Running', rank: 0, group: 0 },
-    queued: { name: 'Queued', rank: 1, group: 1 },
-    failed: { name: 'Failed', rank: 2, group: 2, mark: 'x' },
-    scheduled: { name: 'Scheduled', rank: 3, group: 3 },
-    done: { name: 'Completed', rank: 4, group: 4, mark: 'check' },
-    stopped: { name: 'Stopped', rank: 4, group: 5, mark: 'x' },
-    retried: { name: 'Retried', rank: 4, group: 6, mark: 'restart' },
-    skipped: { name: 'Not run', rank: 4, group: 7 },
+    running: { name: 'Running', rank: 0 },
+    queued: { name: 'Queued', rank: 1 },
+    failed: { name: 'Failed', rank: 2, mark: 'x' },
+    scheduled: { name: 'Scheduled', rank: 3 },
+    done: { name: 'Completed', rank: 4, mark: 'check' },
+    stopped: { name: 'Stopped', rank: 4, mark: 'x' },
+    retried: { name: 'Retried', rank: 4, mark: 'restart' },
+    skipped: { name: 'Not run', rank: 4 },
   };
 
   // told goes after the name in the toast
@@ -40,16 +40,7 @@
   const PERSON_ICONS = { create: 'user-plus', person: 'user', offboard: 'user-off', delete: 'trash' };
   const YEAR_SOON = 300 * 86400000;
 
-  let rows = null;
-  let openCount = null;
-  let openNext = '';
-  const picked = new Set();
-  const table = $('qu-table');
-
   const canSee = () => CAN_SEE.some(has);
-  const onPage = () => R.where()[0] === 'queue';
-  const findRow = (id) => rows?.find((row) => row.id === id);
-  const inState = (state) => rows.filter((row) => row.state === state);
 
   // --- in words ---
   function iconOf(row) {
@@ -63,7 +54,12 @@
   }
 
   // the server calls it Try again in runs that are already saved
-  const startedBy = (row) => (row.by === 'Try again' ? 'Retry' : row.by);
+  const startedBy = (row) => (row.by === 'Try again' ? 'Retry' : R.personName(row.by));
+
+  function signHtml(state) {
+    const { mark } = STATES[state];
+    return `<i class="qu-sign ${state}">${mark ? svg(mark) : ''}</i>`;
+  }
 
   function dayText(iso) {
     const date = new Date(iso);
@@ -79,7 +75,7 @@
     return `${day || dayText(iso)}, ${R.clock(iso)}`;
   }
 
-  const dateText = (row) => `${dayText(row.at)}, ${R.clock(row.at)}`;
+  const dateText = (iso) => `${dayText(iso)}, ${R.clock(iso)}`;
 
   function scheduleText(row) {
     if (!row.schedule) {
@@ -99,201 +95,23 @@
     return [row.detail, nextTry].filter(Boolean).join(', ');
   }
 
+  // where there is no ×24 beside it
+  function timesText({ at, times }) {
+    if (times < 2) {
+      return '';
+    }
+    return R.daysFromToday(at) ? `${times} times` : `${times} times today`;
+  }
+
   function statusText(row) {
     const { name } = STATES[row.state];
-    const detail = detailText(row);
+    const detail = [detailText(row), timesText(row)].filter(Boolean).join(', ');
     if (!detail) {
       return name;
     }
     // Failed on 2 computers, but Running, step 1 of 3
     const joins = /^(on|at|by|automatically)\b/.test(detail);
     return `${name}${joins ? '' : ','} ${detail}`;
-  }
-
-  // --- the list ---
-  function nameCell(row) {
-    const { mark } = STATES[row.state];
-    return `
-      <div class="qu-name">
-        <i class="qu-sign ${row.state}">${mark ? svg(mark) : ''}</i>
-        <b>${esc(row.name)}</b>
-      </div>`;
-  }
-
-  function statusCell(row) {
-    return `
-      <span class="qu-st ${row.state}">
-        <b>${STATES[row.state].name}</b>
-        <span>${esc(detailText(row))}</span>
-      </span>`;
-  }
-
-  const plainCell = (text) => `<span class="qu-w">${esc(text)}</span>`;
-
-  function errorLine(error) {
-    const name = error.name ? `<b>${esc(error.name)}</b>` : '';
-    return `${name}<span>${esc(error.text)}</span>`;
-  }
-
-  // what went wrong, with the buttons after the last line of it
-  function errorsUnder(row) {
-    if (row.state !== 'failed') {
-      return '';
-    }
-
-    const lines = row.errors.map(errorLine);
-    if (row.moreErrors) {
-      lines.push(`<span>and ${count(row.moreErrors, 'more computer')}</span>`);
-    }
-
-    const buttons = row.can.map((action) =>
-      `<button type="button" class="linkish" data-qu-do="${action}">${ACTIONS[action].label}</button>`);
-    const last = (lines.pop() || '') + buttons.join('');
-    return `<div class="qu-under">${[...lines, last].map((line) => `<div>${line}</div>`).join('')}</div>`;
-  }
-
-  function rowClass(row) {
-    const classes = [
-      row.state === 'failed' && 'err',
-      picked.has(row.id) && 'picked',
-      panel.shows('queue', row.id) && 'dw-on',
-    ];
-    return classes.filter(Boolean).join(' ');
-  }
-
-  function emptyText() {
-    if (!rows) {
-      return 'Could not load the list.';
-    }
-    return rows.length ? 'Nothing matches.' : 'Nothing has run yet, and nothing is scheduled.';
-  }
-
-  const grid = R.grid({
-    el: table,
-    key: 'queue',
-    sort: null,
-    group: { on: false, keys: [] },
-    picked: () => picked.size,
-    lead: R.grid.tickColumn('quTick'),
-    cols: [
-      { key: 'name', label: 'Name', w: 210, fixed: true, get: (row) => row.name, cell: nameCell },
-      {
-        key: 'state',
-        label: 'Status',
-        w: 340,
-        on: true,
-        filter: true,
-        get: (row) => STATES[row.state].name,
-        text: statusText,
-        cell: statusCell,
-        group: {
-          key: (row) => row.state,
-          rank: (row) => STATES[row.state].group,
-          head: ([first]) => `<span class="ell">${STATES[first.state].name}</span>`,
-        },
-      },
-      {
-        key: 'when',
-        label: 'Date',
-        w: 164,
-        on: true,
-        nofilter: true,
-        get: (row) => R.toMs(row.at),
-        text: dateText,
-        cell: (row) => plainCell(dateText(row)),
-        group: { key: (row) => dayText(row.at) },
-      },
-      {
-        key: 'on',
-        label: 'Runs on',
-        w: 130,
-        on: true,
-        filter: true,
-        get: (row) => row.on,
-        cell: (row) => plainCell(row.on),
-      },
-      {
-        key: 'by',
-        label: 'Started by',
-        w: 140,
-        on: true,
-        filter: true,
-        get: startedBy,
-        cell: (row) => plainCell(startedBy(row)),
-      },
-      { key: 'for', label: 'For', w: 110, filter: true, get: (row) => (row.person ? 'People' : 'Computers') },
-    ],
-    tail: { w: 30, cell: errorsUnder },
-    row: (row) => ` data-qu-row="${esc(row.id)}" tabindex="0"`,
-    rowClass,
-    empty: emptyText,
-    loading: () => !rows,
-    redraw: () => draw(),
-  });
-
-  const filter = R.filter.bar({
-    el: $('qu-fbar'),
-    store: 'rabbidlab.queue',
-    key: 'queue',
-    grid: () => grid,
-    noun: 'entries',
-    rows: () => rows || [],
-    redraw: () => draw(),
-  });
-
-  function showOpenCount(number) {
-    $('rail-queue').textContent = number || '';
-  }
-
-  function drawNumbers() {
-    const today = new Date().toDateString();
-    const failedToday = inState('failed').filter((row) => new Date(row.at).toDateString() === today);
-    const running = inState('running').length;
-    const queued = inState('queued').length;
-
-    $('qu-n-running').textContent = running;
-    $('qu-n-queued').textContent = queued;
-    $('qu-n-scheduled').textContent = inState('scheduled').length;
-    R.num($('qu-n-failed'), failedToday.length, true);
-    showOpenCount(running + queued);
-  }
-
-  function drawTicks() {
-    R.grid.ticks(table, 'quTick', picked);
-    R.grid.actions($('qu-act'), picked.size, 'Select entries first');
-    grid.recount();
-  }
-
-  function markOpenRow() {
-    table.querySelectorAll('[data-qu-row]').forEach((element) => {
-      element.classList.toggle('dw-on', panel.shows('queue', element.dataset.quRow));
-    });
-  }
-
-  // or every redraw starts the rings from the top again
-  function keepRingsTurning() {
-    table.querySelectorAll('.qu-sign.running').forEach((ring) => {
-      ring.getAnimations().forEach((animation) => {
-        animation.startTime = 0;
-      });
-    });
-  }
-
-  function draw() {
-    if (!rows) {
-      return;
-    }
-    drawNumbers();
-    if (!onPage()) {
-      return;
-    }
-
-    [...picked].filter((id) => !findRow(id)).forEach((id) => picked.delete(id));
-    filter.draw();
-    grid.tools($('qu-tools'), $('qu-rows'));
-    grid.draw(rows.filter(filter.test()));
-    keepRingsTurning();
-    drawTicks();
   }
 
   // --- reading ---
@@ -305,85 +123,6 @@
   function readDetail(id) {
     const { from, key } = splitId(id);
     return get(`/api/queue/${from}/${encodeURIComponent(key)}`);
-  }
-
-  const openId = () => (panel.is('queue') ? panel.key : '');
-
-  async function read() {
-    const id = openId();
-    const [list, detail] = await Promise.all([
-      get('/api/queue'),
-      id ? readDetail(id).catch(() => null) : null,
-    ]);
-    return { rows: list.rows, id, detail };
-  }
-
-  // what's under way first, and in each state the one nearest to now
-  function sortRows(list) {
-    const now = Date.now();
-    const distance = (row) => Math.abs(R.toMs(row.at) - now);
-    return list.sort((a, b) => STATES[a.state].rank - STATES[b.state].rank || distance(a) - distance(b));
-  }
-
-  function show(answer) {
-    rows = sortRows(answer.rows);
-    R.say('qu-problem', '');
-    draw();
-
-    if (!answer.id || !panel.shows('queue', answer.id)) {
-      return;
-    }
-    if (answer.detail) {
-      R.queue.panel.update(answer.id, answer.detail);
-    } else {
-      panel.close();
-    }
-  }
-
-  async function load() {
-    try {
-      show(await read());
-    } catch (error) {
-      R.say('qu-problem', error.message);
-      if (!rows) {
-        rows = [];
-        draw();
-      }
-    }
-  }
-
-  R.live({
-    page: onPage,
-    every: () => (!rows || inState('running').length ? 3000 : 10000),
-    read,
-    now: () => ({ rows, id: openId(), detail: openId() ? R.queue.panel.detail() : null }),
-    draw: show,
-    areas: () => [table],
-  });
-
-  // on the other pages only the number in the sidebar
-  const readCount = () => get('/api/queue/count');
-
-  function showCount(answer) {
-    openCount = answer;
-    showOpenCount(answer.count);
-  }
-
-  R.live({
-    page: () => canSee() && !onPage(),
-    every: 30000,
-    read: readCount,
-    now: () => openCount,
-    draw: showCount,
-  });
-
-  function refresh() {
-    if (onPage()) {
-      load();
-    } else if (canSee()) {
-      // it's only the number, the next turn tries again
-      readCount().then(showCount).catch(() => {});
-    }
   }
 
   // --- doing things ---
@@ -455,7 +194,7 @@
       }
     }
     if (!done.length) {
-      await load();
+      await R.activity.load();
       return;
     }
 
@@ -469,15 +208,14 @@
     if (done.some((one) => one.row.person)) {
       refreshPeople();
     }
-    picked.clear();
 
     // swap the panel over to the run that just started
     const newRun = done.length === 1 && panel.is('queue') ? answer.id : '';
     if (newRun) {
       panel.close();
     }
-    await load();
-    if (newRun && findRow(newRun)) {
+    await R.activity.reload();
+    if (newRun) {
       R.queue.panel.toggle(newRun);
     }
   }
@@ -544,94 +282,22 @@
     }
   }
 
-  function openActions() {
-    const list = rows.filter((row) => picked.has(row.id));
-    const able = (action) => list.filter((row) => row.can.includes(action));
-
-    R.actions.open($('qu-act'), {
-      items: Object.keys(ACTIONS).filter((action) => able(action).length).map((action) => ({
-        act: action,
-        icon: ACTIONS[action].icon,
-        label: ACTIONS[action].label,
-        hint: String(able(action).length),
-      })),
-      pick: (action) => act(able(action), action),
-    });
+  // what's under way first, and in each state the one nearest to now
+  function sortRows(list) {
+    const now = Date.now();
+    const distance = (row) => Math.abs(R.toMs(row.at) - now);
+    return list.sort((a, b) => STATES[a.state].rank - STATES[b.state].rank || distance(a) - distance(b));
   }
 
-  // --- clicks ---
-  table.addEventListener('click', (event) => {
-    const ticked = R.grid.tick(event, table, 'quTick', picked);
-    if (ticked) {
-      drawTicks();
+  function toneOf(state) {
+    if (state === 'failed') {
+      return 'bad';
     }
-    if (ticked !== null) {
-      return;
-    }
-
-    const id = event.target.closest('[data-qu-row]')?.dataset.quRow;
-    const button = event.target.closest('[data-qu-do]');
-    if (button) {
-      act([findRow(id)], button.dataset.quDo);
-    } else if (id) {
-      R.queue.panel.toggle(id);
-    }
-  });
-
-  table.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && event.target.matches('[data-qu-row]')) {
-      R.queue.panel.toggle(event.target.dataset.quRow);
-    }
-  });
-
-  $('qu-act').addEventListener('click', openActions);
-  panel.el.addEventListener('close', markOpenRow);
-
-  // --- coming from other pages ---
-  function openWaiting() {
-    const id = openNext;
-    openNext = '';
-    if (id && onPage() && !panel.shows('queue', id)) {
-      R.queue.panel.toggle(id);
-    }
+    return ['running', 'queued'].includes(state) ? 'warn' : '';
   }
 
-  function open(id) {
-    openNext = id;
-    if (location.hash === '#queue') {
-      load().then(openWaiting);
-    } else {
-      location.hash = '#queue';
-    }
-  }
-
-  document.addEventListener('rabbidlab:show', async (event) => {
-    if (event.detail[0] !== 'queue') {
-      return;
-    }
-    if (rows) {
-      draw();
-    } else {
-      R.skeleton(table, 'rows', 8);
-    }
-    await load();
-    openWaiting();
-  });
-
-  document.addEventListener('rabbidlab:queue', refresh);
-  document.addEventListener('rabbidlab:undone', refresh);
-  document.addEventListener('rabbidlab:me', () => {
-    if (!onPage()) {
-      refresh();
-    }
-  });
-
-  R.ahead(async () => {
-    if (canSee() && !rows) {
-      const answer = await get('/api/queue');
-      rows ||= sortRows(answer.rows);
-    }
-  });
+  // from other pages
+  const open = (id) => R.activity.openJob(id);
 
   R.queue = {
     open,
@@ -640,20 +306,23 @@
     icon: iconOf,
     actions: ACTIONS,
     states: STATES,
+    signHtml,
+    dayText,
+    dateText,
+    detailText,
     statusText,
     startedBy,
     timeText,
     readDetail,
-    markOpenRow,
   };
 
   R.homePart('queue', {
-    group: 'Automation',
-    title: 'Queue',
+    group: 'Activity',
+    title: 'Job activity',
     icon: 'list',
-    about: 'What is running, waiting and done',
+    about: 'Jobs that are running, waiting and done',
     can: canSee,
-    open: ['Queue', '#queue'],
+    open: ['Activity', '#activity'],
     cols: ['Job', 'Status', 'Runs on', 'Date'],
     none: 'Nothing has run yet, and nothing is scheduled.',
     every: 10000,
@@ -667,11 +336,4 @@
     })),
     go: open,
   });
-
-  function toneOf(state) {
-    if (state === 'failed') {
-      return 'bad';
-    }
-    return ['running', 'queued'].includes(state) ? 'warn' : '';
-  }
 })();

@@ -24,12 +24,22 @@ public static partial class LinksApi
         {
             return BadRequest(problem);
         }
-        log.Record(context, "links", old is null ? "link.add" : "link.change", SavedTitle(old, link, services.Roles));
+        log.Record(
+            context,
+            "links",
+            old is null ? "link.add" : "link.change",
+            SavedTitle(old, link, services.Roles),
+            target: link.Owner is null ? link.Name : null);
 
         // sensors are everyone's, a private link can't keep one
         if (isPrivate && old?.Sensor is not null && sensors.Delete(old.Sensor) is { } sensor)
         {
-            log.Record(context, "sensors", "sensor.delete", $"Deleted the sensor {sensor.Name}. Its link is now only one person's");
+            log.Record(
+                context,
+                "sensors",
+                "sensor.delete",
+                $"Deleted the sensor {sensor.Name}. Its link is now only one person's",
+                target: sensor.Name);
         }
         return isPrivate || form.Watch is null ? Results.Ok(link) : SetWatch(link, form.Watch, services);
     }
@@ -106,7 +116,12 @@ public static partial class LinksApi
             }
             if (sensors.Delete(link.Sensor) is { } deleted)
             {
-                log.Record(context, "sensors", "sensor.delete", $"Deleted the sensor {deleted.Name}. The alerts of its link are off");
+                log.Record(
+                    context,
+                    "sensors",
+                    "sensor.delete",
+                    $"Deleted the sensor {deleted.Name}. The alerts of its link are off",
+                    target: deleted.Name);
             }
             return Results.Ok(links.SetSensor(link.Id, null) ?? link);
         }
@@ -118,7 +133,7 @@ public static partial class LinksApi
         }
         if (sensor != link.Sensor)
         {
-            log.Record(context, "sensors", "sensor.add", $"Added the sensor {link.Name} to watch the link");
+            log.Record(context, "sensors", "sensor.add", $"Added the sensor {link.Name} to watch the link", target: link.Name);
         }
         return Results.Ok(links.SetSensor(link.Id, sensor) ?? link);
     }

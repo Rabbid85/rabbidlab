@@ -86,7 +86,7 @@ public static class BotCommandLine
         try
         {
             var bot = await bots.Add(new NewBot(waiting.Platform, waiting.Token), By, stop);
-            activity.Record(By, null, "bots", "bots.add", $"Added the bot {bot.Name}", "ok");
+            activity.Record(By, null, "bots", "bots.add", $"Added the bot {bot.Name}", "ok", target: bot.Name);
         }
         catch (BotProblem e)
         {

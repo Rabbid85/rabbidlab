@@ -21,6 +21,9 @@ public sealed record QueueRow
     public DateTime? Started { get; init; }
     public string Detail { get; init; } = "";
 
+    /// <summary>how many runs of that day share this line</summary>
+    public int Times { get; init; } = 1;
+
     /// <summary>true when it's about a person, User is their logon name if they have one</summary>
     public bool Person { get; init; }
 

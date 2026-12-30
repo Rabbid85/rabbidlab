@@ -47,7 +47,12 @@ public static class ClientDeployApi
             var id = await policies.DeployClient(installer, form.Login, ActivityLog.Who(context), context.RequestAborted);
 
             var what = $"client version {Product.ClientVersion} to all computers with the GPO {DirectoryTools.ClientGpoName}";
-            log.Record(context, "users", "gpo.client", $"Deployed {what}, using server {form.Server}");
+            log.Record(
+                context,
+                "users",
+                "gpo.client",
+                $"Deployed {what}, using server {form.Server}",
+                target: DirectoryTools.ClientGpoName);
             return Results.Ok(new { id });
         });
 
@@ -66,7 +71,12 @@ public static class ClientDeployApi
             }
 
             var answer = await tools.ReadInstallLog(form, ActivityLog.Who(context), Known(clients), context.RequestAborted);
-            log.Record(context, "users", "gpo.client.log", $"Read the client install log on {answer.Computer.Name}");
+            log.Record(
+                context,
+                "users",
+                "gpo.client.log",
+                $"Read the client install log on {answer.Computer.Name}",
+                target: answer.Computer.Name);
             return Results.Ok(answer);
         });
 
@@ -75,7 +85,12 @@ public static class ClientDeployApi
         {
             await policies.StopClientDeploy(form.Login, context.RequestAborted);
             var unlinked = $"Unlinked {DirectoryTools.ClientGpoName} from the domain";
-            log.Record(context, "users", "gpo.client.stop", $"Stopped deploying the client. {unlinked}");
+            log.Record(
+                context,
+                "users",
+                "gpo.client.stop",
+                $"Stopped deploying the client. {unlinked}",
+                target: DirectoryTools.ClientGpoName);
             return Results.Ok(new { });
         });
 }

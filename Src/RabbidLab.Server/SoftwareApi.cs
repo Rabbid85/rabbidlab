@@ -60,7 +60,7 @@ public static class SoftwareApi
             var source = package.Type == DeviceApps.Winget
                 ? $"winget {package.Winget}"
                 : $"{package.Type.ToUpperInvariant()} {package.Path}";
-            log.Record(context, "clients", "app.save", $"{did} the package {package.Name} on Software", "ok", source);
+            log.Record(context, "clients", "app.save", $"{did} the package {package.Name} on Software", "ok", source, target: package.Name);
             return Results.Ok(new { id = package.Id });
         });
 
@@ -99,7 +99,14 @@ public static class SoftwareApi
 
             var had = groups.Forget(id);
             var detail = had.Count == 0 ? null : $"Removed from the software groups {string.Join(", ", had.Select(g => g.Name))}";
-            log.Record(context, "clients", "app.delete", $"Deleted the package {package.Name} from Software", "ok", detail);
+            log.Record(
+                context,
+                "clients",
+                "app.delete",
+                $"Deleted the package {package.Name} from Software",
+                "ok",
+                detail,
+                target: package.Name);
             return Results.Ok();
         });
     }
@@ -145,7 +152,7 @@ public static class SoftwareApi
 
             var packages = string.Join(", ", group.Apps.Select(id => apps.Find(id)?.Name));
             var did = isNew ? "Made" : "Changed";
-            log.Record(context, "clients", "swgroup.save", $"{did} the software group {group.Name}", "ok", packages);
+            log.Record(context, "clients", "swgroup.save", $"{did} the software group {group.Name}", "ok", packages, target: group.Name);
             return Results.Ok(new { id = group.Id });
         });
 
@@ -161,7 +168,7 @@ public static class SoftwareApi
             }
 
             var what = $"Deleted the software group {group.Name}";
-            log.Record(context, "clients", "swgroup.delete", what, "ok", "Its packages stay in Software.");
+            log.Record(context, "clients", "swgroup.delete", what, "ok", "Its packages stay in Software.", target: group.Name);
             return Results.Ok();
         });
     }

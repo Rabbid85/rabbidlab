@@ -70,7 +70,15 @@ public sealed partial class JobRunner
         history.Save(run);
 
         var what = $"The job {name} is reimaging {Workflows.Computers(computers)} with {setup.Name}";
-        log.Record(by, null, "clients", "imaging.reimage", what, "ok", $"Run {run.Id}, Devices job {sent.Id}, image {image.Name}");
+        log.Record(
+            by,
+            null,
+            "clients",
+            "imaging.reimage",
+            what,
+            "ok",
+            $"Run {run.Id}, Devices job {sent.Id}, image {image.Name}",
+            target: Workflows.Computers(computers));
         return false;
     }
 

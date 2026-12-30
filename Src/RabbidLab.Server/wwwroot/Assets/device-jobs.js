@@ -132,7 +132,7 @@
   }
 
   function drawJob() {
-    panel.body.innerHTML = head(ICONS[job.kind] || 'code', jobTitle(job), `${when(job.at)} · by ${job.by}`)
+    panel.body.innerHTML = head(ICONS[job.kind] || 'code', jobTitle(job), `${when(job.at)} · by ${R.personName(job.by)}`)
       + cancelBar()
       + job.targets.map(targetHtml).join('')
       + section('Steps', job.steps.map(scriptHtml).join(''));
@@ -275,7 +275,7 @@
       <div class="mrow job-row" data-job-open="${esc(item.id)}">
         <div class="two">
           <b>${esc(jobTitle(item))}</b>
-          <small>${esc(`${when(item.at)} · ${item.by}`)}</small>
+          <small>${esc(`${when(item.at)} · ${R.personName(item.by)}`)}</small>
         </div>
         ${stateMark(item.state)}
       </div>`;

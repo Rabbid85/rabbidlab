@@ -149,7 +149,7 @@ public sealed partial class QueueView
 
         if (stage.State == PersonPlans.Scheduled)
         {
-            about.Add($"Scheduled by {plan.By.Name}. It runs with their permissions at that time.");
+            about.Add($"Scheduled by {PersonName.Shown(plan.By.Name)}. It runs with their permissions at that time.");
         }
 
         var values = Get<PersonPlanView>().Values(plan);

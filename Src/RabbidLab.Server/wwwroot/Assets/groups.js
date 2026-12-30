@@ -84,7 +84,7 @@
   const isSetByHand = (computer) => !!computer.groupBy;
 
   function setByText(computer) {
-    return `Set by ${computer.groupBy}${computer.groupWhy ? `: ${computer.groupWhy}` : ''}`;
+    return `Set by ${R.personName(computer.groupBy)}${computer.groupWhy ? `: ${computer.groupWhy}` : ''}`;
   }
 
   // the group they'd all get by themselves, or '' when they don't agree
@@ -148,7 +148,7 @@
     }
 
     const setBy = isSetByHand(computer)
-      ? `<span class="seat-lock" data-tip="${esc(setByText(computer))}">Set by ${esc(computer.groupBy)}</span>`
+      ? `<span class="seat-lock" data-tip="${esc(setByText(computer))}">Set by ${esc(R.personName(computer.groupBy))}</span>`
       : '<span class="seat-lock">Set by itself</span>';
     const body = [
       `<p class="dw-how">${esc(whyThisGroup(computer, group))}</p>`,

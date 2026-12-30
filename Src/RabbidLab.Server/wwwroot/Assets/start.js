@@ -23,7 +23,7 @@
   function showPage(answer) {
     const { user } = answer;
     R.lab.setTagValues({
-      name: user.name || user.username,
+      name: user.name || R.personName(user.username),
       username: user.username,
       hostname: answer.machine,
       domain: user.domain || answer.domain,

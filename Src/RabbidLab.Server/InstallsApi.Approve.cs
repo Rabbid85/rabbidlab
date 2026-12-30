@@ -118,7 +118,8 @@ public static partial class InstallsApi
             "imaging.approve",
             $"Approved {BootApi.Words(computer)} to be set up as {name} with {setup.Name}",
             "ok",
-            $"Image {image.Name}. Erases disk {disk.Number}, {disk.Name ?? "unnamed"}.");
+            $"Image {image.Name}. Erases disk {disk.Number}, {disk.Name ?? "unnamed"}.",
+            target: name);
         return Results.Ok(new { id = install.Id });
     }
 

@@ -25,7 +25,7 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 - Windows installer: service, HTTPS (self-signed or your own certificate), firewall rule, a Start menu and a desktop shortcut, silent install
 - Docker image for x64 and ARM
 - Automatic updates from GitHub Releases, verified with a release signature
-- Activity log
+- Activity: every job, sign-in, change and event in one list
 
 ## Installation
 

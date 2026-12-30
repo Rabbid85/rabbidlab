@@ -95,7 +95,7 @@
         </div>
         <small>
           <b>${esc(R.clock(entry.at))}</b>
-          ${esc(entry.by || '')}
+          ${esc(R.personName(entry.by))}
         </small>
       </li>`;
   }
@@ -111,7 +111,7 @@
     if (filter.kinds.size && !filter.kinds.has(entry.kind)) {
       return false;
     }
-    const words = `${entry.title} ${entry.detail || ''} ${entry.by || ''}`;
+    const words = `${entry.title} ${entry.detail || ''} ${R.personName(entry.by)}`;
     return words.toLowerCase().includes(filter.text.toLowerCase());
   }
 

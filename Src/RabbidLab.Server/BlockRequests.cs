@@ -63,13 +63,20 @@ public sealed class BlockRequests(Clients clients, ClientCommands commands, Acti
     private void RecordBlock(HttpContext context, Client client, string result, string? detail)
     {
         var what = result == "failed" ? "Could not block" : "Blocked";
-        log.Record(context, "clients", "client.block", $"{what} the network on {client.Computer}", result, detail);
+        log.Record(context, "clients", "client.block", $"{what} the network on {client.Computer}", result, detail, target: client.Computer);
     }
 
     private void RecordUnblock(HttpContext context, Client client, string result, string? detail)
     {
         var what = result == "failed" ? "Could not unblock" : "Unblocked";
-        log.Record(context, "clients", "client.unblock", $"{what} the network on {client.Computer}", result, detail);
+        log.Record(
+            context,
+            "clients",
+            "client.unblock",
+            $"{what} the network on {client.Computer}",
+            result,
+            detail,
+            target: client.Computer);
     }
 
     private void Note(Client client, string title, string? detail, string who, bool bad = false) =>

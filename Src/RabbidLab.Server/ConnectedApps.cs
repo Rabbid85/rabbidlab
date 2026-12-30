@@ -301,7 +301,7 @@ public sealed partial class ConnectedApps(
         // once is enough, there's an alert on this one
         if (isFirst)
         {
-            log.Record(by, null, "apps", "apps.sync.failed", $"{app.Name} stopped syncing", "failed", reason);
+            log.Record(by, null, "apps", "apps.sync.failed", $"{app.Name} stopped syncing", "failed", reason, target: app.Name);
         }
     }
 }

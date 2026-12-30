@@ -59,11 +59,21 @@ public static class EventAlertsApi
         var about = (rule.AboutName ?? rule.About) is { } name ? $" about {name}" : "";
         if (id is null)
         {
-            log.Record(context, "sensors", "alerts.event.add", $"Added the alert {EventAlerts.NameOf(rule)}{about}");
+            log.Record(
+                context,
+                "sensors",
+                "alerts.event.add",
+                $"Added the alert {EventAlerts.NameOf(rule)}{about}",
+                target: EventAlerts.NameOf(rule));
         }
         else
         {
-            log.Record(context, "sensors", "alerts.event.change", $"Changed the alert {EventAlerts.NameOf(rule)}{about}");
+            log.Record(
+                context,
+                "sensors",
+                "alerts.event.change",
+                $"Changed the alert {EventAlerts.NameOf(rule)}{about}",
+                target: EventAlerts.NameOf(rule));
         }
         return Results.Ok(new { id = rule.Id, now = view.All() });
     }
@@ -80,7 +90,12 @@ public static class EventAlertsApi
         {
             return Results.NotFound(new { error = "Alert not found. It may have been deleted." });
         }
-        log.Record(context, "sensors", "alerts.event.delete", $"Deleted the alert {EventAlerts.NameOf(rule)}");
+        log.Record(
+            context,
+            "sensors",
+            "alerts.event.delete",
+            $"Deleted the alert {EventAlerts.NameOf(rule)}",
+            target: EventAlerts.NameOf(rule));
         return Results.Ok(new { now = view.All() });
     }
 

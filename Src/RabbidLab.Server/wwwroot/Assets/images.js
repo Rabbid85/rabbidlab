@@ -136,8 +136,8 @@
   function factsOf(image) {
     const about = [['Captured from', image.from], ['Windows', image.os || 'Unknown']];
     const facts = isCapture(image)
-      ? [...about, ['Started by', image.by], ['Last response', when(image.heard)]]
-      : [...about, ['Size', I.sizeText(image.size)], ['File', image.file], ['Captured by', image.by]];
+      ? [...about, ['Started by', R.personName(image.by)], ['Last response', when(image.heard)]]
+      : [...about, ['Size', I.sizeText(image.size)], ['File', image.file], ['Captured by', R.personName(image.by)]];
     return facts.filter(([, value]) => value);
   }
 

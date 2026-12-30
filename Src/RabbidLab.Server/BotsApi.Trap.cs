@@ -32,7 +32,7 @@ public static partial class BotsApi
 
         bots.Spare(id, spared, by);
         var who = spared.Count == 0 ? "Only staff." : $"Staff, {string.Join(", ", spared.Select(one => one.Name))}.";
-        Record(context, "honeypot", $"Changed who the honeypot of the bot {bots.Get(id).Name} leaves alone", who);
+        Record(context, bots.Get(id), "honeypot", $"Changed who the honeypot of the bot {bots.Get(id).Name} leaves alone", who);
         return Task.CompletedTask;
     });
 
@@ -91,7 +91,7 @@ public static partial class BotsApi
     }
 
     private static void RecordTrap(HttpContext context, Bots bots, string id, string did) =>
-        Record(context, "honeypot", $"{did} the honeypot of the bot {bots.Get(id).Name}");
+        Record(context, bots.Get(id), "honeypot", $"{did} the honeypot of the bot {bots.Get(id).Name}");
 
     [GeneratedRegex(@"^[\p{L}\p{N}_-]{1,100}$")]
     private static partial Regex ChannelName();

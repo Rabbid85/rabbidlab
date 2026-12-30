@@ -206,11 +206,11 @@
       return 'Deploying requires the Add computers and Create and edit GPOs permissions.';
     }
     if (!deployment.gpo) {
-      return 'You will be asked to confirm your identity. The deployment is recorded in the Activity log.';
+      return 'You will be asked to confirm your identity. The deployment is recorded in Activity.';
     }
 
     const { version, thisVersion, server, by, at } = deployment;
-    const deployed = `Client ${version}, connecting to ${server}. Deployed by ${by} on ${R.stamp(at)}.`;
+    const deployed = `Client ${version}, connecting to ${server}. Deployed by ${R.personName(by)} on ${R.stamp(at)}.`;
     if (version === thisVersion) {
       return deployed;
     }

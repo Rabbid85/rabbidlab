@@ -507,7 +507,7 @@
     J.open(answer.id);
   }
 
-  // one that started opens in the Queue, one for later in Jobs
+  // one that started opens in Activity, one for later in Jobs
   function afterStart({ job }, answer) {
     const name = job.name.trim();
     const hasGroups = job.all || job.groups.length;

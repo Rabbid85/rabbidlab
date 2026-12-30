@@ -92,7 +92,7 @@
     return `
       <div class="mrow pp-mrow" data-pp-person="user:${esc(username)}" tabindex="0">
         ${face({ kind: 'user', name: username, display: name })}
-        ${people.twoLines(esc(name || username), esc(username))}
+        ${people.twoLines(esc(name || R.personName(username)), esc(username))}
         ${muted(people.lastSeen(person.lastSignIn))}
       </div>`;
   }
@@ -238,7 +238,7 @@
 
   // --- what's done to a person ---
   function resetMfa({ source, name, display }) {
-    const who = display || name;
+    const who = display || R.personName(name);
     const lead = 'Their current authenticator app stops working. You receive a one-time code to give them, which they enter with their password to set up MFA on a new device.';
     R.sure(`Reset MFA for ${who}?`, lead, 'Reset MFA', async () => {
       try {

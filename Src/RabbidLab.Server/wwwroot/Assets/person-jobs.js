@@ -118,7 +118,7 @@
     location.hash = `#workflows/${id}`;
   };
 
-  // the Queue and a job's panel link here
+  // a job's panel links here
   async function showWorkflow(id) {
     location.hash = '#workflows';
     await load();

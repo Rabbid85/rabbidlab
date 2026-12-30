@@ -142,7 +142,7 @@ public static class PoliciesApi
         }
 
         var detail = $"A copy of {policies.Find(form.From)?.Name}. No group uses it yet.";
-        log.Record(context, "clients", "policy.add", $"Made the device policy {policy.Name}", "ok", detail);
+        log.Record(context, "clients", "policy.add", $"Made the device policy {policy.Name}", "ok", detail, target: policy.Name);
         return Results.Ok(new { id = policy.Id });
     }
 
@@ -181,13 +181,20 @@ public static class PoliciesApi
 
         if (before.Name != after.Name)
         {
-            log.Record(context, "clients", "policy.rename", $"Renamed the device policy {before.Name} to {after.Name}");
+            log.Record(context, "clients", "policy.rename", $"Renamed the device policy {before.Name} to {after.Name}", target: after.Name);
         }
 
         var changes = Changes(before, after, workflow);
         if (changes.Count > 0)
         {
-            log.Record(context, "clients", "policy.change", $"Changed the device policy {after.Name}", "ok", string.Join(" ", changes));
+            log.Record(
+                context,
+                "clients",
+                "policy.change",
+                $"Changed the device policy {after.Name}",
+                "ok",
+                string.Join(" ", changes),
+                target: after.Name);
         }
         clients.UnlockAfterDays = policies.LongestLock();
         return Results.Ok();
@@ -207,7 +214,7 @@ public static class PoliciesApi
         }
 
         roles.ForgetPolicy(id);
-        log.Record(context, "clients", "policy.delete", $"Deleted the device policy {policy.Name}");
+        log.Record(context, "clients", "policy.delete", $"Deleted the device policy {policy.Name}", target: policy.Name);
         return Results.Ok();
     }
 
@@ -259,7 +266,14 @@ public static class PoliciesApi
         var detail = before is null ? "Before: what each computer gets by itself." : $"Before: {before.Name}.";
         if (next is not null)
         {
-            log.Record(context, "clients", "policy.use", $"Gave {group.Name} the device policy {next.Name}", "ok", detail);
+            log.Record(
+                context,
+                "clients",
+                "policy.use",
+                $"Gave {group.Name} the device policy {next.Name}",
+                "ok",
+                detail,
+                target: group.Name);
             return;
         }
 
@@ -267,7 +281,14 @@ public static class PoliciesApi
         var now = groups.Find(group.Parent) is { } parent
             ? $"It uses the same as {parent.Name} again."
             : "Each computer in it gets the policy of the group it would be in by itself.";
-        log.Record(context, "clients", "policy.use", $"{group.Name} no longer has a device policy of its own", "ok", $"{detail} {now}");
+        log.Record(
+            context,
+            "clients",
+            "policy.use",
+            $"{group.Name} no longer has a device policy of its own",
+            "ok",
+            $"{detail} {now}",
+            target: group.Name);
     }
 
     // one they can't see doesn't exist as far as they know

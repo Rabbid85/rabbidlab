@@ -20,7 +20,7 @@ public static class LinkGroupsApi
         {
             return Results.BadRequest(new { error = problem });
         }
-        log.Record(context, "links", "link.group.add", $"Created the group {form.Name!.Trim()} on Links");
+        log.Record(context, "links", "link.group.add", $"Created the group {form.Name!.Trim()} on Links", target: form.Name.Trim());
         return Results.Ok(LinkViews.Page(context, links));
     }
 
@@ -34,7 +34,12 @@ public static class LinkGroupsApi
         {
             return Results.BadRequest(new { error = problem });
         }
-        log.Record(context, "links", "link.group.rename", $"Renamed the group {form.Name!.Trim()} to {form.To!.Trim()} on Links");
+        log.Record(
+            context,
+            "links",
+            "link.group.rename",
+            $"Renamed the group {form.Name!.Trim()} to {form.To!.Trim()} on Links",
+            target: form.To.Trim());
         return Results.Ok(LinkViews.Page(context, links));
     }
 
@@ -50,7 +55,12 @@ public static class LinkGroupsApi
         }
 
         var ending = moved == 0 ? "" : $" ({PlainText.Count(moved, "link", "links")} moved to no group)";
-        log.Record(context, "links", "link.group.delete", $"Deleted the group {form.Name!.Trim()} from Links{ending}");
+        log.Record(
+            context,
+            "links",
+            "link.group.delete",
+            $"Deleted the group {form.Name!.Trim()} from Links{ending}",
+            target: form.Name.Trim());
         return Results.Ok(LinkViews.Page(context, links));
     }
 

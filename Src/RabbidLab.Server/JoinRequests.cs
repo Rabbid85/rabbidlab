@@ -80,7 +80,8 @@ public sealed class JoinRequests(
             "clients",
             "client.join",
             $"{client.Computer} connected{again}{pending}",
-            "ok");
+            "ok",
+            target: client.Computer);
         activity.Note(
             client.Id,
             DeviceActivity.Link,

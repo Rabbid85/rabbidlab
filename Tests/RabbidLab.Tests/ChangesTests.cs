@@ -177,7 +177,7 @@ public sealed class ChangesTests : AppTests
         Row(Pat).Values["objectGUID"] = [patGuid.ToByteArray()];
         var deleted = await Made(Permissions.AdDelete, () => Tools.Delete("pat", None));
 
-        // newest first, as the Activity log does for several
+        // newest first, as Activity does for several
         var said = new List<string>();
         foreach (var change in new[] { deleted, members, renamed, moved, expires, disabled, joined, title })
         {
@@ -260,6 +260,12 @@ public sealed class ChangesTests : AppTests
         Assert.Equal("Member of", history[0].GetProperty("steps")[0].Text("label"));
         Assert.Equal(HttpStatusCode.OK, undone.StatusCode);
         Assert.Equal("Jordan Reyes was removed from Lab Staff again.", (await undone.Json()).Text("said"));
+
+        var rows = (await admin.GetJson("/api/activity/list")).Items("rows");
+        var changed = rows.Single(row => row.Text("id") == id);
+        Assert.Equal(
+            ("undone", "Active Directory", "User", "Jordan Reyes"),
+            (changed.Text("state"), changed.Text("category"), changed.Text("type"), changed.Text("target")));
         Assert.DoesNotContain(Jordan, Values(Row(Staff), "member"));
         Assert.False(after.Is("undo"));
         Assert.Equal("admin", after.GetProperty("undone").Text("by"));

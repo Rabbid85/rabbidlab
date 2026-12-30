@@ -45,7 +45,7 @@ public sealed partial class QueueView
             case PersonPlans.Cancelled:
                 return row with { State = Stopped, Detail = "cancelled" };
             case PersonPlans.Failed when stage.Resolved is not null:
-                return row with { State = Done, Detail = $"marked as resolved by {stage.Resolved}" };
+                return row with { State = Done, Detail = $"marked as resolved by {PersonName.Shown(stage.Resolved)}" };
             case PersonPlans.Failed:
                 return FailedPersonRow(row, plan, stage, isNext);
             default:

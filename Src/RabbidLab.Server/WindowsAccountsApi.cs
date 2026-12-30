@@ -115,7 +115,7 @@ public static class WindowsAccountsApi
         return await orders.Run(context, new WindowsOrder(id, Permissions.WindowsCreate, order, Confirm: true), (computer, answer) =>
         {
             var title = $"Created the local account {order.Name} on {computer}{MembershipWords.Groups(order.Add, [])}";
-            log.Record(context, "users", "windows.create", title, DirectoryApi.ResultOf(answer.Warning), answer.Warning);
+            log.Record(context, "users", "windows.create", title, DirectoryApi.ResultOf(answer.Warning), answer.Warning, target: computer);
             return Results.Ok(new { warning = answer.Warning, password = made });
         });
     }
@@ -141,7 +141,7 @@ public static class WindowsAccountsApi
             return orders.Run(context, new WindowsOrder(id, Permissions.WindowsChange, order, Confirm: true), (computer, _) =>
             {
                 var title = $"Reset the password for {name} on {computer}{DirectoryApi.MustChangeNote(form)}";
-                log.Record(context, "users", "windows.password", title);
+                log.Record(context, "users", "windows.password", title, target: computer);
                 return Results.Ok(new { password = made });
             });
         });
@@ -158,7 +158,7 @@ public static class WindowsAccountsApi
             return orders.Run(context, new WindowsOrder(id, Permissions.WindowsChange, order), (computer, _) =>
             {
                 var action = form.On ? "windows.enable" : "windows.disable";
-                log.Record(context, "users", action, $"{(form.On ? "Enabled" : "Disabled")} {name} on {computer}");
+                log.Record(context, "users", action, $"{(form.On ? "Enabled" : "Disabled")} {name} on {computer}", target: computer);
                 return Results.Ok();
             });
         });
@@ -182,7 +182,14 @@ public static class WindowsAccountsApi
             {
                 var groups = MembershipWords.Groups(order.Add, order.Remove);
                 var title = $"Changed group membership for {name} on {computer}{groups}";
-                log.Record(context, "users", "windows.groups", title, DirectoryApi.ResultOf(answer.Warning), answer.Warning);
+                log.Record(
+                    context,
+                    "users",
+                    "windows.groups",
+                    title,
+                    DirectoryApi.ResultOf(answer.Warning),
+                    answer.Warning,
+                    target: computer);
                 return Results.Ok(new { warning = answer.Warning });
             });
         });
@@ -197,7 +204,7 @@ public static class WindowsAccountsApi
             var order = new AccountOrder { Action = AccountOrder.Delete, Name = name };
             return orders.Run(context, new WindowsOrder(id, Permissions.WindowsDelete, order), (computer, _) =>
             {
-                log.Record(context, "users", "windows.delete", $"Deleted the local account {name} on {computer}");
+                log.Record(context, "users", "windows.delete", $"Deleted the local account {name} on {computer}", target: computer);
                 return Results.Ok();
             });
         });

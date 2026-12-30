@@ -101,7 +101,7 @@ public sealed class DashboardTests : AppTests
         await other.PostAsJsonAsync($"{Boards}/shown", new { id }).Ok();
         var seen = await Overview(other);
         Assert.Equal("links note", Parts(seen, "mid", id));
-        Assert.Equal("maker", Board(seen, id).Text("by"));
+        Assert.Equal("Maker", Board(seen, id).Text("by"));
         Assert.False(Board(seen, id).Is("edit"));
         Assert.Equal(id, seen.Text("shown"));
 

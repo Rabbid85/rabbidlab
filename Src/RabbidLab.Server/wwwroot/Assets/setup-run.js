@@ -51,7 +51,7 @@
 
   function noteText(chosen) {
     const how = 'Each computer runs the steps in order, as Local System. After a restart, the steps that follow wait for the computer to start again. '
-      + 'Follow it in the Queue.';
+      + 'Follow it in Activity.';
     const off = chosen.filter((computer) => !computer.online).length;
     if (!off) {
       return how;

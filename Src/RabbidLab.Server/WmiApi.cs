@@ -50,7 +50,14 @@ public static class WmiApi
             .ToList();
         var order = new AccountOrder { Action = AccountOrder.Wmi, Space = WmiAsk.Space(form.Space), Query = form.Query!.Trim() };
         var names = computers.OfType<Client>().Select(client => client.Computer).ToList();
-        log.Record(context, "clients", "devices.wmi", $"Ran a WMI query on {NamesOrCount(names)}", "ok", $"{order.Space}: {order.Query}");
+        log.Record(
+            context,
+            "clients",
+            "devices.wmi",
+            $"Ran a WMI query on {NamesOrCount(names)}",
+            "ok",
+            $"{order.Space}: {order.Query}",
+            target: NamesOrCount(names));
 
         var answers = await Task.WhenAll(computers.Select(client => AskIfAllowed(context, client, order, commands)));
         return Results.Ok(new

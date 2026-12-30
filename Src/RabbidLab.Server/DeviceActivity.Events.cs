@@ -10,8 +10,8 @@ public sealed partial class DeviceActivity
         var gone = client.LastSeen - last.Seen;
         if (gone >= Clients.Online)
         {
-            Note(client.Id, Link, "Went offline", last.Stopped ? "Its client stopped." : "It stopped checking in.", bad: true, at: last.Seen);
-            Note(client.Id, Link, "Back online", $"Offline for {Span(gone)}.");
+            Note(client.Id, Link, WentOffline, last.Stopped ? "Its client stopped." : "It stopped checking in.", bad: true, at: last.Seen);
+            Note(client.Id, Link, BackOnline, $"Offline for {Span(gone)}.");
         }
 
         if (failedVersion is not null)
@@ -22,7 +22,7 @@ public sealed partial class DeviceActivity
 
         if (last.Version is { Length: > 0 } && client.Version is { Length: > 0 } && last.Version != client.Version)
         {
-            Note(client.Id, Update, "Client updated", $"From {last.Version} to {client.Version}.", Automatic);
+            Note(client.Id, Update, ClientUpdated, $"From {last.Version} to {client.Version}.", Automatic);
         }
     }
 
@@ -35,7 +35,7 @@ public sealed partial class DeviceActivity
     {
         if (before is null)
         {
-            Note(client.Id, Update, "Inventory received", $"{now.Software.Count} programs installed.", Automatic);
+            Note(client.Id, Update, InventoryReceived, $"{now.Software.Count} programs installed.", Automatic);
             return;
         }
 
@@ -52,7 +52,7 @@ public sealed partial class DeviceActivity
             detail = detail[..(MaxDetail - 1)] + "…";
         }
 
-        Note(client.Id, Update, "Software changed", detail, Automatic);
+        Note(client.Id, Update, SoftwareChanged, detail, Automatic);
     }
 
     /// <summary>how long a computer was away, in words</summary>

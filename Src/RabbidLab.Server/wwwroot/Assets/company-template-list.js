@@ -41,7 +41,7 @@
         text: (template) => template.changed,
         cell: (template) => muted(when(template.changed)),
       },
-      { key: 'by', label: 'By', w: 130, on: true, get: (template) => template.by || '' },
+      { key: 'by', label: 'By', w: 130, on: true, get: (template) => R.personName(template.by) },
     ],
     row: (template) => ` data-row="${esc(template.id)}" tabindex="0"`,
     empty: () => (templates().length ? 'No matching templates.' : 'No templates yet. Select New template to make one.'),
@@ -98,7 +98,7 @@
   function openTemplate(template) {
     const changed = R.facts([
       ['When', esc(when(template.changed))],
-      template.by && ['By', esc(template.by)],
+      template.by && ['By', esc(R.personName(template.by))],
     ]);
     panel.body.innerHTML = `
       ${R.head('save', template.name, 'Company template')}

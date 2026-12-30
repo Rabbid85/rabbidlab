@@ -59,7 +59,7 @@
       cell: (row) => ell(manyOrNone(row.installed), row.installed ? '' : 'muted'),
     },
     { key: 'about', label: 'Description', w: 280, nofilter: true, get: (row) => row.about || '', cell: (row) => ell(row.about || '', 'muted') },
-    { key: 'by', label: 'Modified by', w: 130, get: (row) => row.by || '' },
+    { key: 'by', label: 'Modified by', w: 130, get: (row) => R.personName(row.by) },
     {
       key: 'changed',
       label: 'Modified',
@@ -76,7 +76,7 @@
     { key: 'n', label: 'Packages', type: 'number', get: (row) => row.packages.length },
     { key: 'has', label: 'Package', type: 'text', get: packageNames },
     { key: 'full', label: 'Fully installed on', type: 'number', get: (row) => row.installed },
-    { key: 'by', label: 'Modified by', type: 'choice', get: (row) => row.by || '' },
+    { key: 'by', label: 'Modified by', type: 'choice', get: (row) => R.personName(row.by) },
   ]]];
 
   let madeGrid = null;
@@ -183,7 +183,7 @@
       strip([
         ['Packages', String(row.packages.length)],
         ['Fully installed on', esc(manyOrNone(row.installed))],
-        ['Modified by', esc(row.by || 'Unknown')],
+        ['Modified by', esc(R.personName(row.by) || 'Unknown')],
       ]),
       row.about ? section('Description', `<p class="dw-how">${esc(row.about)}</p>`) : '',
       section(`Packages <small>${row.packages.length}</small>`, lines ? packages : none('No packages. Edit the group to add some.')),

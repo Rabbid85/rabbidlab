@@ -206,14 +206,14 @@
 
   B.pages.activity = {
     icon: 'history',
-    name: 'Activity log',
+    name: 'Activity',
     ...makeList('activity', {
       icon: 'history',
       columns: () => ACTIVITY_COLUMNS,
       rows: () => (B.open()?.log || []).map((line, index) => ({ ...line, id: String(index), name: line.text })),
       sort: () => ({ key: 'at', dir: -1 }),
       empty: 'Nothing yet.',
-      under: () => 'Activity log',
+      under: () => 'Activity',
     }),
   };
 

@@ -96,10 +96,10 @@ public static partial class BotsApi
 
     private static IResult Bad(BotProblem problem) => Results.BadRequest(new { error = problem.Message });
 
-    private static void Record(HttpContext context, string action, string title, string? detail = null)
+    private static void Record(HttpContext context, Bot bot, string action, string title, string? detail = null)
     {
         var log = context.RequestServices.GetRequiredService<ActivityLog>();
-        log.Record(context, "bots", $"bots.{action}", title, detail: detail);
+        log.Record(context, "bots", $"bots.{action}", title, detail: detail, target: bot.Name);
     }
 
     // runs it for somebody who may manage bots, with their name, and answers what it gives back

@@ -96,7 +96,8 @@ public static class PrintQueuesApi
             $"printers.jobs.{action}",
             $"{verb} {done} print {(done == 1 ? "job" : "jobs")} on {printer.Name} ({printer.Server})",
             problems.Count == 0 ? "ok" : worst,
-            problems.Count == 0 ? null : string.Join(" ", problems));
+            problems.Count == 0 ? null : string.Join(" ", problems),
+            target: printer.Name);
         return Results.Ok(new
         {
             done,
@@ -134,7 +135,7 @@ public static class PrintQueuesApi
         }
 
         var title = $"{what} on {printer.Name} ({printer.Server})";
-        log.Record(context, "clients", $"printers.queue.{action}", title, problem is null ? "ok" : "failed", problem);
+        log.Record(context, "clients", $"printers.queue.{action}", title, problem is null ? "ok" : "failed", problem, target: printer.Name);
         return problem is null ? Results.Ok(new { }) : BadRequest(problem);
     }
 

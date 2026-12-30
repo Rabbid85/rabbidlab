@@ -128,7 +128,7 @@
       cell: (p) => (p.last ? ell(when(p.last)) : muted('Never')),
     },
     { key: 'lastOn', label: 'Last seen on', w: 140, get: (p) => p.lastOn || '' },
-    { key: 'who', label: 'Changed by', w: 130, get: (p) => p.by || '' },
+    { key: 'who', label: 'Changed by', w: 130, get: (p) => R.personName(p.by) },
     {
       key: 'changed',
       label: 'Modified',
@@ -383,7 +383,7 @@
       <div class="mrow">
         <div class="two">
           <b class="ell">${esc(allowed.command || allowed.path)}</b>
-          <small>${esc(`On ${allowed.computer || 'all computers'}, by ${allowed.by}, ${when(allowed.at)}`)}</small>
+          <small>${esc(`On ${allowed.computer || 'all computers'}, by ${R.personName(allowed.by)}, ${when(allowed.at)}`)}</small>
         </div>
         ${canEdit() ? remove : ''}
       </div>`;

@@ -53,7 +53,7 @@
     return panelRow({
       icon: iconOf(entry),
       name: entry.what,
-      about: `${system} · ${entry.by}, ${when(entry.at)} · ${entry.how}`,
+      about: `${system} · ${R.personName(entry.by)}, ${when(entry.at)} · ${entry.how}`,
     });
   }
 
@@ -93,7 +93,7 @@
     const rows = taken.map((entry) => panelRow({
       icon: iconOf(entry),
       name: entry.what,
-      about: `Taken back ${when(entry.tookAt)} by ${entry.tookBy} · ${entry.tookHow}`,
+      about: `Taken back ${when(entry.tookAt)} by ${R.personName(entry.tookBy)} · ${entry.tookHow}`,
       className: 'given-gone',
     }));
     return section(titleOf('Taken back', taken.length), listOf(rows));

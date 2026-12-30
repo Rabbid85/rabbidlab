@@ -107,7 +107,7 @@
   const BACKUP_COLUMNS = [
     { key: 'name', label: 'GPO', w: 230, fixed: true, get: (backup) => backup.name, cell: (backup) => nameCell('policy', backup.name) },
     dateColumn('at', 'Backed up', 170, stamp, { on: true }),
-    { key: 'by', label: 'By', w: 120, on: true, get: (backup) => backup.by || '' },
+    { key: 'by', label: 'By', w: 120, on: true, get: (backup) => R.personName(backup.by) },
     { key: 'comment', label: 'Comment', w: 280, on: true, get: (backup) => backup.comment || '' },
     {
       key: 'now',

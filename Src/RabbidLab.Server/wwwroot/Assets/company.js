@@ -66,7 +66,7 @@
     const accounts = setup.set === 1 ? '1 account is' : `${setup.set} accounts are`;
     $('co-live-head').textContent = `${live.name} sign-in is on`;
     $('co-live-text').textContent = [
-      `For ${place} since ${when(live.at)}, turned on by ${live.by}.`,
+      `For ${place} since ${when(live.at)}, turned on by ${R.personName(live.by)}.`,
       `${accounts} set to it.`,
       usedBy(),
       `When ${COMPANIES[live.kind].word} skips its own second step, ${R.app()} asks for its code.`,

@@ -127,7 +127,8 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
     {
         if (change.UndoneAt is not null)
         {
-            return $"This change was already undone by {change.UndoneBy}.";
+            var who = change.UndoneBy is null ? "someone" : PersonName.Shown(change.UndoneBy);
+            return $"This change was already undone by {who}.";
         }
 
         if (change.Why is not null)
@@ -162,7 +163,14 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
     {
         var whyNot = WhyNot(context, change);
         var canUndo = change.UndoneAt is null && whyNot is null;
-        return new ChangeBrief(change.Id, canUndo, whyNot, ToUndone(change), change.Permission);
+        return new ChangeBrief(
+            change.Id,
+            change.Object.Name,
+            change.Object.Kind,
+            canUndo,
+            whyNot,
+            ToUndone(change),
+            change.Permission);
     }
 
     /// <summary>the changes behind a page of the activity log</summary>

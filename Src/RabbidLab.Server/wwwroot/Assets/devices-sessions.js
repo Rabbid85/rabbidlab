@@ -10,6 +10,7 @@
     return roles.length > 1 ? roles.filter((role) => role.id !== 'user') : roles;
   }
 
+  const nameOf = (session) => R.personName(session.name || session.username);
   const roleChip = (role) => `<span class="rchip" data-color="${esc(role.color)}">${esc(role.name)}</span>`;
 
   const COLUMNS = [
@@ -18,8 +19,8 @@
       label: 'User',
       w: 155,
       fixed: true,
-      get: (session) => session.name || session.username,
-      cell: (session) => `<b class="ell">${esc(session.name || session.username)}</b>`,
+      get: nameOf,
+      cell: (session) => `<b class="ell">${esc(nameOf(session))}</b>`,
     },
     {
       key: 'username',
@@ -84,7 +85,7 @@
       return '<span class="acts"></span>';
     }
 
-    const name = esc(session.name || session.username);
+    const name = esc(nameOf(session));
     return `
       <span class="acts">
         <button type="button" class="icon" data-end data-tip="Sign out" aria-label="Sign out ${name}">${svg('logout')}</button>

@@ -6,6 +6,7 @@
   // in the order of the sidebar
   const GROUPS = [
     'Overview',
+    'Activity',
     'Lab',
     'Devices',
     'Directory',

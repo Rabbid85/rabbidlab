@@ -14,7 +14,7 @@ public static partial class BotsApi
 
         await bots.Feature(id, form.Feature!, form.On, by);
         var turned = form.On ? "on" : "off";
-        Record(context, "feature", $"Turned {turned} {form.Feature} for the bot {bots.Get(id).Name}");
+        Record(context, bots.Get(id), "feature", $"Turned {turned} {form.Feature} for the bot {bots.Get(id).Name}");
     });
 
     private static Task<IResult> SetTell(string id, BotTellForm form, HttpContext context, Bots bots) =>
@@ -39,14 +39,14 @@ public static partial class BotsApi
 
         await bots.Line(id).SaveRules(channel, form.Text ?? "", form.Agree, by);
         var detail = form.Agree ? "New members must agree." : null;
-        Record(context, "rules", $"Changed the rules of the bot {bots.Get(id).Name}", detail);
+        Record(context, bots.Get(id), "rules", $"Changed the rules of the bot {bots.Get(id).Name}", detail);
     });
 
     private static Task<IResult> SavePost(string id, BotPostForm form, HttpContext context, Bots bots) => Answer(context, async by =>
     {
         var post = await bots.Write(id, form, by);
         var did = string.IsNullOrEmpty(form.Post) ? "Wrote" : "Changed";
-        Record(context, "post", $"{did} a post as the bot {bots.Get(id).Name}", form.Title);
+        Record(context, bots.Get(id), "post", $"{did} a post as the bot {bots.Get(id).Name}", form.Title);
         return new { id = post };
     });
 
@@ -79,7 +79,7 @@ public static partial class BotsApi
             var act = new BotAct(form.What ?? "", form.Reason, form.Minutes, form.Hours);
             var did = await bots.Line(id).Act(member, act, by);
             var bot = bots.Get(id);
-            Record(context, act.What, did, $"In {bot.ServerName}, through {bot.Name}.");
+            Record(context, bot, act.What, did, $"In {bot.ServerName}, through {bot.Name}.");
         }
     }
 }

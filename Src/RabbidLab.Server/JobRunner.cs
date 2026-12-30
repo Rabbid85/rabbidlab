@@ -123,12 +123,12 @@ public sealed partial class JobRunner(
             var notStarted = NotStarted(device);
             foreach (var step in run.Steps.Where(step => step.State is Waiting or Running))
             {
-                step.End(Skipped, Utc, $"Stopped by {by}.");
+                step.End(Skipped, Utc, $"Stopped by {PersonName.Shown(by)}.");
             }
 
             run.State = Stopped;
             run.Finished = Utc;
-            run.Problem = $"Stopped by {by}.";
+            run.Problem = $"Stopped by {PersonName.Shown(by)}.";
             run.At = run.Steps.Count;
             run.OffOn = [.. run.OffOn.Union(notStarted)];
             run.Clients = [.. run.Clients.Except(notStarted)];
@@ -182,7 +182,7 @@ public sealed partial class JobRunner(
             foreach (var quiet in installs.Sweep().Where(install => install.New))
             {
                 var what = $"Could not install Windows on {quiet.Computer}";
-                log.Record(quiet.By, null, "clients", "imaging.install", what, "failed", quiet.Problem);
+                log.Record(quiet.By, null, "clients", "imaging.install", what, "failed", quiet.Problem, target: quiet.Computer);
             }
 
             MoveOnAll();
@@ -449,7 +449,7 @@ public sealed partial class JobRunner(
         else if (run.State == Failed && run.Name is not null)
         {
             // not a saved job, so no retry, just the alert
-            log.Record(Scheduler, null, "clients", "job.failed", $"{run.Name} failed", "failed", run.Problem);
+            log.Record(Scheduler, null, "clients", "job.failed", $"{run.Name} failed", "failed", run.Problem, target: run.Name);
         }
 
         if (run.Again is null && (job?.Name ?? run.Name) is { } name)
@@ -482,14 +482,14 @@ public sealed partial class JobRunner(
             history.Save(run);
 
             var retry = $"The job {job.Name} failed and tries again in {RetryAfter.TotalMinutes:0} minutes";
-            log.Record(Scheduler, null, "clients", "job.retry", retry, "warning", run.Problem);
+            log.Record(Scheduler, null, "clients", "job.retry", retry, "warning", run.Problem, target: job.Name);
             return;
         }
 
         // only job.failed sends the alert
         var action = job.Alert ? "job.failed" : "job.problem";
         var kind = IsWorkflow(job.Id) ? "workflow" : "job";
-        log.Record(Scheduler, null, "clients", action, $"The {kind} {job.Name} failed", "failed", run.Problem);
+        log.Record(Scheduler, null, "clients", action, $"The {kind} {job.Name} failed", "failed", run.Problem, target: job.Name);
     }
 
     // so the job's runs show why nothing ran at that time

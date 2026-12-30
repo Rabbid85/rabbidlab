@@ -37,7 +37,7 @@ public static class AlertsApi
             return Results.BadRequest(new { error = problem });
         }
 
-        log.Record(context, "sensors", "alerts.rule", $"Changed the alert rule {Alerts.NameOf(key)}");
+        log.Record(context, "sensors", "alerts.rule", $"Changed the alert rule {Alerts.NameOf(key)}", target: Alerts.NameOf(key));
         return Results.Ok(View(alerts, sensors));
     }
 
@@ -89,11 +89,11 @@ public static class AlertsApi
 
         if (id is null)
         {
-            log.Record(context, "sensors", "alerts.type.add", $"Added the alert type {type.Name}");
+            log.Record(context, "sensors", "alerts.type.add", $"Added the alert type {type.Name}", target: type.Name);
         }
         else
         {
-            log.Record(context, "sensors", "alerts.type.change", $"Changed the alert type {type.Name}");
+            log.Record(context, "sensors", "alerts.type.change", $"Changed the alert type {type.Name}", target: type.Name);
         }
         return Results.Ok(new
         {
@@ -120,7 +120,7 @@ public static class AlertsApi
 
         var moved = sensors.Retype(id, movedTo);
         var text = $"Deleted the alert type {name}. Moved {PlainText.Count(moved, "sensor", "sensors")} to {alerts.Type(movedTo)?.Name}";
-        log.Record(context, "sensors", "alerts.type.delete", text);
+        log.Record(context, "sensors", "alerts.type.delete", text, target: name);
         return Results.Ok(new
         {
             moved,

@@ -145,14 +145,14 @@ public static class PeopleApi
         Change(context, () => store.SaveJob(form, ActivityLog.Who(context)), job =>
         {
             var what = string.IsNullOrEmpty(form.Id) ? "Added" : "Changed";
-            log.Record(context, "users", "ad.job.save", $"{what} the job {job.Name}");
+            log.Record(context, "users", "ad.job.save", $"{what} the job {job.Name}", target: job.Name);
             return new { id = job.Id };
         });
 
     private static IResult DeleteJob(string id, HttpContext context, PersonJobs store, ActivityLog log) =>
         Change(context, () => store.DeleteJob(id), job =>
         {
-            log.Record(context, "users", "ad.job.delete", $"Deleted the job {job.Name}");
+            log.Record(context, "users", "ad.job.delete", $"Deleted the job {job.Name}", target: job.Name);
             return new { };
         });
 
@@ -160,21 +160,26 @@ public static class PeopleApi
         Change(context, () => store.SaveFlow(form, ActivityLog.Who(context)), flow =>
         {
             var (action, what) = string.IsNullOrEmpty(form.Id) ? ("ad.workflow.create", "Created") : ("ad.workflow.edit", "Edited");
-            log.Record(context, "users", action, $"{what} the workflow {flow.Name}");
+            log.Record(context, "users", action, $"{what} the workflow {flow.Name}", target: flow.Name);
             return new { id = flow.Id };
         });
 
     private static IResult EnableFlow(string id, FlowOnForm form, HttpContext context, PersonJobs store, ActivityLog log) =>
         Change(context, () => store.TurnOn(id, form.On), flow =>
         {
-            log.Record(context, "users", "ad.workflow.edit", $"{(form.On ? "Enabled" : "Disabled")} the workflow {flow.Name}");
+            log.Record(
+                context,
+                "users",
+                "ad.workflow.edit",
+                $"{(form.On ? "Enabled" : "Disabled")} the workflow {flow.Name}",
+                target: flow.Name);
             return new { };
         });
 
     private static IResult DeleteFlow(string id, HttpContext context, PersonJobs store, ActivityLog log) =>
         Change(context, () => store.DeleteFlow(id), flow =>
         {
-            log.Record(context, "users", "ad.workflow.delete", $"Deleted the workflow {flow.Name}");
+            log.Record(context, "users", "ad.workflow.delete", $"Deleted the workflow {flow.Name}", target: flow.Name);
             return new { };
         });
 

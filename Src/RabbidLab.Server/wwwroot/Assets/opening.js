@@ -7,7 +7,7 @@
   const FADE_TIME = 500;
   const STANDARD = { kind: 'iconline', when: 'both', note: 'note' };
   const STEPS = [
-    { path: '/api/signin', doing: 'Signing in', result: (answer) => answer.user?.name || answer.user?.username || '' },
+    { path: '/api/signin', doing: 'Signing in', result: (answer) => answer.user?.name || R.personName(answer.user?.username) },
     { path: '/api/links', doing: 'Loading links', can: 'links.view', result: (answer) => `${answer.links.length} links` },
     { path: '/api/sensors', doing: 'Checking sensors', can: 'sensors.view', result: sensorsResult },
     { path: '/api/clients', doing: 'Loading devices', can: 'seats.view', result: devicesResult },
@@ -176,7 +176,7 @@
 
   function welcome() {
     const { name, username } = R.me();
-    const [first] = (name || username).split(' ');
+    const [first] = (name || R.personName(username)).split(' ');
     if (line) {
       line.progress = 1;
       drawLine();

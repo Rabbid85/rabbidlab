@@ -192,7 +192,7 @@
         D.panelAgain();
       }, SHOW_SECRET_FOR);
       secret = { key: keyOf(computer, field), value, timer };
-      toast('It is shown for 30 seconds.', 'That you looked is in the activity log.');
+      toast('It is shown for 30 seconds.', 'That you looked is in Activity.');
     } catch (error) {
       if (!error.cancelled) {
         toast(`Could not show ${field.name}.`, error.message, { tone: 'warn' });

@@ -72,7 +72,7 @@ public static class DirectoryExtrasApi
             UsersApi.Try(context, Permissions.AdChange, async () =>
             {
                 var dn = await tools.Restore(form.Dn ?? "", context.RequestAborted);
-                log.Record(context, "users", "ad.restore", $"Restored {Ldap.Name(dn)} from the AD Recycle Bin");
+                log.Record(context, "users", "ad.restore", $"Restored {Ldap.Name(dn)} from the AD Recycle Bin", target: Ldap.Name(dn));
                 return Results.Ok(new { dn });
             }));
 
@@ -156,7 +156,8 @@ public static class DirectoryExtrasApi
                     "users",
                     "ad.attribute",
                     $"{verb} {form.Name} on {changed.Name}",
-                    detail: typed.Count == 0 ? null : ListValues(typed));
+                    detail: typed.Count == 0 ? null : ListValues(typed),
+                    target: changed.Name);
                 return Results.Ok(changed);
             }));
     }

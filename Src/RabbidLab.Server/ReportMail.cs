@@ -135,7 +135,7 @@ public static class ReportMail
 
         var rows = summary.Users.Select(user => new[]
         {
-            user.Name,
+            PersonName.Shown(user.Name),
             Number(user.Entries),
             Number(user.SignIns),
             Number(user.Changes),
@@ -166,7 +166,7 @@ public static class ReportMail
         var rows = newest.Select(entry => new[]
         {
             zone.ToLocal(entry.At).ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture),
-            entry.By,
+            PersonName.Shown(entry.By),
             entry.Title,
             entry.Result == "warning" ? "Warning" : "Failed",
             entry.Detail ?? "",
@@ -185,7 +185,7 @@ public static class ReportMail
     private static string Footer(int attached, int total)
     {
         var file = attached < total
-            ? $"The attached CSV file has the newest {Number(attached)} of {Number(total)} entries. Export the rest from Settings &gt; Activity log."
+            ? $"The attached CSV file has the newest {Number(attached)} of {Number(total)} entries. Export the rest from Activity."
             : "Every entry is in the attached CSV file.";
         var where = $"To change this report, go to Settings &gt; Reports in {Text(Product.Title)}.";
 

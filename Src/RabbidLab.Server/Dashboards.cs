@@ -56,7 +56,8 @@ public sealed class Dashboards(DataFolder folder, Roles roles)
     /// <summary>every page of the sidebar with its parts. a test fails for a page without one</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Pages = new Dictionary<string, string[]>
     {
-        ["overview"] = ["needs", "news", "note"],
+        ["overview"] = ["needs", "note"],
+        ["activity"] = ["queue", "run", "news", "signins"],
         ["links"] = ["links", "certs"],
         ["sensors"] = ["sensors", "servers"],
         ["seats"] = ["pcs", "sessions", "software", "printers", "devpol", "gplocal", "admins", "wmi", "asks"],
@@ -73,12 +74,11 @@ public sealed class Dashboards(DataFolder folder, Roles roles)
         ["apps"] = ["apps"],
         ["bots"] = ["bots"],
         ["alerts"] = ["alerts"],
-        ["queue"] = ["queue", "run"],
         ["jobs"] = ["jobs", "next"],
         ["workflows"] = ["flows"],
         ["scripts"] = ["scripts"],
         ["wiki"] = ["wiki"],
-        ["settings"] = ["updates", "roles", "signins", "reports"],
+        ["settings"] = ["updates", "roles", "reports"],
     };
     public static readonly IReadOnlySet<string> Parts = Pages.Values.SelectMany(parts => parts).ToHashSet();
 

@@ -136,10 +136,11 @@ public sealed class SensorNotes(
         [
             ("Sensor", what),
             ("Group", GroupOf(sensor)),
-            ("Test alert", $"Sent by {by} from the sensor page. Nothing is down."),
+            ("Test alert", $"Sent by {PersonName.Shown(by)} from the sensor page. Nothing is down."),
         ];
         List<AlertSection> sections = [new("📍 Sensor", [what, Where(sensor)])];
-        var card = new AlertCard("test", $"Test alert for {sensor.Name}", line, sections, $"{Product.Lab} · sent by {by}");
+        var foot = $"{Product.Lab} · sent by {PersonName.Shown(by)}";
+        var card = new AlertCard("test", $"Test alert for {sensor.Name}", line, sections, foot);
         return new MailNote($"Test: {sensor.Name} is down", "down", facts, card);
     }
 

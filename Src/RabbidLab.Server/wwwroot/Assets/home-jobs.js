@@ -106,7 +106,7 @@
     const more = running.length - MOST_JOBS;
     O.write(element.querySelector('.hm-jobs'), `
       ${running.slice(0, MOST_JOBS).map(jobButton).join('')}
-      ${more > 0 ? `<a href="#queue">${many(more, 'more job')}</a>` : ''}`);
+      ${more > 0 ? `<a href="#activity">${many(more, 'more job')}</a>` : ''}`);
   }
 
   // --- coming up ---

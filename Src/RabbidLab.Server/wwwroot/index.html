@@ -15,7 +15,6 @@
 <link rel="stylesheet" href="Assets/sidebar.css">
 <link rel="stylesheet" href="Assets/settings.css">
 <link rel="stylesheet" href="Assets/appearance.css">
-<link rel="stylesheet" href="Assets/activity-log.css">
 <link rel="stylesheet" href="Assets/updates.css">
 <link rel="stylesheet" href="Assets/busy.css">
 <link rel="stylesheet" href="Assets/opening.css">
@@ -98,6 +97,7 @@
 <link rel="stylesheet" href="Assets/person.css">
 <link rel="stylesheet" href="Assets/jobs.css">
 <link rel="stylesheet" href="Assets/queue.css">
+<link rel="stylesheet" href="Assets/activity.css">
 <link rel="stylesheet" href="Assets/scriptopts.css">
 <link rel="stylesheet" href="Assets/package.css">
 <link rel="stylesheet" href="Assets/findadd.css">
@@ -166,8 +166,6 @@
 <script src="Assets/live.js" defer></script>
 <script src="Assets/update-screen.js" defer></script>
 <script src="Assets/updates.js" defer></script>
-<script src="Assets/activity-log.js" defer></script>
-<script src="Assets/activity-entry.js" defer></script>
 <script src="Assets/appearance.js" defer></script>
 <script src="Assets/brand-settings.js" defer></script>
 <script src="Assets/dev-tools.js" defer></script>
@@ -307,6 +305,10 @@
 <script src="Assets/workflow-page.js" defer></script>
 <script src="Assets/queue.js" defer></script>
 <script src="Assets/queue-panel.js" defer></script>
+<script src="Assets/activity-parts.js" defer></script>
+<script src="Assets/activity-rows.js" defer></script>
+<script src="Assets/activity-entry.js" defer></script>
+<script src="Assets/activity.js" defer></script>
 <script src="Assets/workflows.js" defer></script>
 <script src="Assets/connected-apps.js" defer></script>
 <script src="Assets/connected-app-panel.js" defer></script>
@@ -358,8 +360,6 @@
 <script src="Assets/alert-history.js" defer></script>
 <script src="Assets/alarm.js" defer></script>
 <script src="Assets/needs.js" defer></script>
-<script src="Assets/activity-parts.js" defer></script>
-<script src="Assets/activity-summary.js" defer></script>
 <script src="Assets/activity-report.js" defer></script>
 <script src="Assets/reports.js" defer></script>
 <script src="Assets/viewmenu.js" defer></script>
@@ -1063,8 +1063,8 @@
       <svg><use href="#i-updates"/></svg>
       <span id="top-updates-text">Updates</span>
     </a>
-    <a href="#settings/activity" data-can="activity.view">
-      <svg><use href="#i-activity"/></svg>
+    <a href="#activity" data-can="activity.view">
+      <svg><use href="#i-list"/></svg>
       <span>Activity</span>
     </a>
     <a href="#whats-new">
@@ -1146,6 +1146,12 @@
     <svg><use href="#i-overview"/></svg>
     <span>Overview</span>
   </a>
+  <a href="#activity" data-page="activity" title="Activity"
+    data-can="activity.view ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows">
+    <svg><use href="#i-list"/></svg>
+    <span>Activity</span>
+    <small id="rail-activity"></small>
+  </a>
   <a href="#links" data-page="links" title="Links" data-can="links.view">
     <svg><use href="#i-link"/></svg>
     <span>Links</span>
@@ -1222,15 +1228,9 @@
     <small id="rail-alerts-n"></small>
   </a>
   <p class="rail-label"
-    data-can="ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows">
+    data-can="ad.view jobs.view jobs.manage seats.scripts.run seats.scripts.edit seats.workflows">
     Automation
   </p>
-  <a href="#queue" data-page="queue" title="Queue"
-    data-can="ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows">
-    <svg><use href="#i-list"/></svg>
-    <span>Queue</span>
-    <small id="rail-queue"></small>
-  </a>
   <a href="#jobs" data-page="jobs" title="Jobs" data-can="ad.view jobs.view jobs.manage">
     <svg><use href="#i-history"/></svg>
     <span>Jobs</span>
@@ -1286,6 +1286,69 @@
     <button type="button" class="link" id="here-later">Not now</button>
   </div>
   <!-- home.js, the columns and the shelf are board.js and board-shelf.js -->
+  <!-- activity.js -->
+  <section class="page home act-page" id="page-activity" data-page="activity" data-title="Activity" hidden>
+    <header class="ptop">
+      <h1>Activity</h1>
+      <div class="ptop-nums">
+        <div>
+          <b id="act-n-running">
+            <i class="sk sk-num"></i>
+          </b>
+          <span>Running</span>
+        </div>
+        <div>
+          <b id="act-n-queued">
+            <i class="sk sk-num"></i>
+          </b>
+          <span>Queued</span>
+        </div>
+        <div>
+          <b id="act-n-scheduled">
+            <i class="sk sk-num"></i>
+          </b>
+          <span>Scheduled</span>
+        </div>
+        <div>
+          <b id="act-n-failed">
+            <i class="sk sk-num"></i>
+          </b>
+          <span>Failed today</span>
+        </div>
+      </div>
+    </header>
+    <div class="jb-body">
+      <div id="act-fbar"></div>
+      <div class="gcard jb-card">
+        <div class="gbar">
+          <button type="button" class="small" id="act-actions" aria-haspopup="menu" disabled data-tip="Select entries first">
+            Actions<b class="cnt" hidden></b>
+            <svg class="chev"><use href="#i-chevron-down"/></svg>
+          </button>
+          <div id="act-tools"></div>
+          <span id="act-count"></span>
+          <select id="act-days" aria-label="Dates">
+            <option value="1">Today</option>
+            <option value="7" selected>Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="0">All dates</option>
+          </select>
+          <button type="button" class="small" id="act-report" data-can="activity.view">
+            <svg><use href="#i-printer"/></svg>
+            Report
+          </button>
+          <button type="button" class="small" id="act-export">
+            <svg><use href="#i-csv"/></svg>
+            Export
+          </button>
+        </div>
+        <div class="table adt drows" id="act-table" data-skel="rows:8"></div>
+      </div>
+      <p class="hint" id="act-older" hidden></p>
+      <p class="hint problem" id="act-problem" hidden></p>
+    </div>
+  </section>
+
   <section class="page home" id="page-overview" data-page="overview" data-title="Overview" hidden>
     <header class="ptop">
       <h1>Overview</h1>
@@ -1393,30 +1456,6 @@
         <svg><use href="#i-save"/></svg>
         <span>Company templates</span>
       </a>
-      <a href="#settings/activity" data-sub="activity" data-can="activity.view">
-        <svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true">
-          <path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/>
-          <path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/>
-        </svg>
-        <span>Activity log</span>
-      </a>
-      <div class="dkids" data-kids="activity">
-        <a href="#settings/activity/signins" data-sub="activity" data-sec="signins">
-          <span class="nm">Sign-ins</span>
-        </a>
-        <a href="#settings/activity/accounts" data-sub="activity" data-sec="accounts">
-          <span class="nm">People and accounts</span>
-        </a>
-        <a href="#settings/activity/lab" data-sub="activity" data-sec="lab">
-          <span class="nm">Links and sensors</span>
-        </a>
-        <a href="#settings/activity/seats" data-sub="activity" data-sec="seats">
-          <span class="nm">Devices</span>
-        </a>
-        <a href="#settings/activity/admin" data-sub="activity" data-sec="admin">
-          <span class="nm">Updates and settings</span>
-        </a>
-      </div>
       <a href="#settings/reports" data-sub="reports" data-can="activity.view">
         <svg><use href="#i-calendar"/></svg>
         <span>Reports</span>
@@ -2527,75 +2566,10 @@
         <div id="ah-list" data-skel="rows:5"></div>
         <p class="hint problem" id="ah-problem" hidden></p>
       </section>
-      <!-- activity-log.js -->
-      <section class="sub" data-sub="activity" data-title="Activity log" data-filters="signins accounts lab seats admin" hidden>
-        <header class="sub-head">
-          <h2>Activity log</h2>
-          <p>Every change and event, who made it and when.</p>
-        </header>
-        <div class="al-tools">
-          <label class="side-find al-find">
-            <svg><use href="#i-search"/></svg>
-            <input type="search" id="al-q" placeholder="Search by user, computer or change" aria-label="Search the activity log"
-              autocomplete="off" spellcheck="false">
-          </label>
-          <select id="al-who" aria-label="User">
-            <option value="">All users</option>
-          </select>
-          <div class="seg" id="al-range">
-            <button type="button" data-days="1">Today</button>
-            <button type="button" data-days="7" aria-pressed="true">7 days</button>
-            <button type="button" data-days="30">30 days</button>
-            <button type="button" data-days="0">All</button>
-          </div>
-          <div class="seg" id="al-res">
-            <button type="button" data-problems="" aria-pressed="true">All</button>
-            <button type="button" data-problems="1">Problems</button>
-          </div>
-          <button type="button" class="ds-btn" id="al-report"><svg><use href="#i-printer"/></svg>Report</button>
-          <a class="ds-btn" id="al-export" href="/api/activity/export" download><svg><use href="#i-csv"/></svg>Export</a>
-          <button type="button" class="small al-act" id="al-act" aria-haspopup="menu" disabled data-tip="Select entries first">
-            Actions<b class="cnt" hidden></b>
-            <svg class="chev"><use href="#i-chevron-down"/></svg>
-          </button>
-        </div>
-        <section class="ds-sec al-sum" id="al-sum">
-          <h3 class="ds-h">Summary</h3>
-          <p class="sq-lead" id="al-sum-lead">
-            <i class="sk sk-text"></i>
-          </p>
-          <h4 class="al-sum-h">By user</h4>
-          <div class="gcard">
-            <div class="gbar">
-              <button type="button" class="small" id="al-u-act" aria-haspopup="menu" disabled>
-                Actions<b class="cnt" hidden></b>
-                <svg class="chev"><use href="#i-chevron-down"/></svg>
-              </button>
-              <span class="gcount" id="al-u-count"></span>
-            </div>
-            <div class="table adt drows" id="al-users"></div>
-          </div>
-          <h4 class="al-sum-h">By area</h4>
-          <div class="gcard">
-            <div class="gbar">
-              <button type="button" class="small" id="al-a-act" aria-haspopup="menu" disabled>
-                Actions<b class="cnt" hidden></b>
-                <svg class="chev"><use href="#i-chevron-down"/></svg>
-              </button>
-              <span class="gcount" id="al-a-count"></span>
-            </div>
-            <div class="table adt drows" id="al-areas"></div>
-          </div>
-        </section>
-        <h3 class="ds-h al-log-h">Log</h3>
-        <p class="al-count" id="al-count"></p>
-        <div id="activity-list" data-skel="rows:7"></div>
-        <div class="al-more" id="al-more"></div>
-      </section>
       <section class="sub" data-sub="reports" data-title="Reports" hidden>
         <header class="sub-head">
           <h2>Reports</h2>
-          <p>Email the Activity log as a report on a schedule.</p>
+          <p>Email what is in Activity as a report on a schedule.</p>
         </header>
         <section class="ds-sec" data-sec="activity">
           <h3 class="ds-h">Activity report</h3>
@@ -4184,54 +4158,6 @@
     <div class="jb-edit" id="wf-edit" hidden></div>
   </section>
 
-  <!-- queue.js -->
-  <section class="page home queue-page" id="page-queue" data-page="queue" data-title="Queue" hidden>
-    <header class="ptop" id="qu-top">
-      <h1>Queue</h1>
-      <div class="ptop-nums">
-        <div>
-          <b id="qu-n-running">
-            <i class="sk sk-num"></i>
-          </b>
-          <span>Running</span>
-        </div>
-        <div>
-          <b id="qu-n-queued">
-            <i class="sk sk-num"></i>
-          </b>
-          <span>Queued</span>
-        </div>
-        <div>
-          <b id="qu-n-scheduled">
-            <i class="sk sk-num"></i>
-          </b>
-          <span>Scheduled</span>
-        </div>
-        <div>
-          <b id="qu-n-failed">
-            <i class="sk sk-num"></i>
-          </b>
-          <span>Failed today</span>
-        </div>
-      </div>
-    </header>
-    <div class="jb-body">
-      <div id="qu-fbar"></div>
-      <div class="gcard jb-card">
-        <div class="gbar">
-          <button type="button" class="small" id="qu-act" aria-haspopup="menu" disabled data-tip="Select entries first">
-            Actions<b class="cnt" hidden></b>
-            <svg class="chev"><use href="#i-chevron-down"/></svg>
-          </button>
-          <div id="qu-tools"></div>
-          <span id="qu-rows"></span>
-        </div>
-        <div class="table adt drows" id="qu-table" data-skel="rows:8"></div>
-      </div>
-      <p class="hint problem" id="qu-problem" hidden></p>
-    </div>
-  </section>
-
   <!-- the list, and at #jobs/new, #jobs/<id> and #jobs/person/<id> the page of one job (job-page.js, person-job-page.js) -->
   <section class="page home jobs-page" id="page-jobs" data-page="jobs" data-title="Jobs" hidden>
     <div id="jb-list-view">
@@ -4896,7 +4822,7 @@
       </span>
       <div class="pp-fv">
         <input class="pp-input" id="gv-reason" maxlength="300" autocomplete="off"
-          placeholder="Optional. Shown on the assignment and in the activity log.">
+          placeholder="Optional. Shown on the assignment and in Activity.">
       </div>
     </div>
   </div>
@@ -7128,8 +7054,6 @@
   </div>
 </dialog>
 <div class="gear-menu" id="gpo-menu" popover role="menu"></div>
-<!-- activity-log.js -->
-<div class="gear-menu" id="al-menu" popover role="menu"></div>
 
 <!-- company.js -->
 <dialog class="dialog co-dialog" id="co-dialog" aria-labelledby="co-title">

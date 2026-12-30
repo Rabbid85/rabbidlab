@@ -12,7 +12,7 @@
     if (!last.at) {
       return 'None has been made yet.';
     }
-    const made = `Last made ${when(last.at)} by ${last.by || 'someone'}, with ${count(last.computers, 'computer')}.`;
+    const made = `Last made ${when(last.at)} by ${R.personName(last.by) || 'someone'}, with ${count(last.computers, 'computer')}.`;
     return last.now === last.computers ? made : `${made} There are ${last.now} now: make a new one.`;
   }
 

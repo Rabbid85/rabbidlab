@@ -159,7 +159,7 @@ public static class BootApi
             return Results.NotFound(new { error = "That computer is no longer in the list." });
         }
 
-        log.Record(context, "clients", "boot.remove", $"Removed the new computer {Words(removed)} from the list");
+        log.Record(context, "clients", "boot.remove", $"Removed the new computer {Words(removed)} from the list", target: Words(removed));
         return Results.Ok();
     }
 

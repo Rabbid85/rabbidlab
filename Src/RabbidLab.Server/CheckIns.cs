@@ -251,5 +251,5 @@ public sealed class CheckIns(
     }
 
     private void Record(Client client, string? address, string action, string text, string result, string? detail = null) =>
-        log.Record($"The client on {client.Computer}", address, "clients", action, text, result, detail);
+        log.Record($"The client on {client.Computer}", address, "clients", action, text, result, detail, target: client.Computer);
 }

@@ -190,7 +190,8 @@ public static class JobsApi
             "job.save",
             $"{(isNew ? "Added" : "Changed")} the job {job.Name}",
             "ok",
-            $"{steps}. {(job.On ? "Turned on" : "Turned off")}.");
+            $"{steps}. {(job.On ? "Turned on" : "Turned off")}.",
+            target: job.Name);
 
         var where = jobs.Where(job);
         var runsNow = job.On && (job.When == JobSchedule.Now || form.Run);
@@ -285,7 +286,7 @@ public static class JobsApi
         }
 
         jobs.TurnOn(id, form.On);
-        log.Record(context, "clients", "job.on", $"Turned {(form.On ? "on" : "off")} the job {job.Name}");
+        log.Record(context, "clients", "job.on", $"Turned {(form.On ? "on" : "off")} the job {job.Name}", target: job.Name);
         return Results.Ok();
     }
 
@@ -332,7 +333,7 @@ public static class JobsApi
                 continue;
             }
 
-            log.Record(context, "clients", "job.delete", $"Deleted the job {job.Name}");
+            log.Record(context, "clients", "job.delete", $"Deleted the job {job.Name}", target: job.Name);
             deleted++;
         }
 

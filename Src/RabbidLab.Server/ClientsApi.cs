@@ -163,7 +163,7 @@ public static class ClientsApi
             return DeviceGroups.Gone();
         }
 
-        log.Record(context, "clients", "client.approve", $"Approved {client.Computer}");
+        log.Record(context, "clients", "client.approve", $"Approved {client.Computer}", target: client.Computer);
         activity.Note(client.Id, DeviceActivity.Link, "Approved", "Connected to the lab.", client.ApprovedBy);
         workflows.Happened(Workflows.Approved, client);
         return Results.Ok();
@@ -182,7 +182,7 @@ public static class ClientsApi
         }
 
         var detail = "Its client is told at its next try. It stays in Devices as rejected";
-        log.Record(context, "clients", "client.reject", $"Rejected {client.Computer}", "ok", detail);
+        log.Record(context, "clients", "client.reject", $"Rejected {client.Computer}", "ok", detail, target: client.Computer);
         activity.Note(client.Id, DeviceActivity.Link, "Rejected", "Not let in to the lab.", client.RejectedBy);
         return Results.Ok();
     }
@@ -199,7 +199,14 @@ public static class ClientsApi
             return NotFound("That computer is no longer rejected.");
         }
 
-        log.Record(context, "clients", "client.allow", $"Allowed {client.Computer} again", "ok", "It is pending approval");
+        log.Record(
+            context,
+            "clients",
+            "client.allow",
+            $"Allowed {client.Computer} again",
+            "ok",
+            "It is pending approval",
+            target: client.Computer);
         activity.Note(client.Id, DeviceActivity.Link, "Allowed again", "Pending approval.", ActivityLog.DisplayName(context));
         return Results.Ok();
     }
@@ -237,7 +244,7 @@ public static class ClientsApi
         jobs.Forget(client.Id);
         fields.Forget(client.Id);
         activity.Forget(client.Id);
-        log.Record(context, "clients", "client.remove", $"Removed {client.Computer}");
+        log.Record(context, "clients", "client.remove", $"Removed {client.Computer}", target: client.Computer);
         return Results.Ok();
     }
 
@@ -268,7 +275,7 @@ public static class ClientsApi
         commands.Forget(client.Id);
         var online = clients.IsOnline(client);
         var when = online ? "Its client uninstalls at its next check-in" : "Its client uninstalls when the computer is next on";
-        log.Record(context, "clients", "client.decommission", $"Decommissioned {client.Computer}", "ok", when);
+        log.Record(context, "clients", "client.decommission", $"Decommissioned {client.Computer}", "ok", when, target: client.Computer);
         activity.Note(
             client.Id,
             DeviceActivity.Link,
@@ -296,7 +303,14 @@ public static class ClientsApi
             return Results.Conflict(new { error = $"The client on {client.Computer} has been told to uninstall. {install}" });
         }
 
-        log.Record(context, "clients", "client.recommission", $"Recommissioned {client.Computer}", "ok", "Its client stays installed");
+        log.Record(
+            context,
+            "clients",
+            "client.recommission",
+            $"Recommissioned {client.Computer}",
+            "ok",
+            "Its client stays installed",
+            target: client.Computer);
         activity.Note(
             client.Id,
             DeviceActivity.Link,
@@ -349,7 +363,7 @@ public static class ClientsApi
             detail = "For one hour.";
         }
 
-        log.Record(context, "clients", action, text);
+        log.Record(context, "clients", action, text, target: client.Computer);
         activity.Note(client.Id, DeviceActivity.Task, title, detail, ActivityLog.DisplayName(context));
     }
 
@@ -365,7 +379,7 @@ public static class ClientsApi
             return DeviceGroups.Gone();
         }
 
-        log.Record(context, "clients", "client.code.show", $"Viewed the uninstall code for {client.Computer}");
+        log.Record(context, "clients", "client.code.show", $"Viewed the uninstall code for {client.Computer}", target: client.Computer);
         return Results.Ok(new { code, held = client.CodeHeld });
     }
 
@@ -381,7 +395,7 @@ public static class ClientsApi
             return DeviceGroups.Gone();
         }
 
-        log.Record(context, "clients", "client.problems.clear", $"Cleared the errors on {client.Computer}");
+        log.Record(context, "clients", "client.problems.clear", $"Cleared the errors on {client.Computer}", target: client.Computer);
         return Results.Ok();
     }
 
@@ -447,7 +461,7 @@ public static class ClientsApi
         var server = $"https://localhost:{context.Request.Host.Port ?? 443}";
         var who = ActivityLog.Who(context);
         var address = ActivityLog.Address(context);
-        log.Record(context, "clients", "client.install-here", $"Started installing the client on this server ({name})");
+        log.Record(context, "clients", "client.install-here", $"Started installing the client on this server ({name})", target: name);
         _ = Task.Run(async () =>
         {
             var code = await installer.Install(server, ClientFiles.KeyFingerprint(config), CancellationToken.None);
@@ -455,14 +469,21 @@ public static class ClientsApi
             // 3010 is fine too, it only wants a restart
             if (code is 0 or 3010)
             {
-                log.Record(who, address, "clients", "client.install-here", $"Installed the client on this server ({name})", "ok");
+                log.Record(
+                    who,
+                    address,
+                    "clients",
+                    "client.install-here",
+                    $"Installed the client on this server ({name})",
+                    "ok",
+                    target: name);
                 return;
             }
 
             var ended = code is null ? "did not start" : $"exited with code {code}";
             var where = "See the install log in the Logs folder of the data folder.";
             var text = $"Could not install the client on {name}: msiexec {ended}. {where}";
-            log.Record(who, address, "clients", "client.install-here", text, "failed");
+            log.Record(who, address, "clients", "client.install-here", text, "failed", target: name);
             logger.LogWarning("The client didn't install on this server: msiexec ended with {Code}", code);
         });
         return Results.Accepted();

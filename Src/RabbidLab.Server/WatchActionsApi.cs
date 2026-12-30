@@ -173,7 +173,7 @@ public static class WatchActionsApi
         var where = form.Everywhere ? "all computers" : seen.Computer;
         var what = seen.By == WatchBy.Command ? $"a command that matched {seen.ProgramName}" : seen.ProgramName;
         var detail = seen.By == WatchBy.Command ? $"{seen.Path}: {seen.Command}" : seen.Path;
-        log.Record(context, "clients", "watch.allow", $"Allowed {what} on {where}", "ok", detail);
+        log.Record(context, "clients", "watch.allow", $"Allowed {what} on {where}", "ok", detail, target: where);
 
         var isOld = clients.All()
             .Where(client => form.Everywhere || client.Id == seen.Client)
@@ -193,7 +193,7 @@ public static class WatchActionsApi
         }
 
         var what = $"No longer allowed {program.Name} on {allowed.Computer ?? "all computers"}";
-        log.Record(context, "clients", "watch.allow", what, "ok", allowed.Path);
+        log.Record(context, "clients", "watch.allow", what, "ok", allowed.Path, target: allowed.Computer ?? "all computers");
         return Results.Ok();
     }
 

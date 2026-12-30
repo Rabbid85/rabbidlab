@@ -161,7 +161,8 @@ public static class ScriptsApi
             "script.save",
             $"{(old is null ? "Added" : "Changed")} the script {script.Name}",
             "ok",
-            $"SHA-256 {fingerprint}");
+            $"SHA-256 {fingerprint}",
+            target: script.Name);
         return Results.Ok(new { id = script.Id });
     }
 
@@ -200,7 +201,7 @@ public static class ScriptsApi
         }
 
         roles.ForgetScript(id);
-        log.Record(context, "clients", "script.delete", $"Deleted the script {script.Name}");
+        log.Record(context, "clients", "script.delete", $"Deleted the script {script.Name}", target: script.Name);
         return Results.Ok();
     }
 
@@ -216,7 +217,7 @@ public static class ScriptsApi
             return Results.BadRequest(new { error = problem });
         }
 
-        log.Record(context, "clients", "script.category", $"Added the script category {form.Name!.Trim()}");
+        log.Record(context, "clients", "script.category", $"Added the script category {form.Name!.Trim()}", target: form.Name.Trim());
         return Results.Ok();
     }
 
@@ -249,7 +250,12 @@ public static class ScriptsApi
         }
 
         var placed = scripts.Find(id)?.Categories ?? categories;
-        log.Record(context, "clients", "script.categories", $"Put the script {script.Name} in {PlainText.Listed(placed)}");
+        log.Record(
+            context,
+            "clients",
+            "script.categories",
+            $"Put the script {script.Name} in {PlainText.Listed(placed)}",
+            target: script.Name);
         return Results.Ok();
     }
 
@@ -276,7 +282,7 @@ public static class ScriptsApi
         {
             roles.GiveOwn(script);
             scripts.SetOwn(id, true);
-            log.Record(context, "access", "script.own", $"Gave the script {script.Name} levels of its own");
+            log.Record(context, "access", "script.own", $"Gave the script {script.Name} levels of its own", target: script.Name);
             return Results.Ok();
         }
 
@@ -293,7 +299,7 @@ public static class ScriptsApi
 
         scripts.SetOwn(id, false);
         roles.ForgetScript(id);
-        log.Record(context, "access", "script.own", $"Put the script {script.Name} back to its categories");
+        log.Record(context, "access", "script.own", $"Put the script {script.Name} back to its categories", target: script.Name);
         return Results.Ok();
     }
 
@@ -322,7 +328,7 @@ public static class ScriptsApi
         }
 
         var change = $"{script.Name} from {ScriptAccess.LevelNames[before]} to {ScriptAccess.LevelNames[form.Level]}";
-        log.Record(context, "access", "role.change", $"Changed the role {role.Name}", detail: change);
+        log.Record(context, "access", "role.change", $"Changed the role {role.Name}", detail: change, target: role.Name);
         return Results.Ok();
     }
 

@@ -63,6 +63,10 @@ public sealed partial class QueueView
 
     public bool SeesAnything => seesJobs || seesDevices || seesWorkflows || seesPeople;
 
+    public bool SeesJobs => seesJobs;
+
+    public bool SeesPeople => seesPeople;
+
     private T Get<T>() where T : notnull => context.RequestServices.GetRequiredService<T>();
 
     /// <summary>may stop a run or call it resolved</summary>
@@ -101,10 +105,11 @@ public sealed partial class QueueView
         return may;
     }
 
-    /// <summary>every line, newest first</summary>
-    public List<QueueRow> Rows()
+    /// <summary>every line, newest first. since and most are only for what's finished</summary>
+    public List<QueueRow> Rows(DateTime? since = null, int most = MostFinished)
     {
-        List<QueueRow> rows = [.. RunRows()];
+        var from = since ?? DateTime.MinValue;
+        List<QueueRow> rows = [.. RunRows(from, most)];
         if (seesDevices)
         {
             rows.AddRange(ByHand().Select(DeviceRow).OfType<QueueRow>());
@@ -121,11 +126,20 @@ public sealed partial class QueueView
         }
 
         var open = rows.Where(IsOpen);
-        var finished = rows.Where(row => !IsOpen(row)).OrderByDescending(row => row.At).Take(MostFinished);
+        var finished = rows.Where(row => !IsOpen(row) && row.At >= from).OrderByDescending(row => row.At).Take(most);
         return [.. open.Concat(finished).OrderByDescending(row => row.At)];
     }
 
-    private static bool IsOpen(QueueRow row) => row.State is Running or Queued or Scheduled;
+    /// <summary>running, queued or scheduled</summary>
+    public static bool IsOpen(QueueRow row) => row.State is Running or Queued or Scheduled;
+
+    /// <summary>every run and job by hand they see, however old</summary>
+    public HashSet<string> Ids()
+    {
+        var runs = history.All().Where(Shows).Select(run => run.Id);
+        var byHand = seesDevices ? ByHand().Where(Shows).Select(job => job.Id) : [];
+        return [.. runs, .. byHand];
+    }
 
     // what someone started on computers, not what a job sent there
     private List<DeviceJob> ByHand() => devices.Read(all => all.Where(job => job.Kind != DeviceJobs.ByJob).ToList());

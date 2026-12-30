@@ -134,7 +134,12 @@ public static partial class InstallsApi
         }
 
         installs.Remove(id);
-        log.Record(context, "clients", "boot.remove", $"Removed the new computer {install.Computer} from the list");
+        log.Record(
+            context,
+            "clients",
+            "boot.remove",
+            $"Removed the new computer {install.Computer} from the list",
+            target: install.Computer);
         return Results.Ok();
     }
 
@@ -205,7 +210,15 @@ public static partial class InstallsApi
         parts.Installs.Fail(install.Id, why);
         if (install.New)
         {
-            parts.Log.Record(install.By, null, "clients", "imaging.install", $"Could not install Windows on {install.Computer}", "failed", why);
+            parts.Log.Record(
+                install.By,
+                null,
+                "clients",
+                "imaging.install",
+                $"Could not install Windows on {install.Computer}",
+                "failed",
+                why,
+                target: install.Computer);
         }
 
         TellJob(parts.Runner, install);

@@ -232,7 +232,7 @@
 
     dropAsk();
     take(update);
-    R.activityLog.readAgain();
+    R.activity.refresh();
   }
 
   function install() {

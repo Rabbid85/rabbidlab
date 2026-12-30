@@ -141,7 +141,7 @@
       strip(facts),
       section('A computer goes in by itself when', how(rule)),
       section('Roles', G.rolesHtml(group) + how(levels)),
-      group.by ? section('Made', how(`By ${group.by}${made}.`)) : '',
+      group.by ? section('Made', how(`By ${R.personName(group.by)}${made}.`)) : '',
     ].join('');
   }
 

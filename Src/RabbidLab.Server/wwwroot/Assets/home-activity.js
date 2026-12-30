@@ -2,6 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const O = R.overview;
+  const A = R.activity;
   const { esc, svg, has, get, clock, daysFromToday, shortDate } = R;
 
   const TONES = { ok: '', warning: 'warn' };
@@ -17,13 +18,13 @@
   const timeOf = (entry) => (daysFromToday(entry.at) === 0 ? clock(entry.at) : shortDate(entry.at));
 
   function entryLine(entry) {
-    const [, icon] = R.activityKinds[R.activityKind(entry.area)];
+    const { icon } = A.KINDS[A.kindOf(entry.area)];
     return `
-      <a class="hm-news" href="#settings/activity">
+      <a class="hm-news" href="#activity">
         <i class="${toneOf(entry)}">${svg(icon)}</i>
         <span>
           <b>${esc(entry.title)}</b>
-          <small>${esc(entry.by)}</small>
+          <small>${esc(R.personName(entry.by))}</small>
         </span>
         <time>${esc(timeOf(entry))}</time>
       </a>`;
@@ -40,7 +41,7 @@
     title: 'Recent activity',
     icon: 'activity',
     about: 'What was done last, and by whom',
-    group: 'Overview',
+    group: 'Activity',
     can: () => has('activity.view'),
     draw,
     reader: news,

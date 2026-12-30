@@ -62,7 +62,7 @@
   function modified(changed, by) {
     return section('Modified', facts([
       ['When', esc(R.when(changed))],
-      by && ['By', esc(by)],
+      by && ['By', esc(personName(by))],
     ]));
   }
 
@@ -221,6 +221,17 @@
   const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   const sameText = (one, other) => String(one).toLowerCase() === String(other).toLowerCase();
 
+  // sign-in names are kept as they were typed: anthony is shown as Anthony, sam.reed as Sam.Reed. PersonName.cs does the same
+  function personName(name) {
+    const full = name || '';
+    const account = full.split('\\').at(-1);
+    if (account.includes('@') || account !== account.toLowerCase()) {
+      return full;
+    }
+    const shown = account.replace(/(?<=^|[ ._-])\p{Ll}/gu, (letter) => letter.toUpperCase());
+    return full.slice(0, full.length - account.length) + shown;
+  }
+
   // "Name (copy)", then "Name (copy 2)" when that one is taken
   function copyName(name, others) {
     const isTaken = (text) => others.some((other) => sameText(other.name, text));
@@ -368,6 +379,7 @@
     shortList,
     lowerFirst,
     upperFirst,
+    personName,
     sameText,
     copyName,
     mins,

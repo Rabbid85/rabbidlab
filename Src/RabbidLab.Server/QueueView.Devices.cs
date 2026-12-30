@@ -126,12 +126,12 @@ public sealed partial class QueueView
         {
             if (job.Resolved is not null)
             {
-                return ended with { State = Done, Detail = $"marked as resolved by {job.Resolved}" };
+                return ended with { State = Done, Detail = $"marked as resolved by {PersonName.Shown(job.Resolved)}" };
             }
 
             if (job.Retried is not null)
             {
-                return ended with { State = Retried, Detail = $"by {job.Retried}" };
+                return ended with { State = Retried, Detail = $"by {PersonName.Shown(job.Retried)}" };
             }
 
             return WithErrors(ended, targets.Select(target => (job.Id, target)), failed, null) with

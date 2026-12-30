@@ -69,7 +69,7 @@ public static class RolesApi
             return Problem(notAllowed);
         }
 
-        log.Record(context, "access", "role.add", $"Created the role {role.Name} in tier {role.Tier}");
+        log.Record(context, "access", "role.add", $"Created the role {role.Name} in tier {role.Tier}", target: role.Name);
         return Results.Ok(new { id = role.Id });
     }
 
@@ -100,7 +100,13 @@ public static class RolesApi
         }
 
         var after = roles.Find(id) ?? before!;
-        log.Record(context, "access", "role.change", $"Changed the role {after.Name}", detail: RoleChanges.Words(before!, after, targets));
+        log.Record(
+            context,
+            "access",
+            "role.change",
+            $"Changed the role {after.Name}",
+            detail: RoleChanges.Words(before!, after, targets),
+            target: after.Name);
         return Results.Ok();
     }
 
@@ -122,7 +128,7 @@ public static class RolesApi
             return Problem(problem);
         }
 
-        log.Record(context, "access", "role.delete", $"Deleted the role {name}");
+        log.Record(context, "access", "role.delete", $"Deleted the role {name}", target: name);
         return Results.Ok();
     }
 }

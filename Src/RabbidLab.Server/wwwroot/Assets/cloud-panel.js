@@ -85,7 +85,7 @@
       ['Default domain', esc(connection.domain || '')],
       ['Tenant ID', monoCell(connection.tenantId)],
       ['App registration', monoCell(connection.app)],
-      ['Connected', esc(`${stamp(connection.since)} by ${connection.by || 'unknown'}`)],
+      ['Connected', esc(`${stamp(connection.since)} by ${R.personName(connection.by) || 'unknown'}`)],
       ['Set up', connection.manual ? 'By hand, with the script' : 'By signing in at Microsoft'],
       [`${connection.role} role`, connection.exchange ? badge('Given', 'green') : badge('Not given', 'amber')],
       ['Azure Reader', azure],

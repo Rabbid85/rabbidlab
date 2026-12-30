@@ -39,8 +39,8 @@
     });
 
     return () => {
-      const openQueue = { label: 'Queue', run: () => R.queue.open(`device:${job.id}`) };
-      toast(done, `On ${names(computers)}.`, { action: openQueue });
+      const openActivity = { label: 'Activity', run: () => R.queue.open(`device:${job.id}`) };
+      toast(done, `On ${names(computers)}.`, { action: openActivity });
       if (!R.waiting.on()) {
         D.openJob(job.id);
       }

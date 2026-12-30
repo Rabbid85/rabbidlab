@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.675 (2026-12-30)
+
+- New page: Activity, under Overview. Jobs, sign-ins, changes, sensors and computers are in one list that you can filter and group by user, type, target or status. It replaces the Queue and the Activity log in Settings. Old links open it.
+- A failed job shows its error, Retry and Mark as resolved in the side panel, not in the list.
+- Names are capitalized everywhere, such as Anthony. You sign in the same way as before.
+- Jobs set for a time the clocks skip run at the right time in time zones that change by 30 minutes or two hours.
+
 ## 1.1.674 (2026-12-30)
 
 - Uninstalling the client unblocks the programs and the network it had blocked. They stayed blocked before. The client has a new version for this, 1.1.674.

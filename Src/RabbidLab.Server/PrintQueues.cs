@@ -87,7 +87,7 @@ public sealed class PrintQueues(
                 job.Owner,
                 job.Computer,
                 job.Pages,
-                $"Cancelled by {by}")));
+                $"Cancelled by {PersonName.Shown(by)}")));
         }
         return results;
     }

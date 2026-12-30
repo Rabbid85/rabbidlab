@@ -110,7 +110,7 @@
           <label for="reg-data">${LABELS[type] || 'Value data'}</label>
           ${boxHtml(type)}
         </div>
-        <p class="reg-keep">${svg('history')}The old value is kept in the activity log, and Undo in the toast puts it back.</p>
+        <p class="reg-keep">${svg('history')}The old value is kept in Activity, and Undo in the toast puts it back.</p>
         <p class="hint problem" id="reg-problem" role="alert" hidden></p>`,
       ready: (dialog) => {
         $('reg-data').value = isNumber(type) ? BigInt(data || '0').toString(16) : data;

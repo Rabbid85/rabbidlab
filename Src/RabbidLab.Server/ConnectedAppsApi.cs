@@ -62,7 +62,8 @@ public static class ConnectedAppsApi
                 Area,
                 isNew ? "apps.connect" : "apps.edit",
                 $"{(isNew ? "Connected" : "Changed the connection to")} {app.Name}",
-                detail: $"{accounts} and {groups} read.");
+                detail: $"{accounts} and {groups} read.",
+                target: app.Name);
             return Results.Ok(new { id = app.Id });
         });
 
@@ -89,7 +90,7 @@ public static class ConnectedAppsApi
                 detail = $"Accounts are matched by {form.Match}.";
             }
 
-            log.Record(context, Area, "apps.settings", $"Changed settings for {name}", detail: detail);
+            log.Record(context, Area, "apps.settings", $"Changed settings for {name}", detail: detail, target: name);
             return Done();
         });
 
@@ -97,7 +98,7 @@ public static class ConnectedAppsApi
         Change(context, () =>
         {
             var name = apps.Pause(id, form.On);
-            log.Record(context, Area, "apps.pause", $"{(form.On ? "Paused" : "Resumed")} sync for {name}");
+            log.Record(context, Area, "apps.pause", $"{(form.On ? "Paused" : "Resumed")} sync for {name}", target: name);
             return Done();
         });
 
@@ -113,7 +114,7 @@ public static class ConnectedAppsApi
             if (apps.Remove(id) is { } gone)
             {
                 const string Detail = "Nothing was changed in the app. Its saved secret was deleted.";
-                log.Record(context, Area, "apps.remove", $"Removed the connection to {gone.Name}", detail: Detail);
+                log.Record(context, Area, "apps.remove", $"Removed the connection to {gone.Name}", detail: Detail, target: gone.Name);
             }
 
             return Done();
@@ -135,7 +136,7 @@ public static class ConnectedAppsApi
         var isAutomatic = rule.Mode == AccessRule.Automatic;
         var gives = PlainText.Count(rule.To.Count, "group or role", "groups and roles");
         var detail = $"{gives}, given {(isAutomatic ? "automatically" : "after approval")}.";
-        log.Record(context, Area, "apps.rule", $"Saved the access rule for {rule.AdName}", detail: detail);
+        log.Record(context, Area, "apps.rule", $"Saved the access rule for {rule.AdName}", detail: detail, target: rule.AdName);
 
         var (done, failed) = (0, 0);
         if (isAutomatic)
@@ -152,7 +153,13 @@ public static class ConnectedAppsApi
             if (apps.DeleteRule(id) is { } gone)
             {
                 const string Detail = "Nobody lost access. The groups and roles no longer follow the Active Directory group.";
-                log.Record(context, Area, "apps.rule.delete", $"Deleted the access rule for {gone.AdName}", detail: Detail);
+                log.Record(
+                    context,
+                    Area,
+                    "apps.rule.delete",
+                    $"Deleted the access rule for {gone.AdName}",
+                    detail: Detail,
+                    target: gone.AdName);
             }
 
             return Done();

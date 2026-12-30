@@ -124,7 +124,8 @@ public sealed partial class JobRunner
             "jobs.steps",
             $"The {kind} {name} sent {what} to {Workflows.Computers(computers)}",
             "ok",
-            $"Run {run.Id}, Devices job {sent.Id}, SHA-256 {DeviceActions.Fingerprint(steps)}");
+            $"Run {run.Id}, Devices job {sent.Id}, SHA-256 {DeviceActions.Fingerprint(steps)}",
+            target: Workflows.Computers(computers));
         return false;
     }
 

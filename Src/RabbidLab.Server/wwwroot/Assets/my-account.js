@@ -49,7 +49,7 @@
   }
 
   function draw(user, server) {
-    const name = user.name || user.username;
+    const name = user.name || R.personName(user.username);
     const how = howSignedIn(user, server);
     const roles = shownRoles(user);
 

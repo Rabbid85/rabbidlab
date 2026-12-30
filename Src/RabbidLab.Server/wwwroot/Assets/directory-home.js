@@ -84,7 +84,7 @@
       id: change.id,
       key: change.dn,
       name: change.name,
-      v: [changeWords(change), change.by || 'Unknown', { at: change.at }],
+      v: [changeWords(change), R.personName(change.by) || 'Unknown', { at: change.at }],
     })),
     go: (id, row) => R.adOpen('groups', row.key),
   });
@@ -115,7 +115,7 @@
       tone: change.what === 'deleted' ? 'warn' : '',
       icon: KIND_ICONS[change.kind],
       name: change.name,
-      v: [auditWords(change), change.by || 'Unknown', { at: change.at }],
+      v: [auditWords(change), R.personName(change.by) || 'Unknown', { at: change.at }],
     })),
     go: (id) => R.adOpen('audit', id),
   });

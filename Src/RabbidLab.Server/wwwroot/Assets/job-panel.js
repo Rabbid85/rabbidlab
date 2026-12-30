@@ -24,7 +24,7 @@
     if (run.by === 'Schedule') {
       return 'by the schedule';
     }
-    return run.by === 'Try again' ? `tried again (try ${run.try + 1})` : `by ${run.by}`;
+    return run.by === 'Try again' ? `tried again (try ${run.try + 1})` : `by ${R.personName(run.by)}`;
   }
 
   function tally(run) {
@@ -171,7 +171,7 @@
     const scroll = panel.body.scrollTop;
     const runs = read.job === job.id ? read.runs : null;
     const when = J.whenWords(job);
-    const saved = `Saved by ${job.by || 'someone'} ${R.when(job.changed)}. It runs with what their roles allowed then.`;
+    const saved = `Saved by ${R.personName(job.by) || 'someone'} ${R.when(job.changed)}. It runs with what their roles allowed then.`;
 
     panel.body.innerHTML = [
       head(J.icon(job.steps[0]?.kind) || 'history', job.name, when),

@@ -24,7 +24,14 @@ public static class FieldsApi
                 return Results.NotFound(new { error = "That field no longer exists." });
             }
 
-            log.Record(context, "clients", "field.delete", $"Deleted the field {field.Name}", "ok", "With every computer's value for it");
+            log.Record(
+                context,
+                "clients",
+                "field.delete",
+                $"Deleted the field {field.Name}",
+                "ok",
+                "With every computer's value for it",
+                target: field.Name);
             return Results.Ok();
         });
 
@@ -51,7 +58,7 @@ public static class FieldsApi
 
             var name = change.Field.Name;
             var detail = InWords(change, isCleared: string.IsNullOrWhiteSpace(form.Value));
-            log.Record(context, "clients", "field.set", $"Changed {name} on {client.Computer}", "ok", detail);
+            log.Record(context, "clients", "field.set", $"Changed {name} on {client.Computer}", "ok", detail, target: client.Computer);
             activity.Note(client.Id, DeviceActivity.Task, $"{name} changed", detail, ActivityLog.Who(context));
             return Results.Ok();
         });
@@ -76,7 +83,7 @@ public static class FieldsApi
             }
 
             var by = ActivityLog.Who(context);
-            log.Record(context, "clients", "field.show", $"Viewed {secret.Name} on {client.Computer}");
+            log.Record(context, "clients", "field.show", $"Viewed {secret.Name} on {client.Computer}", target: client.Computer);
             activity.Note(client.Id, DeviceActivity.Task, $"{secret.Name} viewed", "A secret field's value was shown.", by);
             return Results.Ok(new { value });
         });
@@ -124,11 +131,11 @@ public static class FieldsApi
         var detail = $"{KindName(field)}, on {fields.Where(field)}";
         if (string.IsNullOrEmpty(form.Id))
         {
-            log.Record(context, "clients", "field.new", $"Made the field {field.Name}", "ok", detail);
+            log.Record(context, "clients", "field.new", $"Made the field {field.Name}", "ok", detail, target: field.Name);
         }
         else
         {
-            log.Record(context, "clients", "field.change", $"Changed the field {field.Name}", "ok", detail);
+            log.Record(context, "clients", "field.change", $"Changed the field {field.Name}", "ok", detail, target: field.Name);
         }
         return Results.Ok(new { id = field.Id });
     }

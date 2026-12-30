@@ -175,7 +175,7 @@ public sealed class PersonPlanRunner(
         }
 
         var title = $"{(isRetry ? "Retried" : "Ran")} {stage.Name} for {plan.UserOrName}";
-        log.Record(runner.Name, runner.Address, "users", "ad.workflow.run", title, isDone ? "ok" : "failed", detail);
+        log.Record(runner.Name, runner.Address, "users", "ad.workflow.run", title, isDone ? "ok" : "failed", detail, target: plan.Name);
     }
 
     // the day before, to whoever scheduled it. Only ad accounts have an address we can look up

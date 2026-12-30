@@ -162,7 +162,8 @@ public static class WorkflowsApi
             isDraft ? "workflow.draft" : "workflow.save",
             $"{WhatWasSaved(form, isNew, isDraft)} the workflow {workflow.Draft?.Name ?? workflow.Name}",
             "ok",
-            $"{jobNames}. {(workflow.On ? "Enabled" : "Disabled")}.");
+            $"{jobNames}. {(workflow.On ? "Enabled" : "Disabled")}.",
+            target: workflow.Draft?.Name ?? workflow.Name);
         return Results.Ok(new { id = workflow.Id, published = !isDraft });
     }
 
@@ -211,7 +212,12 @@ public static class WorkflowsApi
         }
 
         workflows.Enable(id, form.On);
-        log.Record(context, "clients", "workflow.on", $"{(form.On ? "Enabled" : "Disabled")} the workflow {workflow.Name}");
+        log.Record(
+            context,
+            "clients",
+            "workflow.on",
+            $"{(form.On ? "Enabled" : "Disabled")} the workflow {workflow.Name}",
+            target: workflow.Name);
         return Results.Ok();
     }
 
@@ -268,7 +274,7 @@ public static class WorkflowsApi
             return Results.NotFound(new { error = Gone });
         }
 
-        log.Record(context, "clients", "workflow.discard", $"Discarded the draft of the workflow {workflow.Name}");
+        log.Record(context, "clients", "workflow.discard", $"Discarded the draft of the workflow {workflow.Name}", target: workflow.Name);
         return Results.Ok();
     }
 
@@ -285,7 +291,7 @@ public static class WorkflowsApi
         }
 
         policies.ForgetWorkflow(id);
-        log.Record(context, "clients", "workflow.delete", $"Deleted the workflow {workflow.Name}");
+        log.Record(context, "clients", "workflow.delete", $"Deleted the workflow {workflow.Name}", target: workflow.Name);
         return Results.Ok();
     }
 

@@ -101,7 +101,7 @@
         ['Severity', A.severityBadge(rule.severity)],
         ['Send to', esc(A.sendsTo(rule))],
         ['Last 7 days', A.firedThisWeek(rule)],
-        ['Added by', esc(rule.from === 'builtin' ? 'There to start with' : rule.by)],
+        ['Added by', esc(rule.from === 'builtin' ? 'There to start with' : R.personName(rule.by))],
       ])}
       ${section('What happens', whatHappens(rule, event))}
       ${section('How often', A.fields.howOften(rule, event))}

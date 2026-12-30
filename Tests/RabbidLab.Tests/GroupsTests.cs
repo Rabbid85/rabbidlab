@@ -239,7 +239,7 @@ public sealed class GroupsTests : AppTests
         await Move(admin, ceo, "The owner's own PC.", pc).Ok();
         var moved = await Listed(admin, pc);
         Assert.Equal((ceo, "workstations"), (moved.Text("group"), moved.Text("groupAuto")));
-        Assert.Equal(("admin", "The owner's own PC."), (moved.Text("groupBy"), moved.Text("groupWhy")));
+        Assert.Equal(("Admin", "The owner's own PC."), (moved.Text("groupBy"), moved.Text("groupWhy")));
         Assert.Empty(await List(desk));
         Assert.Equal(HttpStatusCode.NotFound, await Restart(desk, pc).Status());
         Assert.Contains(

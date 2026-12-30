@@ -117,7 +117,7 @@
     }
     return `
       ${P.timeline(plan, plan.canChange ? stageButtons : undefined)}
-      <p class="hint">${esc(`Scheduled by ${plan.by}. It runs with their permissions at that time.`)}</p>`;
+      <p class="hint">${esc(`Scheduled by ${R.personName(plan.by)}. It runs with their permissions at that time.`)}</p>`;
   }
 
   function pane({ username, name }) {
@@ -156,12 +156,12 @@
     document.dispatchEvent(new CustomEvent('rabbidlab:queue'));
   }
 
-  const openInQueue = (plan, stage) => ({ label: 'Queue', run: () => R.queue.open(`person:${plan.id}~${stage.n}`) });
+  const openInActivity = (plan, stage) => ({ label: 'Activity', run: () => R.queue.open(`person:${plan.id}~${stage.n}`) });
 
   function sayFailed(plan, stage) {
     const failed = stage.steps.find((step) => step.state === 'failed');
     const why = failed ? `${failed.label}: ${failed.detail}` : stage.problem || '';
-    toast(`${stage.name} failed for ${plan.name}.`, why, { tone: 'warn', action: openInQueue(plan, stage) });
+    toast(`${stage.name} failed for ${plan.name}.`, why, { tone: 'warn', action: openInActivity(plan, stage) });
   }
 
   function sayCompleted(plan, stage) {
@@ -270,7 +270,7 @@
     pane,
     changed,
     sayRan,
-    openInQueue,
+    openInActivity,
     onChange: (draw) => {
       redraw = draw;
     },

@@ -122,7 +122,7 @@ public static partial class LocalAdminsApi
             }
 
             var title = $"Changed Administrators group membership on {computer}{MembershipWords.Members(add, removed)}";
-            log.Record(context, "users", "windows.admins", title, DirectoryApi.ResultOf(answer.Warning), answer.Warning);
+            log.Record(context, "users", "windows.admins", title, DirectoryApi.ResultOf(answer.Warning), answer.Warning, target: computer);
             return Results.Ok(new { warning = answer.Warning, admins = answer.Admins });
         });
     }

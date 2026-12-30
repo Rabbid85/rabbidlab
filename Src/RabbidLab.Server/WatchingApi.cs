@@ -150,7 +150,8 @@ public static class WatchingApi
             "watch.save",
             $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the watched program {program.Name}",
             "ok",
-            $"On {watching.Where(program)}. {ends}{blocks}Matched by {string.Join("; ", ways)}");
+            $"On {watching.Where(program)}. {ends}{blocks}Matched by {string.Join("; ", ways)}",
+            target: program.Name);
         return Results.Ok(new { id = program.Id });
     }
 
@@ -166,7 +167,12 @@ public static class WatchingApi
             return NotThere();
         }
 
-        log.Record(context, "clients", "watch.on", $"{(form.On ? "Started" : "Stopped")} watching for {program.Name}");
+        log.Record(
+            context,
+            "clients",
+            "watch.on",
+            $"{(form.On ? "Started" : "Stopped")} watching for {program.Name}",
+            target: program.Name);
         return Results.Ok();
     }
 
@@ -182,7 +188,7 @@ public static class WatchingApi
             return NotThere();
         }
 
-        log.Record(context, "clients", "watch.delete", $"Deleted the watched program {program.Name}");
+        log.Record(context, "clients", "watch.delete", $"Deleted the watched program {program.Name}", target: program.Name);
         return Results.Ok();
     }
 
@@ -222,7 +228,15 @@ public static class WatchingApi
             var title = Watching.Title(seen);
             var text = Watching.Text(seen, program);
             activity.Note(client.Id, DeviceActivity.Watch, title, text, seen.User, bad: true);
-            log.Record($"The client on {client.Computer}", ActivityLog.Address(context), "clients", "watch.seen", title, "warning", text);
+            log.Record(
+                $"The client on {client.Computer}",
+                ActivityLog.Address(context),
+                "clients",
+                "watch.seen",
+                title,
+                "warning",
+                text,
+                target: client.Computer);
 
             // whoever a file belongs to didn't necessarily put it there
             var account = seen.How == Watching.Arrived ? null : seen.User?.Split('\\')[^1];

@@ -31,7 +31,8 @@ public static partial class InstallsApi
             "clients",
             "imaging.installed",
             $"Windows was installed on {client.Computer} with {install.SetupName}",
-            "ok");
+            "ok",
+            target: client.Computer);
         services.GetRequiredService<DeviceActivity>().Note(
             client.Id,
             DeviceActivity.Link,

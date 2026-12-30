@@ -56,7 +56,7 @@
   function undoButton(id) {
     const change = history.changes[id];
     if (change?.undone) {
-      return muted(`Undone by ${change.undone.by}`);
+      return muted(`Undone by ${R.personName(change.undone.by)}`);
     }
     return change?.undo ? `<button type="button" class="dw-link" data-dwh-undo="${esc(id)}">${svg('restart')}Undo</button>` : '';
   }
@@ -77,7 +77,7 @@
       <div class="dir-tl-ev">
         <div class="dir-tl-head">
           <b>${esc(clock(first.at))}</b>
-          <span class="ell">${first.by ? esc(first.by) : muted('Unknown')}</span>
+          <span class="ell">${first.by ? esc(R.personName(first.by)) : muted('Unknown')}</span>
           ${first.dc ? muted(first.dc) : ''}
           <span class="grow"></span>
           ${changeBadge(mainChange(changes))}

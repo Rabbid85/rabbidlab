@@ -17,7 +17,7 @@ public static partial class Themes
     /// <summary>The order the pages load the style sheets in, so a theme's rules overrule each other as the originals do.</summary>
     public static readonly string[] Order =
     [
-        "base.css", "frame.css", "top-bar.css", "sidebar.css", "settings.css", "appearance.css", "activity-log.css", "updates.css",
+        "base.css", "frame.css", "top-bar.css", "sidebar.css", "settings.css", "appearance.css", "updates.css",
         "busy.css", "opening.css", "rows.css", "check-boxes.css", "devices.css", "wmi-query.css", "run-script.css", "tables.css",
         "windows.css", "menus.css", "account-menu.css", "buttons.css", "cards.css", "command-bar.css", "tips.css", "scroll-bars.css",
         "section-layout.css", "service-account-cover.css", "drop-list.css", "inputs.css", "toasts.css", "console-address.css",

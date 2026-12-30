@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
@@ -35,18 +36,19 @@ public sealed class ActivityTests : AppTests
     }
 
     [Fact]
-    public async Task Export_is_a_CSV_with_formulas_kept_out()
+    public void The_CSV_in_a_report_keeps_formulas_out()
     {
-        var client = await App.SignedIn();
-        App.Services.GetRequiredService<ActivityLog>().Record(
+        var entry = new ActivityEntry(
+            DateTime.UtcNow,
             "=cmd|' /C calc'!A0",
             null,
             "links",
             "link.add",
             "Added the link \"Grafana\", for dashboards",
-            "ok");
+            "ok",
+            null);
 
-        var csv = await client.GetStringAsync("/api/activity/export?kind=lab");
+        var csv = Encoding.UTF8.GetString(ActivityApi.Csv([entry]));
 
         Assert.StartsWith("Time (UTC),User,From,Area,Action,Result,Details", csv.TrimStart('﻿'));
         Assert.Contains("'=cmd", csv);

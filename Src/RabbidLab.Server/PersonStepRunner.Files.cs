@@ -70,7 +70,7 @@ public sealed partial class PersonStepRunner
         devices.Add(new NewDeviceJob(run.Runner.Name, DeviceJobs.SignOut, $"Sign out {user}", steps, TimeSpan.FromHours(1)), allowed);
         Record(run, new LogLine("jobs.signout", $"Signed {user} out of {names}", Area: "clients"));
 
-        var said = $"Signing out of {names}. This is in the Queue.";
+        var said = $"Signing out of {names}. This is in Activity.";
         return Task.FromResult(refused == 0 ? StepResult.Done(said) : StepResult.Failed($"{said} {OutOfReach(run, refused)}"));
     }
 

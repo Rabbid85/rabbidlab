@@ -149,7 +149,13 @@
     }))]);
   }
 
-  const whoName = (row) => (row.kind === 'everyone' ? 'Everyone in Active Directory' : row.display || row.name);
+  function whoName({ kind, name, display }) {
+    if (kind === 'everyone') {
+      return 'Everyone in Active Directory';
+    }
+    return display || (['user', 'local'].includes(kind) ? R.personName(name) : name);
+  }
+
   const typeName = (row) => (row.via ? 'User' : KINDS[row.kind]);
 
   // only AD tasks are held to OUs

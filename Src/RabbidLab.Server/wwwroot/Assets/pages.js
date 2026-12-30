@@ -11,8 +11,11 @@
   // addresses from older versions still work
   function findMoved(page, rest) {
     const list = `${page}/${rest[0]}`;
-    if (['updates', 'activity', 'developer'].includes(page)) {
+    if (['updates', 'developer'].includes(page)) {
       return ['settings', page, rest];
+    }
+    if (list === 'settings/activity') {
+      return ['activity', 'activity', rest.slice(1)];
     }
     if (page === 'people') {
       return ['settings', 'people', rest];
@@ -26,8 +29,8 @@
     if (list === 'seats/scripts') {
       return ['scripts', 'scripts', []];
     }
-    if (page === 'lifecycle' || list === 'seats/jobs' || list === 'jobs/history') {
-      return ['queue', 'queue', []];
+    if (['queue', 'lifecycle'].includes(page) || ['seats/jobs', 'jobs/history'].includes(list)) {
+      return ['activity', 'activity', []];
     }
     if (['seats/workflows', 'workflows/computers', 'workflows/people'].includes(list)) {
       return ['workflows', 'workflows', []];
@@ -83,15 +86,12 @@
     }
   }
 
-  // one part of a settings page by its address, or one of its filters
+  // one part of a settings page by its address
   function findPart(page, settings, name) {
     if (!isSettings(page) || !name) {
       return '';
     }
-
-    const part = settings.querySelector(`.ds-sec[data-sec="${CSS.escape(name)}"]:not(.cant)`);
-    const filters = (settings.dataset.filters || '').split(' ');
-    return part || filters.includes(name) ? name : '';
+    return settings.querySelector(`.ds-sec[data-sec="${CSS.escape(name)}"]:not(.cant)`) ? name : '';
   }
 
   function showSettings(settings, part) {

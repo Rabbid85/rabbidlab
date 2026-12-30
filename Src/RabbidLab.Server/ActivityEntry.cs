@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace RabbidLab.Server;
 
-/// <summary>one line of the activity log. Change is the id of the AD change it made, for undo</summary>
+/// <summary>one line of the activity log. Change is the id of the AD change it made, Target is what it was about</summary>
 public sealed record ActivityEntry(
     DateTime At,
     string By,
@@ -12,8 +12,11 @@ public sealed record ActivityEntry(
     string Title,
     string Result,
     string? Detail,
-    string? Change = null)
+    string? Change = null,
+    string? Target = null)
 {
+    public const string ThisServer = "This server";
+
     [JsonIgnore]
     public bool IsSignIn => Area == "sign-in";
 

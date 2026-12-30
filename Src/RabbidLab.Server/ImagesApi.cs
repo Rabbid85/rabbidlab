@@ -184,7 +184,7 @@ public static partial class ImagesApi
             return Bad(problem);
         }
 
-        log.Record(context, "clients", "image.save", $"Changed the image {name}");
+        log.Record(context, "clients", "image.save", $"Changed the image {name}", target: name);
         return Results.Ok();
     }
 
@@ -216,7 +216,7 @@ public static partial class ImagesApi
             return Bad(problem);
         }
 
-        log.Record(context, "clients", "image.delete", $"Deleted the image {name}");
+        log.Record(context, "clients", "image.delete", $"Deleted the image {name}", target: name);
         return Results.Ok();
     }
 

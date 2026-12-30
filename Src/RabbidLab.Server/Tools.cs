@@ -98,10 +98,10 @@ public sealed class ToolComputer(
     public Task<ToolAnswer> Continue(AccountOrder order, Action<string> failed) => Send(order, Refuse(change: false), failed);
 
     public void Log(string action, string title, string? detail = null) =>
-        log.Record(context, "clients", action, title, "ok", detail);
+        log.Record(context, "clients", action, title, "ok", detail, target: Client.Computer);
 
     public void LogFailure(string action, string title, string detail) =>
-        log.Record(context, "clients", action, title, "failed", detail);
+        log.Record(context, "clients", action, title, "failed", detail, target: Client.Computer);
 
     /// <summary>a line on the computer's own Activity tab</summary>
     public void Note(string title, string detail) =>

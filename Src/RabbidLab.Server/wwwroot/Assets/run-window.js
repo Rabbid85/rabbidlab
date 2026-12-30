@@ -16,7 +16,7 @@
       title: () => 'Run script',
       button: 'Run',
       sent: 'Script sent.',
-      note: 'Runs as SYSTEM. The script, its output and who ran it are recorded in the Queue.',
+      note: 'Runs as SYSTEM. The script, its output and who ran it are recorded in Activity.',
     },
     check: {
       title: () => 'Check for updates',
@@ -320,7 +320,7 @@
       const job = await send('/api/devices/run', body);
       dialog.close();
       toast(action.sent, `On ${names(computers)}.`, {
-        action: { label: 'Queue', run: () => R.queue.open(`device:${job.id}`) },
+        action: { label: 'Activity', run: () => R.queue.open(`device:${job.id}`) },
       });
       if (!R.waiting.on()) {
         await D.openJob(job.id);

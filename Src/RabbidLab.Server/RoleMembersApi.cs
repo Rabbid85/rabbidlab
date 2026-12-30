@@ -47,7 +47,13 @@ public static class RoleMembersApi
             return RolesApi.Problem(problem);
         }
 
-        log.Record(context, "access", "role.member.add", $"Gave {RolesApi.NameOf(roles, id)} to {Words(form)}", detail: Terms(form));
+        log.Record(
+            context,
+            "access",
+            "role.member.add",
+            $"Gave {RolesApi.NameOf(roles, id)} to {Words(form)}",
+            detail: Terms(form),
+            target: Words(form));
         return Results.Ok();
     }
 
@@ -87,7 +93,13 @@ public static class RoleMembersApi
             return RolesApi.Problem(problem);
         }
 
-        log.Record(context, "access", "role.member.change", $"Changed {Words(form)}'s {RolesApi.NameOf(roles, id)} assignment", detail: Terms(form));
+        log.Record(
+            context,
+            "access",
+            "role.member.change",
+            $"Changed {Words(form)}'s {RolesApi.NameOf(roles, id)} assignment",
+            detail: Terms(form),
+            target: Words(form));
         return Results.Ok();
     }
 
@@ -102,7 +114,12 @@ public static class RoleMembersApi
             return RolesApi.Problem(problem);
         }
 
-        log.Record(context, "access", "role.member.remove", $"Removed {Words(form)} from {RolesApi.NameOf(roles, id)}");
+        log.Record(
+            context,
+            "access",
+            "role.member.remove",
+            $"Removed {Words(form)} from {RolesApi.NameOf(roles, id)}",
+            target: Words(form));
         return Results.Ok();
     }
 

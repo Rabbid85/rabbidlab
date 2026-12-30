@@ -96,7 +96,7 @@
         text: (s) => s.changed || '',
         cell: (s) => muted(when(s.changed)),
       },
-      { key: 'by', label: 'By', w: 110, on: true, get: (s) => (s.builtIn ? 'Built-in' : s.by || '') },
+      { key: 'by', label: 'By', w: 110, on: true, get: (s) => (s.builtIn ? 'Built-in' : R.personName(s.by)) },
       {
         key: 'minutes',
         label: 'Time limit',

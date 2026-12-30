@@ -90,7 +90,7 @@ public static class CaptureApi
         }
 
         var what = $"Captured the image {capture.Name} from {capture.Computer}";
-        log.Record(WhoFor(capture), ActivityLog.Address(context), "clients", "image.captured", what, "ok");
+        log.Record(WhoFor(capture), ActivityLog.Address(context), "clients", "image.captured", what, "ok", target: capture.Computer);
         return Results.Ok();
     }
 
@@ -109,7 +109,15 @@ public static class CaptureApi
     {
         images.Fail(capture.Id, why);
         var title = $"Could not capture the image {capture.Name} from {capture.Computer}";
-        log.Record(WhoFor(capture), ActivityLog.Address(context), "clients", "image.captured", title, "failed", why);
+        log.Record(
+            WhoFor(capture),
+            ActivityLog.Address(context),
+            "clients",
+            "image.captured",
+            title,
+            "failed",
+            why,
+            target: capture.Computer);
     }
 
     private static string WhoFor(ImageCapture capture) => capture.By ?? "Imaging";

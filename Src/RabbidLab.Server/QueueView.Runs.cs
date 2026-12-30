@@ -25,8 +25,15 @@ public sealed partial class QueueView
         return [.. history.Of(run.Job).Where(other => LineOf(other).Equals(line))];
     }
 
+    /// <summary>the runs on this one's line, each as a line of its own</summary>
+    public List<QueueRow> EachRun(string id)
+    {
+        var run = history.Find(id);
+        return run is null || !Shows(run) ? [] : [.. SameLine(run).Select(each => RunRow(each, 1) with { Times = 1 })];
+    }
+
     // the history can be thousands of runs, so drop the old ones before building anything
-    private IEnumerable<QueueRow> RunRows()
+    private IEnumerable<QueueRow> RunRows(DateTime since, int most)
     {
         var lines = history.All()
             .Where(Shows)
@@ -35,9 +42,9 @@ public sealed partial class QueueView
             .ToList();
         var going = lines.Where(line => line.Newest.State == JobRunner.Running);
         var finished = lines
-            .Where(line => line.Newest.State != JobRunner.Running)
+            .Where(line => line.Newest.State != JobRunner.Running && EndOf(line.Newest) >= since)
             .OrderByDescending(line => EndOf(line.Newest))
-            .Take(MostFinished);
+            .Take(most);
         return going.Concat(finished).Select(line => RunRow(line.Newest, line.Count));
     }
 
@@ -59,6 +66,7 @@ public sealed partial class QueueView
             Job = saved?.Id,
             Erases = saved is null ? 0 : jobs.Erases(saved),
             Workflow = workflows.Find(WorkflowOf(run))?.Id,
+            Times = TimesOf(run, onThisLine),
         };
         if (run.State == JobRunner.Running)
         {
@@ -66,20 +74,19 @@ public sealed partial class QueueView
         }
 
         var repeats = MayRepeat(run);
-        var often = Often(run, onThisLine);
         var isOpenFailure = run.State == JobRunner.Failed && run.Resolved is null && run.Retried is null;
         if (isOpenFailure)
         {
             return WithErrors(row, SentTo(run), run.FailedOn.Count, run.Problem) with
             {
                 State = Failed,
-                Detail = Join(WhereItFailed(run), often),
+                Detail = WhereItFailed(run),
                 Again = run.Again,
                 Can = Only(repeats ? "retry" : null, Manages(run) ? "resolve" : null),
             };
         }
 
-        var (state, detail) = HowItEnded(run, often);
+        var (state, detail) = HowItEnded(run);
         return row with
         {
             State = state,
@@ -88,49 +95,41 @@ public sealed partial class QueueView
         };
     }
 
-    private static (string State, string Detail) HowItEnded(JobRun run, string often)
+    private static (string State, string Detail) HowItEnded(JobRun run)
     {
         switch (run.State)
         {
             case JobRunner.Failed when run.Resolved is not null:
-                return (Done, $"marked as resolved by {run.Resolved}");
+                return (Done, $"marked as resolved by {PersonName.Shown(run.Resolved)}");
             case JobRunner.Failed:
-                return (Retried, run.Retried == JobRunner.ByRetry ? "automatically" : $"by {run.Retried}");
+                return (Retried, run.Retried == JobRunner.ByRetry ? "automatically" : $"by {PersonName.Shown(run.Retried)}");
             case JobRunner.Stopped:
                 return (Stopped, FirstLine(run.Problem).Replace("Stopped ", ""));
             case JobRunner.Skipped:
-                return (Skipped, Join("the run before it was still going", often));
+                return (Skipped, "the run before it was still going");
         }
 
         var off = run.OffOn.Count;
         var done = run.Of - run.FailedOn.Count - off;
         if (run.Of > 0 && done <= 0)
         {
-            return (Skipped, Join(AllOff(run.Of), often));
+            return (Skipped, AllOff(run.Of));
         }
 
         if (off == 0)
         {
-            return (Done, Join("", often));
+            return (Done, "");
         }
 
         var someOff = off == 1 ? "1 was off" : $"{off} were off";
-        return (Done, Join($"on {done} of {run.Of}, {someOff}", often));
+        return (Done, $"on {done} of {run.Of}, {someOff}");
     }
 
     private static string AllOff(int computers) => computers == 1 ? "the computer was off" : "every computer was off";
 
-    private string Often(JobRun run, int onThisLine)
-    {
-        // the run keeps its own count, old runs drop out of the history
-        var times = run.By == JobRunner.BySchedule ? Math.Max(run.Times, onThisLine) : onThisLine;
-        if (times < 2)
-        {
-            return "";
-        }
-
-        return runner.DayOf(run) == clock.GetLocalNow().Date ? $"{times} times today" : $"{times} times";
-    }
+    // the run keeps its own count, old runs drop out of the history
+    private static int TimesOf(JobRun run, int onThisLine) =>
+        run.By == JobRunner.BySchedule ? Math.Max(run.Times, onThisLine) : onThisLine;
 
     private static string WhereItFailed(JobRun run)
     {

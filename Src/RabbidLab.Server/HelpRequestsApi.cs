@@ -40,7 +40,8 @@ public static class HelpRequestsApi
             HelpAsked.Action,
             $"Help request from {client.Computer}: {Shorten(title, LongestLogTitle)}",
             isSent ? "ok" : "failed",
-            problem);
+            problem,
+            target: client.Computer);
         activity.Note(
             client.Id,
             DeviceActivity.Help,

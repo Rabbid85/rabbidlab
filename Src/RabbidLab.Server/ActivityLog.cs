@@ -24,16 +24,33 @@ public sealed partial class ActivityLog(DataFolder folder, ILogger<ActivityLog> 
             : "Unknown user from " + (Address(context) ?? "an unknown address");
 
     /// <summary>their full name when we know it, for lines people read</summary>
-    public static string DisplayName(HttpContext context) => context.User.FindFirst("name")?.Value ?? Who(context);
+    public static string DisplayName(HttpContext context) => PersonName.Shown(context.User.FindFirst("name")?.Value ?? Who(context));
 
-    public void Record(HttpContext context, string area, string action, string title, string result = "ok", string? detail = null) =>
-        Record(Who(context), Address(context), area, action, title, result, detail);
+    /// <summary>target is the name of what it was about, a change in AD knows that itself</summary>
+    public void Record(
+        HttpContext context,
+        string area,
+        string action,
+        string title,
+        string result = "ok",
+        string? detail = null,
+        string? target = null) =>
+        Record(Who(context), Address(context), area, action, title, result, detail, target);
 
-    public void Record(string by, string? from, string area, string action, string title, string result, string? detail = null)
+    public void Record(
+        string by,
+        string? from,
+        string area,
+        string action,
+        string title,
+        string result,
+        string? detail = null,
+        string? target = null)
     {
         // an AD change made by this request gets the same title in the change journal
-        var change = ChangeNote.Current?.Keep(by, from, title)?.Id;
-        var entry = new ActivityEntry(DateTime.UtcNow, by, from, area, action, title, result, detail, change);
+        var change = ChangeNote.Current?.Keep(by, from, title);
+        var about = change?.Object.Name ?? target;
+        var entry = new ActivityEntry(DateTime.UtcNow, by, from, area, action, title, result, detail, change?.Id, about);
 
         var ending = detail is null ? "" : " - " + detail;
         log.LogInformation("{Title} ({Action}) by {By}: {Result}{Detail}", title, action, by, result, ending);
@@ -61,6 +78,16 @@ public sealed partial class ActivityLog(DataFolder folder, ILogger<ActivityLog> 
             File.Move(file, older, overwrite: true);
         }
         File.AppendAllText(file, JsonSerializer.Serialize(entry, JsonStyle.Compact) + "\n");
+    }
+
+    /// <summary>another one once something was written</summary>
+    public string Stamp()
+    {
+        lock (gate)
+        {
+            var current = new FileInfo(file);
+            return current.Exists ? $"{current.Length}-{current.LastWriteTimeUtc.Ticks}" : "";
+        }
     }
 
     /// <summary>newest first</summary>

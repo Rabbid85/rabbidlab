@@ -67,7 +67,7 @@
   function mount(pane) {
     pane.innerHTML = `
       <div class="fbar tools-bar">
-        <span class="tools-as">Every command is recorded in the activity log.</span>
+        <span class="tools-as">Every command is recorded in Activity.</span>
         <button type="button" class="tlink" id="tools-clear">Clear</button>
       </div>
       <div class="tools-runs" id="tools-users" role="tablist" aria-label="Runs as"></div>

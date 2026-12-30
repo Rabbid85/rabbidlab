@@ -82,7 +82,7 @@ public static class SignInSettingsApi
             return Results.NotFound(new { error = "This username is no longer locked out." });
         }
 
-        log.Record(context, "access", "signin.unlock", $"Unlocked sign-in for {account.Name}");
+        log.Record(context, "access", "signin.unlock", $"Unlocked sign-in for {account.Name}", target: account.Name);
         return Results.Ok();
     }
 }

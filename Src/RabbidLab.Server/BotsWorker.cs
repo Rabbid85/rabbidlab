@@ -84,7 +84,8 @@ public sealed class BotsWorker(
         // a workflow's jobs run as one job run
         var isWorkflow = run.Job.StartsWith(Workflows.RunPrefix);
         var what = isWorkflow ? "Workflow" : "Job";
-        var lines = Lines(WhereRan(run, hasFailed), hasFailed ? run.Problem : null, HowLong(run), $"Started by {run.By}.");
+        var by = $"Started by {PersonName.Shown(run.By)}.";
+        var lines = Lines(WhereRan(run, hasFailed), hasFailed ? run.Problem : null, HowLong(run), by);
         if (hasFailed)
         {
             return new BotNews(isWorkflow ? Bots.FlowFailed : Bots.JobFailed, new BotMessage($"{what} failed: {name}", lines, "bad"));
@@ -129,13 +130,15 @@ public sealed class BotsWorker(
         };
     }
 
+    private static string WhoDid(ActivityEntry entry) => $"{PersonName.Shown(entry.By)}: {entry.Title}.";
+
     // people workflows and computers that ask to be let in are in the activity log as they happen
     public static BotNews? OfActivity(ActivityEntry entry) => entry.Action switch
     {
         "ad.workflow.run" when entry.Result == "ok" =>
-            new BotNews(Bots.FlowDone, new BotMessage("Workflow completed", $"{entry.By}: {entry.Title}.", "ok")),
+            new BotNews(Bots.FlowDone, new BotMessage("Workflow completed", WhoDid(entry), "ok")),
         "ad.workflow.run" =>
-            new BotNews(Bots.FlowFailed, new BotMessage("Workflow failed", Lines($"{entry.By}: {entry.Title}.", entry.Detail), "bad")),
+            new BotNews(Bots.FlowFailed, new BotMessage("Workflow failed", Lines(WhoDid(entry), entry.Detail), "bad")),
         "workflow.failed" =>
             new BotNews(Bots.FlowFailed, new BotMessage("Workflow failed", Lines($"{entry.Title}.", entry.Detail), "bad")),
         "client.join" when entry.Title.EndsWith("pending approval", StringComparison.Ordinal) =>

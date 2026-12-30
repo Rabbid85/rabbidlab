@@ -21,7 +21,18 @@ public static class ActivityApi
         app.MapGet("/api/activity", Recent);
         app.MapGet("/api/activity/find", Find);
         app.MapGet("/api/activity/summary", Summarize);
-        app.MapGet("/api/activity/export", Export);
+        app.MapGet("/api/activity/list", List);
+    }
+
+    // everything on the Activity page. All is for Export, the page itself gets the newest
+    private static IResult List(DateTime? since, string? known, bool? all, HttpContext context)
+    {
+        var list = new ActivityList(context);
+        if (!list.SeesAnything)
+        {
+            return Access.NotAllowed();
+        }
+        return Results.Ok(list.Read(since?.ToUniversalTime(), known, all == true ? int.MaxValue : ActivityList.Most));
     }
 
     private static IResult Recent(int? count, HttpContext context, ActivityLog activity)
@@ -56,15 +67,6 @@ public static class ActivityApi
             return Access.NotAllowed();
         }
         return Results.Ok(ActivitySummary.Of(activity.FindAll(query.Filter())));
-    }
-
-    private static IResult Export([AsParameters] ActivityQuery query, HttpContext context, ActivityLog activity)
-    {
-        if (!Access.Can(context, Permissions.ActivityView))
-        {
-            return Access.NotAllowed();
-        }
-        return Results.File(Csv(activity.FindAll(query.Filter())), "text/csv", "rabbidlab-activity.csv");
     }
 
     /// <summary>starts with a byte order mark, or Excel gets the accents wrong</summary>

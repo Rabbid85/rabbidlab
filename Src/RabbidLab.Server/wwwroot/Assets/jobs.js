@@ -215,7 +215,7 @@
         cell: (job) => badge(...statusOf(job)),
       },
       { key: 'alert', label: 'Failure alert', w: 170, get: (job) => (job.alert ? 'Sends an alert' : 'No alert') },
-      { key: 'by', label: 'Changed by', w: 130, get: (job) => job.by || '' },
+      { key: 'by', label: 'Changed by', w: 130, get: (job) => R.personName(job.by) },
     ],
     row: (job) => ` data-jb-row="${esc(job.id)}" tabindex="0"`,
     rowClass,
@@ -443,7 +443,7 @@
       if (others.includes(panel.key) && panel.is('job')) {
         panel.close();
       }
-      toast(`${namesOf(jobs)} deleted.`, 'What has already run stays in the Queue.');
+      toast(`${namesOf(jobs)} deleted.`, 'What has already run stays in Activity.');
     } catch (error) {
       oops(error);
     }
@@ -456,7 +456,7 @@
     const lead = [
       jobs.some((job) => !job.person) && 'A run under way finishes.',
       jobs.some((job) => job.person) && 'What is already scheduled for people still runs.',
-      'What has already run stays in the Queue.',
+      'What has already run stays in Activity.',
     ];
     sure(`Delete ${namesOf(jobs)}?`, lead.filter(Boolean).join(' '), 'Delete', () => sendDelete(jobs));
   }

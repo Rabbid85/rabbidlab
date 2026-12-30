@@ -164,7 +164,15 @@ public static class UpdateApi
         {
             var isInstalling = done.Status == UpdateStatus.Installing;
             var what = $"{title}: {Product.Software} {done.Available ?? done.Version}";
-            log.Record(by, address, "admin", "update.install", what, isInstalling ? "ok" : "failed", isInstalling ? null : done.Message);
+            log.Record(
+                by,
+                address,
+                "admin",
+                "update.install",
+                what,
+                isInstalling ? "ok" : "failed",
+                isInstalling ? null : done.Message,
+                target: ActivityEntry.ThisServer);
         });
     }
 

@@ -57,11 +57,11 @@
     <li><b>Microsoft cloud:</b> <a href="#entra">Entra ID</a>, <a href="#exchange">Exchange</a>, <a href="#m365">Microsoft 365</a> and <a href="#azure">Azure</a>.</li>
     <li><b>Apps:</b> <a href="#apps">Connected apps</a> and <a href="#bots">Bots</a>.</li>
     <li><b>Alerts:</b> <a href="#alerts">Alerts</a>.</li>
-    <li><b>Automation:</b> <a href="#queue">Queue</a>, <a href="#jobs">Jobs</a>, <a href="#workflows">Workflows</a> and <a href="#scripts">Scripts</a>.</li>
+    <li><b>Automation:</b> <a href="#jobs">Jobs</a>, <a href="#workflows">Workflows</a> and <a href="#scripts">Scripts</a>.</li>
     <li><b>Help:</b> this wiki.</li>
-    <li><b>Settings</b>, at the bottom: your account, updates, <a href="#settings/people">Roles and people</a>, sign-in, alerts, the activity log and server settings.</li>
+    <li><b>Settings</b>, at the bottom: your account, updates, <a href="#settings/people">Roles and people</a>, sign-in, alerts, reports and server settings.</li>
   </ul>
-  <p>The top bar has <b>Search</b> (Ctrl+K), the version, the activity log, What's new, GitHub and Support info. The flask beside your name lists what needs you. Your name opens your account, your active sessions, Appearance and <b>Sign out</b>. <b>Collapse</b>, at the bottom of the navigation pane, reduces it to icons.</p>
+  <p>The top bar has <b>Search</b> (Ctrl+K), the version, Updates, <a href="#activity">Activity</a>, What's new, GitHub and Support info. The flask beside your name lists what needs you. Your name opens your account, your active sessions, Appearance and <b>Sign out</b>. <b>Collapse</b>, at the bottom of the navigation pane, reduces it to icons.</p>
 </article>
 <article data-key="search" data-group="Getting started" data-title="Search and keyboard shortcuts">
   <p>Press <b>Ctrl+K</b> or <b>/</b> on any page, or select the search box in the top bar. Search finds pages, people, groups, computers, devices on the network, links, sensors and settings, and can start a few actions such as <b>Scan the network</b>, <b>Add a link</b> or <b>Sign out</b>. You see only what your roles allow.</p>
@@ -98,9 +98,9 @@
   <ul>
     <li><b>What needs you</b> has a line for everything that is wrong or waiting: problems on computers, failed jobs, alerts, failed domain checks and new network devices. Select a line, such as <b>Disks almost full</b>, and the list shows only those computers. <b>All computers</b> shows them all again.</li>
     <li><b>Computers</b> lists them with what is wrong. Select one to open it in the side panel.</li>
-    <li><b>Running now</b> shows how far each running job is. Select a job to open it in the <a href="#queue">Queue</a>.</li>
+    <li><b>Running now</b> shows how far each running job is. Select a job to open it in <a href="#activity">Activity</a>.</li>
     <li><b>Coming up</b> shows the jobs that run next.</li>
-    <li><b>Recent activity</b> shows the latest entries of the activity log.</li>
+    <li><b>Recent activity</b> shows the latest entries of <a href="#activity">Activity</a>.</li>
   </ul>
   <h3>Dashboards</h3>
   <ul>
@@ -114,13 +114,32 @@
   <p>Antivirus and BitLocker are read by the client from version 1.1.597. BitLocker is not checked on servers, and a computer that cannot report one of them is not counted for it.</p>
 </article>
 
+<article data-key="activity" data-group="Getting started" data-title="Activity">
+  <p><a href="#activity">Activity</a>, under Overview, is one list of everything: jobs, sign-ins, changes, sensors and computers. The number beside it in the sidebar is how many jobs are running or queued.</p>
+  <ul>
+    <li><b>Find something:</b> use the <b>Status</b>, <b>Category</b>, <b>Type</b>, <b>Target</b> and <b>User</b> filters, or <b>Group by</b> any of them. To see only software installations, set <b>Type</b> to Software. The list starts with the last 7 days; select the dates at the right for today, the last 30 days or all dates.</li>
+    <li><b>Open an entry</b> to see who did it, when and on what. A change in Active Directory shows the values before and after, and <b>Undo</b> if it can be undone. <b>Related activity</b> lists everything else of the same job, on the same target or by the same user.</li>
+    <li>Something that happened several times in a day is one line with how many times, such as ×17. Select the number to see each one.</li>
+    <li><b>Export</b> saves what the filters show as a CSV file. The page lists the newest 5,000 entries; the file has all of them.</li>
+  </ul>
+  <h3>Jobs</h3>
+  <ul>
+    <li><b>Running:</b> the step a job is on, or how many computers are done and how many are still queued. <b>Stop</b> ends it: a computer that has started a step finishes it, and no more steps run.</li>
+    <li><b>Queued:</b> no computer has started it, and Details says why, such as a computer that is offline. It runs when the computer is back online, for up to a day. <b>Cancel</b> takes it back.</li>
+    <li><b>Scheduled:</b> the next run of every job with a schedule, and each job scheduled for a person, such as the ones of an offboarding. <b>Run now</b> does not wait for the time. <b>Skip this run</b> leaves out the next run of a repeating job and keeps the ones after it.</li>
+    <li><b>Failed:</b> open it for the error and everything the script wrote. <b>Retry</b> runs it again only on the computers it failed on, and this line becomes Retried. <b>Mark as resolved</b> moves it to Completed.</li>
+    <li><b>Completed, Stopped, Retried and Not run:</b> <b>Run again</b> runs it on the same computers.</li>
+  </ul>
+  <p>What is running is first, then what is queued, what runs next and everything else, newest first. You see the jobs, computers and people that your roles cover. Sign-ins and changes need the <b>View activity</b> permission. Passwords are never recorded.</p>
+</article>
+
 <article data-key="notes" data-group="Getting started" data-title="Notes">
   <p>Computers in Devices, users, groups and computers in Active Directory, and GPOs each have a <b>Notes</b> tab in their side panel. The number on the tab is the number of notes.</p>
   <ul>
     <li>Type in the box, then select <b>Add note</b> or press Ctrl+Enter. The toolbar supports bold, italic, underline, strikethrough, headings, quotes, lists, code and links (Ctrl+K). Pasted text is inserted as plain text.</li>
     <li>Anyone who can view the computer, account or GPO can read its notes and add a note. Notes stay with an AD object when it is moved or renamed.</li>
     <li>Use the pencil to edit your own notes and the bin to delete them. Users with permission to change that type of object can delete any note on it.</li>
-    <li>Adding, editing and deleting notes is recorded in the activity log.</li>
+    <li>Adding, editing and deleting notes is recorded in Activity.</li>
   </ul>
 </article>
 
@@ -214,7 +233,7 @@
     <li>To run scripts, tick them in the library and select <b>Run scripts</b>. The page has the scripts in the order they run, the computers, the schedule and what happens when a script fails: <b>Run the rest</b> or <b>Stop there</b>. A client older than 1.1.568 stops at the first script that fails. <b>Add scripts</b> adds more from the library.</li>
     <li>Some built-in scripts ask for something before they run, such as an action, an address or a number of days. <b>Restart, start or stop services</b> lists the services on the computers it runs on, with where they are stopped. Tick the ones you want, or type a service name that is not listed. The list needs the Services permission. Without it, or when no computer is online, common services are listed. Jobs and imaging setups ask for the same options.</li>
     <li>The built-in domain scripts are read-only: <b>Domain trust (secure channel)</b>, <b>Domain controller in use</b>, <b>List domain controllers</b>, <b>Domain trusts</b>, <b>Script run-as account</b>, and <b>Domain report</b>, which runs all of them. Domain trust fails the job when the computer's secure channel with the domain is broken.</li>
-    <li>The <a href="#queue">Queue</a>, under Automation, lists every run, by hand, by a workflow or by a job. Select one to view each computer, its exit code, the script output and the exact script that ran.</li>
+    <li><a href="#activity">Activity</a> lists every run, by hand, by a workflow or by a job. Select one to view each computer, its exit code, the script output and the exact script that ran.</li>
   </ul>
   <h3>Script categories</h3>
   <p>Every script is in one or more categories: Checks, Domain, Fixes and Software and settings to start with, and any added with <b>New category</b>. A role has a level for every category, set under <b>Scripts</b> on the role: No access, Run, View and run, View, run and edit, or all of it with delete. Run runs a script without showing what is in it.</p>
@@ -227,7 +246,7 @@
   <h3>Verify your identity</h3>
   <p>Before a job runs, or a script or workflow is saved, you are asked for a code from your authenticator app, or for your password if MFA is not set up. You are asked again after 10 minutes. To run a job on more than 10 computers, you also enter the number of computers.</p>
   <h3>Permissions</h3>
-  <p>Three permissions under Devices in <a href="#settings/people">Roles and people</a> control the rest: Restart, wake and update computers; Run typed scripts and add categories; and Manage workflows. Run typed scripts allows running any code on every computer, as does View, run and edit for a category, so give them to as few people as possible. Every run is recorded in the activity log with who ran it and the script's SHA-256 hash.</p>
+  <p>Three permissions under Devices in <a href="#settings/people">Roles and people</a> control the rest: Restart, wake and update computers; Run typed scripts and add categories; and Manage workflows. Run typed scripts allows running any code on every computer, as does View, run and edit for a category, so give them to as few people as possible. Every run is recorded in Activity with who ran it and the script's SHA-256 hash.</p>
   <p class="tip">To block scripts and actions on specific computers, set <b>Allow scripts and actions</b> to Disabled in the Group Policy template. Their jobs then show as Rejected, and the <a href="#wiki/tools">live tools</a> that run or change something are refused. Reading still works. Computers need client 1.1.168 or later to run jobs, and 1.1.528 or later for the live tools to follow the setting.</p>
 </article>
 
@@ -268,7 +287,7 @@
     <li><b>Screenshot</b> takes a picture of the screen of whoever is signed in. They see a note that IT took one.</li>
   </ul>
   <p>In a list, each row has a tick and a menu button, and <b>Actions</b> in the bar does the same for every row that is ticked. The lists refresh while the tab is open.</p>
-  <p>You are asked to verify your identity before a tool changes anything. Every change and every command is recorded in the activity log and in the computer's Activity tab.</p>
+  <p>You are asked to verify your identity before a tool changes anything. Every change and every command is recorded in Activity and in the computer's Activity tab.</p>
   <p class="tip">Processes and Services require client 1.1.460 or later, the command line 1.1.461, running a command as someone who is signed in and the event log 1.1.462, and the other tools 1.1.466.</p>
 </article>
 
@@ -281,7 +300,7 @@
     <li><b>Run now</b> starts the workflow on every approved computer it applies to. <b>Disable</b> keeps the workflow without running it.</li>
     <li><b>Save draft and Publish:</b> changes you save as a draft do not reach computers; they keep running the published workflow until you select <b>Publish</b>. The side panel shows the draft and how many things it changes, with <b>Publish</b> and <b>Discard the draft</b>. A new workflow saved as a draft runs nowhere, not even with Run now, until it is published.</li>
   </ul>
-  <p>Each run is listed in the <a href="#queue">Queue</a>. A workflow can contain only jobs whose every step the person saving it may run, on all of its computers.</p>
+  <p>Each run is listed in <a href="#activity">Activity</a>. A workflow can contain only jobs whose every step the person saving it may run, on all of its computers.</p>
   <p>A workflow runs on a computer only while its group's <a href="#seats/policies">device policy</a> has it ticked. A new workflow is ticked in every policy until someone unticks it.</p>
 </article>
 
@@ -293,21 +312,10 @@
     <li><b>Schedule:</b> by hand or when a workflow runs it, once now, once at a set time, every 5 or 15 minutes, every hour, every day, every weekday, every week, or every month on a day you choose (the second Tuesday too). A repeating job can stop on a date or after a number of runs. Times are this server's.</li>
     <li><b>Settings:</b> what happens when the run before is still going, whether a failed run is tried again on the computers it failed on, whether a computer that is off runs it when it comes back online, and whether a failure sends the alert <b>A job fails</b>.</li>
   </ul>
-  <p>If a step fails on a computer, that computer gets no more of the job's steps, unless <b>Settings</b> says to run the rest. Each job keeps its newest 100 runs for up to 90 days; select a job to see them, and <b>Each computer</b> to see a step's output on each one. Every job's runs together are in the <a href="#queue">Queue</a>.</p>
+  <p>If a step fails on a computer, that computer gets no more of the job's steps, unless <b>Settings</b> says to run the rest. Each job keeps its newest 100 runs for up to 90 days; select a job to see them, and <b>Each computer</b> to see a step's output on each one. Every job's runs together are in <a href="#activity">Activity</a>.</p>
   <p>A job can contain only steps the person saving it may run by hand, on computers their roles reach. Saving or running one asks you to verify your identity. Two permissions under Jobs in <a href="#settings/people">Roles and people</a> control this: View jobs and Manage jobs.</p>
 </article>
 
-<article data-key="queue" data-group="Computers" data-title="The Queue">
-  <p>The <a href="#queue">Queue</a>, under Automation, lists every job for computers and people in one list. <b>Status</b> says where each one is and how far. The number beside it in the sidebar is how many are running or queued.</p>
-  <ul>
-    <li><b>Running:</b> the step a job is on, or how many computers are done and how many are still queued. <b>Stop</b> ends it: a computer that has started a step finishes it, and no more steps run.</li>
-    <li><b>Queued:</b> no computer has started it, and Status says why, such as a computer that is offline. It runs when the computer is back online, for up to a day. <b>Cancel</b> takes it back.</li>
-    <li><b>Failed:</b> the error is under it, with the first two computers it failed on. Select it for the rest and everything the script wrote. <b>Retry</b> runs it again only on the computers it failed on, and this line becomes Retried. <b>Mark as resolved</b> moves it to Completed.</li>
-    <li><b>Scheduled:</b> the next run of every job with a schedule, and each job scheduled for a person, such as the ones of an offboarding. <b>Run now</b> does not wait for the time. <b>Skip this run</b> leaves out the next run of a repeating job and keeps the ones after it.</li>
-    <li><b>Completed, Stopped, Retried and Not run:</b> the newest 500. A job that ran many times in a day is one line with how many times. <b>Run again</b> runs it on the same computers.</li>
-  </ul>
-  <p>What is running is first, then what is queued, what failed, what runs next and what has finished, nearest to now first. Select a heading to sort another way, or <b>Group by</b> Status or Date. Use the column <b>For</b> to see only computers or only people. You see the jobs, computers and people that your roles cover.</p>
-</article>
 <article data-key="imaging" data-group="Computers" data-title="Setups: set up computers in blocks">
   <p><a href="#imaging">Imaging</a> sets up computers the same way each time. A <b>setup</b> is a list of steps, and optionally an image: the Windows a computer gets first. You need the <b>Manage jobs</b> permission, and your roles must allow each step you add.</p>
   <h3>Make a setup</h3>
@@ -400,7 +408,7 @@
   <p>If the client had blocked the network or programs on the computer, uninstalling it unblocks them. This requires client 1.1.674 or later. To keep the computer's history, <a href="#wiki/decommission">decommission</a> it instead.</p>
   <h3>When the computer cannot reach the server</h3>
   <ul>
-    <li><b>Uninstall code.</b> Each computer has its own code. Select <b>Show code</b> under Uninstall code in the same panel. On the computer, open Rabbid Lab Client, select <b>Uninstall</b> and enter the code. Uninstalling is then allowed for one hour, with no connection required. Showing and using a code are both recorded in the activity log, and using a code is also recorded in the computer's Windows event log.</li>
+    <li><b>Uninstall code.</b> Each computer has its own code. Select <b>Show code</b> under Uninstall code in the same panel. On the computer, open Rabbid Lab Client, select <b>Uninstall</b> and enter the code. Uninstalling is then allowed for one hour, with no connection required. Showing and using a code are both recorded in Activity, and using a code is also recorded in the computer's Windows event log.</li>
     <li><b>30 days offline.</b> A computer that has not reached this server for 30 days is unlocked automatically, so computers are not left locked if the server is permanently removed. To change this, use <b>Uninstall lock</b> in the group's <a href="#wiki/device-policies">device policy</a>.</li>
   </ul>
   <h3>Before you remove the server</h3>
@@ -488,7 +496,7 @@
     <li>With <b>This computer's details</b> on: its name, who is signed in, its IP address, make and model, serial number, Windows and the client's version.</li>
     <li>With <b>Also an alert</b> on, each request is also in Alert history, so it is not lost if nobody reads the email.</li>
   </ul>
-  <p>A computer can send 10 requests an hour. Each one is recorded in the activity log.</p>
+  <p>A computer can send 10 requests an hour. Each one is recorded in Activity.</p>
 </article>
 <article data-key="fields" data-group="Computers" data-title="Fields: asset tags, locations and more">
   <p>A field is something you want to know about a computer that it cannot tell you by itself, such as its asset tag, where it stands or when its warranty ends.</p>
@@ -501,7 +509,7 @@
   <h3>Fill it in</h3>
   <p>Select a computer in <a href="#seats">Devices</a>. Its fields are on the Summary tab. A change is saved when you press Enter or leave the box. Each field that is not secret is also a column you can turn on in the list with Choose columns.</p>
   <h3>Secret fields</h3>
-  <p>A secret, such as a BIOS password, is stored encrypted and shown as dots. <b>Show</b> shows it for 30 seconds. It takes the <b>See secret fields</b> permission, and each time is recorded in the activity log.</p>
+  <p>A secret, such as a BIOS password, is stored encrypted and shown as dots. <b>Show</b> shows it for 30 seconds. It takes the <b>See secret fields</b> permission, and each time is recorded in Activity.</p>
   <p class="tip">Deleting a field deletes what every computer had in it. There can be up to 50 fields.</p>
 </article>
 <article data-key="wmi" data-group="Computers" data-title="WMI query">
@@ -512,7 +520,7 @@
     <li>Select <b>Run</b> or press Ctrl+Enter.</li>
   </ol>
   <p>The list can be sorted, filtered and exported like any other. Computers that did not answer are listed above it with the reason. If a computer returns too many rows, add a WHERE clause to narrow the results.</p>
-  <p>A query runs as SYSTEM on each computer and is stopped after 30 seconds. It takes the <b>Query computers with WMI</b> permission, and is recorded in the activity log.</p>
+  <p>A query runs as SYSTEM on each computer and is stopped after 30 seconds. It takes the <b>Query computers with WMI</b> permission, and is recorded in Activity.</p>
   <p class="tip">Use it to test the query of a <a href="#wiki/gpo-wmi">WMI filter</a> before a GPO uses the filter.</p>
 </article>
 <article data-key="printers" data-group="Computers" data-title="Printers and print jobs">
@@ -561,7 +569,7 @@
   <h3>Use an existing domain admin account</h3>
   <p>Select <b>Domain admin</b>, then <b>Use an existing account</b>. Enter the account and its password. The account must be a member of Domain Admins. You manage its password: <span data-app>Rabbid Lab</span> stores it and does not change it.</p>
   <h3>Not now</h3>
-  <p><b>Not now</b> on the setup card enables read-only mode for the whole server, after you verify your identity. Only admins whose role can set up the service account can enable it. Those admins, and users whose role has <b>View in read-only mode</b>, can view the Active Directory pages within their role's scope. Other users cannot until the service account is set up. In read-only mode, the pages read the domain as this server's computer account, which can read most of the directory, and no changes can be made until the service account is set up. Group Policy changes still work with domain admin credentials. Enabling or disabling read-only mode is recorded in the Activity log. To exit read-only mode, select <b>Disable read-only</b> in <a href="#settings/ad">Settings &gt; Active Directory</a>.</p>
+  <p><b>Not now</b> on the setup card enables read-only mode for the whole server, after you verify your identity. Only admins whose role can set up the service account can enable it. Those admins, and users whose role has <b>View in read-only mode</b>, can view the Active Directory pages within their role's scope. Other users cannot until the service account is set up. In read-only mode, the pages read the domain as this server's computer account, which can read most of the directory, and no changes can be made until the service account is set up. Group Policy changes still work with domain admin credentials. Enabling or disabling read-only mode is recorded in Activity. To exit read-only mode, select <b>Disable read-only</b> in <a href="#settings/ad">Settings &gt; Active Directory</a>.</p>
   <h3>Select an OU</h3>
   <p><b>Browse…</b> beside any OU list opens <b>Select an OU</b>, with the OUs listed on the left. An OU that contains other OUs expands when you select it. Type in <b>Find an OU</b> to search, then select <b>Use this OU</b>, or double-click the OU.</p>
   <h3>When sign-in fails</h3>
@@ -611,7 +619,7 @@
     <li>In the panel, <b>Member of</b> and a group's <b>Members</b> have a tick on each row and <b>Select all</b> above them. Tick some, then select <b>Remove</b> to remove them all at once; you are asked to confirm when more than one is selected. The cross on a row removes only that one.</li>
     <li><b>Add to groups</b>, <b>Add members</b> and the remove and copy actions show a list with a tick on each item. Search to filter it, tick as many items as you need (<b>Select all shown</b> ticks every item in the filtered list), and the count shows at the bottom. Groups the object is already a member of, and existing members, are not listed.</li>
   </ol>
-  <p>Protected and built-in accounts and groups can also be changed; Active Directory rejects any change the service account does not have permission to make. Some actions are never offered: changing the password or sign-in settings of the <span data-app>Rabbid Lab</span> service account, or deleting it (it would lock itself out); disabling, moving or deleting a domain controller; and deleting a built-in group. Every change is recorded in the Activity log.</p>
+  <p>Protected and built-in accounts and groups can also be changed; Active Directory rejects any change the service account does not have permission to make. Some actions are never offered: changing the password or sign-in settings of the <span data-app>Rabbid Lab</span> service account, or deleting it (it would lock itself out); disabling, moving or deleting a domain controller; and deleting a built-in group. Every change is recorded in Activity.</p>
 </article>
 
 <article data-key="dir-columns" data-group="Active Directory" data-title="Filter, group, sort and choose columns">
@@ -662,7 +670,7 @@
     <li><b>Offboard a user:</b> select <b>Offboard…</b> in the user's Actions. Set the last day, clear the steps this person does not need, and change the days if you want to. The first job runs on the last day, and the others wait for theirs. The OU and the archive share start as set in <a href="#settings/ad">Settings &gt; Active Directory</a>, unless the job names its own.</li>
     <li><b>Run another one:</b> select <b>Run a job or workflow…</b> in the user's Actions, or <b>Run…</b> on the job or the workflow. Up to 50 users at once.</li>
   </ul>
-  <p>What is scheduled is in the <a href="#queue">Queue</a>, a line for each job. <b>Run now</b> runs it early and <b>Cancel</b> cancels what has not run. An offboarding is also on the <b>Offboarding</b> tab of the user's panel, where <b>Edit</b> changes the day and the steps that have not run.</p>
+  <p>What is scheduled is in <a href="#activity">Activity</a>, a line for each job. <b>Run now</b> runs it early and <b>Cancel</b> cancels what has not run. An offboarding is also on the <b>Offboarding</b> tab of the user's panel, where <b>Edit</b> changes the day and the steps that have not run.</p>
   <p>If a step fails, the jobs after it wait. <b>Retry</b> runs only the steps that failed or did not run, and <b>Mark as resolved</b> lets the next job go on. A scheduled job runs with the permissions of the person who scheduled it, as they are at that time. Changing a workflow does not change what is already scheduled.</p>
   <p>Accounts that expire are the view <b>Accounts with an expiration date</b> on <a href="#ad/users">Users</a>.</p>
 </article>
@@ -807,7 +815,7 @@
     <li>Select an OU or container to open it, and select the path at the top to go back up.</li>
     <li>Select a user, group or computer to view its attributes. SIDs, GUIDs, dates and flags are shown in readable form.</li>
     <li>Type in <b>Find an attribute or value</b> to filter the list. <b>Hide empty</b> shows only attributes with a value; set it to off to see every attribute the object can have.</li>
-    <li>Select <b>…</b> on an attribute, or right-click it, to copy it, or to select <b>Edit…</b> or <b>Clear value</b>, as in ADSI Edit. Editing requires the <b>Edit attributes</b> permission and works only within the service account's scope. Every change is recorded in the Activity log.</li>
+    <li>Select <b>…</b> on an attribute, or right-click it, to copy it, or to select <b>Edit…</b> or <b>Clear value</b>, as in ADSI Edit. Editing requires the <b>Edit attributes</b> permission and works only within the service account's scope. Every change is recorded in Activity.</li>
     <li>The buttons at the top copy the object's distinguished name and export its attributes to a CSV file.</li>
   </ol>
   <p class="tip">Passwords, LAPS passwords and BitLocker recovery keys are never shown.</p>
@@ -1279,7 +1287,7 @@
   <h3>Scan jobs</h3>
   <ul>
     <li>A scan job scans on a schedule. A job with other steps can scan too, with a <b>Scan the network</b> step.</li>
-    <li>A scan job is a job like any other, listed in <a href="#jobs">Jobs</a> under Automation with its runs in the <a href="#queue">Queue</a>. Network lists the ones that scan it under <b>Scanned by</b>, with <b>New scan job</b>.</li>
+    <li>A scan job is a job like any other, listed in <a href="#jobs">Jobs</a> under Automation with its runs in <a href="#activity">Activity</a>. Network lists the ones that scan it under <b>Scanned by</b>, with <b>New scan job</b>.</li>
     <li>Its window lists every range Rabbid Lab knows, grouped by site: this server's own networks, each site's subnets from Active Directory Sites and Services, and ranges typed in before. Tick ranges or a whole site, or type ranges into <b>Targets</b>, separated by commas. Ranges are IPv4 from /20 (4,094 addresses) to /30; a job takes up to 128 of them and 65,536 addresses.</li>
     <li>A VPN connection on this server is listed but never chosen by a site's tick or Choose every range: other people's computers are on the network behind it, so tick it only if you are allowed to scan them.</li>
     <li><b>Scan on its own:</b> only when someone selects Run now, or every hour, day, week or month at 6:00 AM. Several scan jobs due at once run one after another.</li>
@@ -1323,7 +1331,7 @@
     <li>Select <b>Import selected</b>. <span data-app>Rabbid Lab</span> asks for the OUs, groups, shares and network ranges that the selected items need here, then imports them. What this company has filled in before is not asked again.</li>
   </ol>
   <p>Jobs and workflows are off until you enable them, also one that replaces a job here. Installers in the file are copied to a folder for each package on the share you enter, and never replace a different file. Something that could not be imported says why in the list. Add what is missing and import it again.</p>
-  <p>The <b>Manage company templates</b> permission shows the page. An exported file can hold scripts and roles that a person cannot open here, so give it only to people who may see all of them. Only administrators can import a file. Exporting and importing ask you to verify your identity and are recorded in the activity log.</p>
+  <p>The <b>Manage company templates</b> permission shows the page. An exported file can hold scripts and roles that a person cannot open here, so give it only to people who may see all of them. Only administrators can import a file. Exporting and importing ask you to verify your identity and are recorded in Activity.</p>
 </article>
 
 <article data-key="support-info" data-group="Maintenance" data-title="Support info">
@@ -1342,15 +1350,10 @@
   <p>In Docker, update with <code>docker compose up -d --build</code>.</p>
 </article>
 
-<article data-key="activity" data-group="Maintenance" data-title="Activity log">
-  <p><a href="#settings/activity">Settings &gt; Activity log</a> lists every sign-in and change, who made it and when. This includes accounts created, passwords reset, group changes, computers approved and updates installed. Passwords are never recorded.</p>
-</article>
-
 <article data-key="activity-report" data-group="Maintenance" data-title="Activity report">
-  <p>The <b>Summary</b> at the top of <a href="#settings/activity">Settings &gt; Activity log</a> counts the entries, sign-ins, changes and problems for the period and filters you select, by user and by area. Select a row to see its latest entries.</p>
-  <p><b>Report</b>, next to Export, opens a print preview of the report: the summary, by user, by area, then every entry. Change the period, user or areas there, then select <b>Print</b>. To save a PDF, select Save as PDF as the printer.</p>
+  <p><b>Report</b>, next to Export in <a href="#activity">Activity</a>, opens a print preview of the report: how many entries, sign-ins, changes and problems there were, by user and by area, then every entry. Jobs are not in it. Change the period, user or areas there, then select <b>Print</b>. To save a PDF, select Save as PDF as the printer.</p>
   <p>To email the report on a schedule, go to <a href="#settings/reports">Settings &gt; Reports</a> and turn on <b>Email the report</b>. Select how often, the day and time, the period it covers and the email notifications to send it to. Each email has the summary, and every entry attached as a CSV file. If the server was off when a report was due, the report is sent when the server starts again. Changing the schedule requires the Manage alerts and email permission.</p>
-  <p>Every report sent, and every report that could not be sent, is recorded in the Activity log and listed under Sent reports.</p>
+  <p>Every report sent, and every report that could not be sent, is recorded in Activity and listed under Sent reports.</p>
 </article>
 
 <article data-key="locked-out" data-group="Maintenance" data-title="No one can sign in">
@@ -1372,7 +1375,7 @@
     <li><code>clients.json</code>: the computers in Devices.</li>
     <li><code>directory-tools.json</code>: the AD service account, with its password encrypted.</li>
     <li><code>links.json</code>: the Links page.</li>
-    <li><code>activity.jsonl</code>: the activity log.</li>
+    <li><code>activity.jsonl</code>: sign-ins and changes, everything in Activity but the jobs.</li>
     <li><code>Keys</code>: the encryption keys. Without them, encrypted data cannot be read on another computer.</li>
   </ul>
 </article>

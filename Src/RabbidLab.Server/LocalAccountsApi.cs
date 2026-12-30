@@ -49,7 +49,7 @@ public static class LocalAccountsApi
                 return RolesApi.Problem(notGiven);
             }
         }
-        log.Record(context, "access", "account.add", $"Added the local account {username}");
+        log.Record(context, "access", "account.add", $"Added the local account {username}", target: username);
         return Results.Ok();
     }
 
@@ -78,7 +78,7 @@ public static class LocalAccountsApi
 
         // the browsers it was remembered on are strangers again
         locks.ForgetBrowsers(SignInLocks.Key(SignIn.Local, username));
-        log.Record(context, "access", "account.password", $"Set a new password for {username}");
+        log.Record(context, "access", "account.password", $"Set a new password for {username}", target: username);
         return Results.Ok();
     }
 
@@ -97,7 +97,7 @@ public static class LocalAccountsApi
             return RolesApi.Problem(problem);
         }
 
-        log.Record(context, "access", "account.remove", $"Removed the local account {username}");
+        log.Record(context, "access", "account.remove", $"Removed the local account {username}", target: username);
         return Results.Ok();
     }
 }

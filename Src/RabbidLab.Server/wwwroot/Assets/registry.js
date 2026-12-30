@@ -5,7 +5,7 @@
   const { $, esc, svg, toast, sure } = R;
   const { TYPES, isNumber, dataText, askValue } = T.registry;
 
-  const RECORDED = 'Read as SYSTEM. Every change is recorded in the activity log with the old value.';
+  const RECORDED = 'Read as SYSTEM. Every change is recorded in Activity with the old value.';
   const HIVES = {
     HKLM: 'HKEY_LOCAL_MACHINE',
     HKCR: 'HKEY_CLASSES_ROOT',
@@ -270,7 +270,7 @@
         undo: () => (was
           ? setValue(computer, key, { ...was, name: value.id })
           : changeKey(computer, 'deletevalue', key, value.id)),
-        undone: `${value.name} on ${computer.name} is as it was. The activity log has both.`,
+        undone: `${value.name} on ${computer.name} is as it was. Both are in Activity.`,
       };
     });
   }
@@ -332,7 +332,7 @@
     const only = values.length === 1 ? values[0].name : '';
     const title = `Delete ${only || `${values.length.toLocaleString()} values`}?`;
     const lead = `${only ? 'It is' : `${T.firstNames(values)}. They are`} deleted from ${key} on ${computer.name}. `
-      + 'What is deleted is kept in the activity log, and Undo in the toast puts it back.';
+      + 'What is deleted is kept in Activity, and Undo in the toast puts it back.';
 
     sure(title, lead, 'Delete', () => deleteValues(computer, key, values));
   }

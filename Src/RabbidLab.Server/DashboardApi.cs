@@ -39,7 +39,7 @@ public static class DashboardApi
         if (viewer.IsPreview)
         {
             var whose = viewer.IsRole ? $"the dashboard of the role {viewer.Name}" : $"a dashboard of {viewer.Name}";
-            log.Record(context, "access", "dashboard.change", $"Changed {whose}");
+            log.Record(context, "access", "dashboard.change", $"Changed {whose}", target: viewer.Name);
         }
         return new { id };
     });
@@ -56,7 +56,7 @@ public static class DashboardApi
         var name = dashboards.Delete(viewer, id);
         if (viewer.IsPreview)
         {
-            log.Record(context, "access", "dashboard.delete", $"Deleted the dashboard {name} of {viewer.Name}");
+            log.Record(context, "access", "dashboard.delete", $"Deleted the dashboard {name} of {viewer.Name}", target: viewer.Name);
         }
         return new { };
     });
@@ -105,7 +105,7 @@ public static class DashboardApi
         var name = context.User.FindFirst("name")?.Value;
         return new DashboardViewer(
             UserKeys.PersonOf(who),
-            string.IsNullOrEmpty(name) ? who.Username : name,
+            PersonName.Shown(string.IsNullOrEmpty(name) ? who.Username : name),
             RolesOf(context.RequestServices.GetRequiredService<Roles>(), who),
             IsPreview: false);
     }

@@ -438,7 +438,7 @@
     }
     const fix = fixOfIssue();
     if (middle.issue === 'failed') {
-      location.hash = '#queue';
+      R.activity.showFailedJobs();
     } else if (fix) {
       startFix(middle.issue, fix.computers);
     } else {

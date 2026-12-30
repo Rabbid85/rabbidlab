@@ -173,7 +173,7 @@ public static class CompanySettingsApi
         var detail = isCompany
             ? "Its password is not used here from the next sign-in, except on the server itself"
             : $"{CompanySignIn.Word(live.Kind)} is refused for it from the next sign-in";
-        log.Record(context, "access", "company.person", $"Set {username} to sign in with {way}", "ok", detail);
+        log.Record(context, "access", "company.person", $"Set {username} to sign in with {way}", "ok", detail, target: username);
     }
 
     private static IResult? Refuse(HttpContext context, Roles roles, Confirmations confirm) =>

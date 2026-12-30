@@ -205,7 +205,7 @@ public sealed class OffboardingTests : PeopleTestsBase
 
         var done = (await Queue(await App.SignedIn())).Where(r => r.Text("name") == "Close the account").Select(
             r => (r.Text("state"), r.Text("detail")));
-        Assert.Equal([("done", "marked as resolved by admin")], done);
+        Assert.Equal([("done", "marked as resolved by Admin")], done);
     }
 
     [Fact]

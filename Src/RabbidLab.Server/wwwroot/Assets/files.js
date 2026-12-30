@@ -4,7 +4,7 @@
   const T = R.tools;
   const { $, esc, svg, toast, sure, panel, muted, when } = R;
 
-  const RECORDED = 'Read as SYSTEM. Every download, upload and change is recorded in the activity log.';
+  const RECORDED = 'Read as SYSTEM. Every download, upload and change is recorded in Activity.';
   const FILE_ICON = `
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M7 3.5h6.5L18 8v12a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5z M13.5 3.5V8H18"

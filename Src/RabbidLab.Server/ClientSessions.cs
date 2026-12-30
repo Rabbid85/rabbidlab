@@ -34,7 +34,8 @@ public static class ClientSessions
 
         var isIn = form.What == "in";
         var at = SentTime.Recent(form.At, clock.GetUtcNow().UtcDateTime);
-        activity.Note(client.Id, DeviceActivity.Link, isIn ? "Signed in" : "Signed out", null, user, at: at);
+        var title = isIn ? DeviceActivity.SignedIn : DeviceActivity.SignedOut;
+        activity.Note(client.Id, DeviceActivity.Link, title, null, user, at: at);
 
         var fact = new AlertFact(
             Event,

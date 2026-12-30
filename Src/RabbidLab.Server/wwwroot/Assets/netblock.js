@@ -31,7 +31,7 @@
 
   function blockedByText({ blocked }) {
     const reason = blocked.why ? ` ${blocked.why}` : '';
-    return `${when(blocked.since)}, by ${blocked.by || 'someone'}.${reason}`;
+    return `${when(blocked.since)}, by ${R.personName(blocked.by) || 'someone'}.${reason}`;
   }
 
   function waitingText({ blocked, lastSeen }) {
@@ -406,7 +406,7 @@
       w: 150,
       on: true,
       filter: true,
-      get: (computer) => computer.blocked.by || '',
+      get: (computer) => R.personName(computer.blocked.by),
     },
     {
       key: 'why',

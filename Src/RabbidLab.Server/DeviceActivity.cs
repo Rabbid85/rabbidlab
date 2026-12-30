@@ -61,6 +61,7 @@ public sealed partial class DeviceActivity
             {
                 Directory.CreateDirectory(directory);
                 File.AppendAllText(path, JsonSerializer.Serialize(entry, JsonStyle.Compact) + "\n");
+                KeepAlone(client, entry);
                 Trim(client, path);
             }
         }
@@ -100,6 +101,7 @@ public sealed partial class DeviceActivity
             {
                 File.Delete(path);
                 trimmed.Remove(client);
+                ForgetAlone(client);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -234,7 +234,8 @@ public sealed partial class NetworkScan
             "network.new",
             $"{device.Name ?? device.Ip} ({device.Ip}) joined the network",
             "ok",
-            string.Join(" · ", known));
+            string.Join(" · ", known),
+            target: device.Name ?? device.Ip);
     }
 
     private NetworkFile Read()

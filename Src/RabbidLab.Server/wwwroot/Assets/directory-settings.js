@@ -29,7 +29,7 @@
   function aboutWords(state) {
     if (state) {
       const since = state.at ? ` on ${R.when(state.at)}` : '';
-      const madeBy = `${state.made ? 'Created' : 'Connected'} by ${state.by}${since}.`;
+      const madeBy = `${state.made ? 'Created' : 'Connected'} by ${R.personName(state.by)}${since}.`;
       return `${rightsWords(state)} ${madeBy} The password is stored encrypted on this server.`;
     }
 

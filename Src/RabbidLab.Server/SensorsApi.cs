@@ -145,11 +145,11 @@ public static class SensorsApi
 
         if (id is null)
         {
-            log.Record(context, "sensors", "sensor.add", $"Added the sensor {sensor.Name}");
+            log.Record(context, "sensors", "sensor.add", $"Added the sensor {sensor.Name}", target: sensor.Name);
         }
         else
         {
-            log.Record(context, "sensors", "sensor.change", $"Changed the sensor {sensor.Name}");
+            log.Record(context, "sensors", "sensor.change", $"Changed the sensor {sensor.Name}", target: sensor.Name);
         }
         return Results.Ok(sensors.View());
     }
@@ -176,7 +176,7 @@ public static class SensorsApi
         {
             return NotFound();
         }
-        log.Record(context, "sensors", "sensor.delete", $"Deleted the sensor {gone.Name}");
+        log.Record(context, "sensors", "sensor.delete", $"Deleted the sensor {gone.Name}", target: gone.Name);
         return Results.Ok(sensors.View());
     }
 
@@ -200,11 +200,16 @@ public static class SensorsApi
         var along = others == 0 ? "" : $" and {PlainText.Count(others, "dependent sensor", "dependent sensors")}";
         if (form.Paused)
         {
-            log.Record(context, "sensors", "sensor.pause", $"Paused the sensor {sensor.Name}{along}{ForHowLong(form.Minutes)}");
+            log.Record(
+                context,
+                "sensors",
+                "sensor.pause",
+                $"Paused the sensor {sensor.Name}{along}{ForHowLong(form.Minutes)}",
+                target: sensor.Name);
         }
         else
         {
-            log.Record(context, "sensors", "sensor.resume", $"Resumed the sensor {sensor.Name}{along}");
+            log.Record(context, "sensors", "sensor.resume", $"Resumed the sensor {sensor.Name}{along}", target: sensor.Name);
         }
         return Results.Ok(sensors.View());
     }
@@ -232,7 +237,7 @@ public static class SensorsApi
         {
             return Bad(problem);
         }
-        log.Record(context, "sensors", "sensor.test", $"Sent a test alert for {NameOf(sensors, id)}");
+        log.Record(context, "sensors", "sensor.test", $"Sent a test alert for {NameOf(sensors, id)}", target: NameOf(sensors, id));
         return Results.Ok(new { went, failed });
     }
 
@@ -268,9 +273,8 @@ public static class SensorsApi
             return Bad(problem);
         }
 
-        log.Record(context, "sensors", "sensor.device", form.Same
-            ? $"Changed the device {form.Name} and what every device like it shows"
-            : $"Changed the device {form.Name}");
+        var also = form.Same ? " and what every device like it shows" : "";
+        log.Record(context, "sensors", "sensor.device", $"Changed the device {form.Name}{also}", target: form.Name);
         return Results.Ok(sensors.View());
     }
 
@@ -286,9 +290,10 @@ public static class SensorsApi
         }
 
         var name = NameOf(sensors, id);
-        log.Record(context, "sensors", "sensor.device", form.Device is null
+        var title = form.Device is null
             ? $"Took the sensor {name} out of its device"
-            : $"Put the sensor {name} in the device of {NameOf(sensors, form.Device)}");
+            : $"Put the sensor {name} in the device of {NameOf(sensors, form.Device)}";
+        log.Record(context, "sensors", "sensor.device", title, target: name);
         return Results.Ok(sensors.View());
     }
 

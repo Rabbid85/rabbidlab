@@ -235,7 +235,12 @@ public static partial class LinksApi
         if (done.Changed.Count > 0)
         {
             var name = done.Link.Owner is null ? done.Link.Name : "a link of their own";
-            log.Record(context, "links", "link.refresh", $"Refreshed the {PlainText.Listed(done.Changed)} of {name}");
+            log.Record(
+                context,
+                "links",
+                "link.refresh",
+                $"Refreshed the {PlainText.Listed(done.Changed)} of {name}",
+                target: done.Link.Owner is null ? name : null);
         }
         return Results.Ok(new { link = done.Link, changed = done.Changed, problem = done.Problem });
     }
@@ -261,10 +266,15 @@ public static partial class LinksApi
         opens.Forget(id);
         layouts.Forget(id);
         var title = link.Owner is null ? $"Deleted {link.Name} from Links" : "Deleted a link of their own from Links";
-        log.Record(context, "links", "link.delete", title);
+        log.Record(context, "links", "link.delete", title, target: link.Owner is null ? link.Name : null);
         if (link.Sensor is not null && sensors.Delete(link.Sensor) is { } sensor)
         {
-            log.Record(context, "sensors", "sensor.delete", $"Deleted the sensor {sensor.Name}, which watched the deleted link");
+            log.Record(
+                context,
+                "sensors",
+                "sensor.delete",
+                $"Deleted the sensor {sensor.Name}, which watched the deleted link",
+                target: sensor.Name);
         }
         return Results.Ok();
     }
