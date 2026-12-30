@@ -34,7 +34,7 @@ public sealed partial class Alerts(DataFolder folder, Channels channels, TimePro
         [SensorDown] = "Sensor down",
         ["sensor.cert"] = "Certificate expiring soon",
         ["sensor.space"] = "Low free space on a pool or drive",
-        ["sensor.hardware"] = "Hardware fault (fan, power supply or disk)",
+        ["sensor.hardware"] = "Hardware fault (fan, power supply or disk) or memory almost full",
         [LinkDown] = "Link down",
         [Offline] = "Computer stopped checking in",
         [UpdateReady] = "Update available",

@@ -73,7 +73,7 @@
   }
 
   // hardware and certificates don't change by the minute
-  const SLOW = { hw: 300, nas: 300, vmware: 300, disk: 300, cert: 3600 };
+  const SLOW = { hw: 300, disk: 300, cert: 3600 };
 
   function chooseInterval(kind) {
     every.value = SLOW[kind] || 60;
@@ -193,7 +193,8 @@
     ]);
   }
 
-  S.edit = async (sensor, group) => {
+  // prefill is { kind, name, values } for a new one that is half known already
+  S.edit = async (sensor, group, prefill = {}) => {
     let problem = '';
     try {
       await readLists();
@@ -202,11 +203,12 @@
     }
 
     F.start(sensor);
+    Object.assign(F.values, prefill.values);
     $('sd-title').textContent = sensor ? `Edit ${sensor.name}` : 'Add a sensor';
-    $('sd-name').value = sensor ? sensor.name : '';
+    $('sd-name').value = sensor ? sensor.name : prefill.name || '';
     $('sd-save').textContent = sensor ? 'Save' : 'Add sensor';
     $('sd-delete').hidden = !sensor;
-    $('sd-dev').hidden = Boolean(sensor);
+    $('sd-dev').hidden = Boolean(sensor || prefill.kind);
     $('sd-find').value = '';
     tagInput.value = '';
     if (sensor) {
@@ -215,11 +217,24 @@
     }
     drawTags();
     drawGroups(sensor ? sensor.group || '' : group ?? S.filteredGroup());
-    setKind(sensor ? sensor.kind : 'ping');
+    setKind(sensor ? sensor.kind : prefill.kind || 'ping');
     say('sd-problem', problem);
     dialog.showModal();
     focusFirstField();
   };
+
+  // a sign-in for a device we only see the page of
+  S.signIn = (id) => {
+    const device = S.deviceOf(S.find(id));
+    const { kind, product } = S.signInFor(device);
+    S.edit(null, device.group, S.signInPrefill(device, kind, product));
+  };
+
+  S.signInPrefill = ({ head, name }, kind, product = 'truenas') => ({
+    kind,
+    name,
+    values: { product, target: S.hostOf(head), partOf: head.id },
+  });
 
   $('sd-find').addEventListener('input', drawKinds);
   $('sd-types').addEventListener('click', (e) => {

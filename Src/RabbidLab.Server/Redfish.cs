@@ -42,24 +42,54 @@ public static class Redfish
 
         var system = await server.Get(systemPath);
         var chassis = await ReadChassis(server, system);
-        var reads = await Task.WhenAll(
-            Quietly(() => ReadPower(server, chassis)),
-            Quietly(() => ReadThermal(server, chassis)),
-            Quietly(() => ReadDisks(server, system)));
+        var power = Quietly(() => ReadPower(server, chassis), new Power([], null));
+        var thermal = Quietly(() => ReadThermal(server, chassis), default);
+        var drives = Quietly(() => ReadDrives(server, system), []);
         var manager = await ReadManager(server, system);
+        var fans = Count((await thermal).Items("Fans"));
+        var supplies = Count((await power).Supplies);
+        var temperatures = (await thermal).Items("Temperatures")
+            .Where(sensor => IsPresent(sensor) && Celsius(sensor) is not null)
+            .ToList();
 
         var parts = new List<ProbePart>();
         if ((system.Text("Status", "HealthRollup") ?? system.Text("Status", "Health")) is { } health)
         {
             parts.Add(new ProbePart("health", "Overall health", health, StateOf(health)));
         }
-        parts.AddRange(reads.SelectMany(read => read));
+        parts.AddRange(CountPart("power", "Power supplies", supplies));
+        parts.AddRange(CountPart("fans", "Fans", fans));
+        if (temperatures.Count > 0)
+        {
+            var worst = temperatures.Select(HealthOf).MaxBy(Rank)!;
+            parts.Add(new ProbePart("temps", "Temperature", DescribeHeat(temperatures), worst));
+        }
+        parts.AddRange(CountPart("disks", "Disks", Count(await drives)));
 
         return Probe.OfParts(sensor, parts, (int) watch.ElapsedMilliseconds) with
         {
             Title = $"Signed in to {ControllerName(system, manager)} on a {system.Text("Model") ?? "server"}",
             Detail = string.Join(" · ", Facts(system, manager).Append($"as {login.Username}")),
             Pin = server.Device.Offer,
+            Reading = new DeviceReading
+            {
+                Os = IsDell(system) ? "iDRAC" : manager.Text("Model"),
+                Model = system.Text("Model"),
+                // only dell puts the service tag in SKU, for the rest it is a product number
+                Serials =
+                [
+                    .. new[] { IsDell(system) ? system.Text("SKU") : null, system.Text("SerialNumber"), system.Text("UUID") }
+                        .OfType<string>(),
+                ],
+                Disks = [.. (await drives).Select(ReadDisk)],
+                Hardware = new HardwareReading
+                {
+                    Watts = (await power).Watts,
+                    Inlet = Named(temperatures, "Inlet") is { } inlet ? Celsius(inlet) : null,
+                    Fans = fans?.AsCount(),
+                    Supplies = supplies?.AsCount(),
+                },
+            },
         };
     }
 
@@ -75,8 +105,7 @@ public static class Redfish
         {
             return default;
         }
-        var found = await Quietly<JsonElement>(async () => [await server.Get(path)]);
-        return found.FirstOrDefault();
+        return await Quietly(() => server.Get(path), default);
     }
 
     private static bool IsDell(JsonElement system) =>
@@ -108,41 +137,27 @@ public static class Redfish
         }
     }
 
-    private static async Task<List<ProbePart>> ReadPower(Server server, JsonElement chassis)
+    private static async Task<Power> ReadPower(Server server, JsonElement chassis)
     {
-        if (chassis.Link("Power") is { } power)
+        if (chassis.Link("Power") is { } path)
         {
-            return Count("power", "Power supplies", (await server.Get(power)).Items("PowerSupplies"));
+            var power = await server.Get(path);
+            var watts = power.Items("PowerControl").Select(control => control.Number("PowerConsumedWatts")).FirstOrDefault();
+            return new Power([.. power.Items("PowerSupplies")], watts);
         }
 
         // newer servers moved it
         if (chassis.Link("PowerSubsystem") is { } subsystem && (await server.Get(subsystem)).Link("PowerSupplies") is { } list)
         {
-            var paths = (await server.Get(list)).Members();
-            return Count("power", "Power supplies", await server.GetAll(paths));
+            var supplies = await server.GetAll((await server.Get(list)).Members());
+            var metrics = chassis.Link("EnvironmentMetrics") is { } link ? await Quietly(() => server.Get(link), default) : default;
+            return new Power(supplies, metrics.Number("PowerWatts", "Reading"));
         }
-        return [];
+        return new Power([], null);
     }
 
-    private static async Task<List<ProbePart>> ReadThermal(Server server, JsonElement chassis)
-    {
-        if (chassis.Link("Thermal") is not { } path)
-        {
-            return [];
-        }
-
-        var thermal = await server.Get(path);
-        var parts = Count("fans", "Fans", thermal.Items("Fans"));
-        var sensors = thermal.Items("Temperatures")
-            .Where(sensor => IsPresent(sensor) && Celsius(sensor) is not null)
-            .ToList();
-        if (sensors.Count > 0)
-        {
-            var worst = sensors.Select(HealthOf).MaxBy(Rank)!;
-            parts.Add(new ProbePart("temps", "Temperature", DescribeHeat(sensors), worst));
-        }
-        return parts;
-    }
+    private static async Task<JsonElement> ReadThermal(Server server, JsonElement chassis) =>
+        chassis.Link("Thermal") is { } path ? await server.Get(path) : default;
 
     private static string DescribeHeat(List<JsonElement> sensors)
     {
@@ -166,35 +181,65 @@ public static class Redfish
 
     private static double? Celsius(JsonElement sensor) => sensor.Number("ReadingCelsius");
 
-    private static async Task<List<ProbePart>> ReadDisks(Server server, JsonElement system)
+    private static async Task<List<JsonElement>> ReadDrives(Server server, JsonElement system)
     {
         if (system.Link("Storage") is not { } path)
         {
             return [];
         }
         var controllers = await server.GetAll((await server.Get(path)).Members());
-        var disks = controllers.SelectMany(controller => controller.Items("Drives")).Select(PathOf).OfType<string>();
-        return Count("disks", "Disks", await server.GetAll(disks.Take(MostDisks)));
+        var drives = controllers.SelectMany(controller => controller.Items("Drives")).Select(PathOf).OfType<string>();
+        return [.. (await server.GetAll(drives.Take(MostDisks))).Where(IsPresent)];
     }
 
-    // such as 1 of 2 OK · PS2 Critical
-    private static List<ProbePart> Count(string key, string name, IEnumerable<JsonElement> items)
+    private static DiskReading ReadDisk(JsonElement drive)
+    {
+        var state = HealthOf(drive);
+        var bay = drive.Number("PhysicalLocation", "PartLocation", "LocationOrdinalValue");
+        return new DiskReading(bay is null ? drive.Text("Name") ?? "Disk" : $"{bay}")
+        {
+            State = drive.At("FailurePredicted") is { ValueKind: JsonValueKind.True } && state == "ok" ? "warn" : state,
+            Problem = state == "ok" ? null : drive.Text("Status", "Health"),
+            Size = drive.Number("CapacityBytes"),
+            Model = drive.Text("Model"),
+            Serial = drive.Text("SerialNumber"),
+        };
+    }
+
+    // null when it has none
+    private static Tally? Count(IEnumerable<JsonElement> items)
     {
         var present = items.Where(IsPresent).ToList();
         if (present.Count == 0)
         {
-            return [];
+            return null;
+        }
+        var worst = present.MaxBy(item => Rank(HealthOf(item)));
+        return new Tally(present.Count(item => HealthOf(item) == "ok"), present.Count, worst);
+    }
+
+    // such as 1 of 2 OK · PS2 Critical
+    private static IEnumerable<ProbePart> CountPart(string key, string name, Tally? tally)
+    {
+        if (tally is null)
+        {
+            yield break;
         }
 
-        var ok = present.Count(item => HealthOf(item) == "ok");
-        var worst = present.MaxBy(item => Rank(HealthOf(item)));
-        var note = $"{ok} of {present.Count} OK";
-        if (HealthOf(worst) != "ok")
+        var note = $"{tally.Ok} of {tally.All} OK";
+        if (HealthOf(tally.Worst) != "ok")
         {
-            var worstName = worst.Text("Name") ?? worst.Text("MemberId") ?? "one";
-            note += $" · {worstName} {worst.Text("Status", "Health")}";
+            var worstName = tally.Worst.Text("Name") ?? tally.Worst.Text("MemberId") ?? "one";
+            note += $" · {worstName} {tally.Worst.Text("Status", "Health")}";
         }
-        return [new ProbePart(key, name, note, HealthOf(worst))];
+        yield return new ProbePart(key, name, note, HealthOf(tally.Worst));
+    }
+
+    private sealed record Power(IReadOnlyList<JsonElement> Supplies, double? Watts);
+
+    private sealed record Tally(int Ok, int All, JsonElement Worst)
+    {
+        public OkCount AsCount() => new(Ok, All) { State = HealthOf(Worst) };
     }
 
     // empty bays are listed too
@@ -218,7 +263,7 @@ public static class Redfish
     };
 
     // every maker leaves something out, show the parts we did get
-    private static async Task<List<T>> Quietly<T>(Func<Task<List<T>>> read)
+    private static async Task<T> Quietly<T>(Func<Task<T>> read, T missing)
     {
         try
         {
@@ -226,7 +271,7 @@ public static class Redfish
         }
         catch (Exception e) when (e is HttpRequestException or JsonException)
         {
-            return [];
+            return missing;
         }
     }
 

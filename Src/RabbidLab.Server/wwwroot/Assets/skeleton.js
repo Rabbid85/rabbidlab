@@ -3,7 +3,7 @@
 //   R.skeleton.scan(root)                  draws every [data-skel="kind:count"] inside root, for HTML built as a string
 //   R.skeleton.html(kind, count)           the placeholders as a string
 //   R.skeleton.inline('num' | 'text')      one placeholder inside a line
-// Kinds: rows, tiles, grid (aligned under a grid's headings), panel, facts, timeline, form, lines.
+// Kinds: rows, tiles, devices, grid (aligned under a grid's headings), panel, facts, timeline, form, lines.
 (() => {
   const W = [45, 60, 30, 75];
   const bar = (i, k = 0) => `<i class="sk w${W[(i + k) % 4]}"></i>`;
@@ -14,6 +14,15 @@
   const SHAPES = {
     rows: (n) => Array.from({ length: n }, (_, i) => row(i)).join(''),
     tiles: (n) => `<i class="sk sk-head"></i><div class="sk-tiles">${Array.from({ length: n }, (_, i) => `<div class="sk-tile"><i class="sk sq"></i>${lines(i, 3)}</div>`).join('')}</div>`,
+    // a name at the left, its parts in columns
+    devices: (n) => Array.from({ length: n }, (_, i) => `
+      <div class="sk-dev">
+        ${lines(i, 3)}
+        ${lines(i + 1, 4)}
+        ${lines(i + 2, 4)}
+        ${lines(i, 4)}
+        ${lines(i + 3, 4)}
+      </div>`).join(''),
     // widths: the grid's heading cell widths, so each placeholder sits under its column. lead: a tick column first. tail: the Columns button's cell last. Without widths: cols even columns after a tick column.
     grid: (n, o) => {
       const ws = gridWidths(o);

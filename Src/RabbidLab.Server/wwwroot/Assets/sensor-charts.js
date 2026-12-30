@@ -37,33 +37,23 @@
     return `<div class="sn-chart s-${color}">${lineBox(`<path d="${path.join('')}"/>`)}</div>`;
   };
 
-  // --- the last hour on a card, as a curve ---
-  function curve(points) {
-    return points.map((point, i) => {
-      if (i === 0) {
-        return `M${move(point)}`;
-      }
-      const before = points[i - 1];
-      const twoBefore = points[i - 2] || before;
-      const after = points[i + 1] || point;
-      const leave = [before[0] + (point[0] - twoBefore[0]) / 6, before[1] + (point[1] - twoBefore[1]) / 6];
-      const arrive = [point[0] - (after[0] - before[0]) / 6, point[1] - (after[1] - before[1]) / 6];
-      return `C${move(leave)} ${move(arrive)} ${move(point)}`;
-    }).join('');
-  }
-
-  S.responseCurve = (recent) => {
-    const replies = recent.filter((ms) => ms >= 0);
-    const top = Math.max(...replies, 1) * 1.15;
-    const bottom = replies.length ? Math.min(...replies) * 0.55 : 0;
-    const step = 300 / (recent.length - 1);
-    const height = (ms) => 31 - ((ms - bottom) / (top - bottom || 1)) * 25;
-
-    const points = recent.map((ms, i) => [i * step, ms < 0 ? null : height(ms)]);
-    const path = splitAtGaps(points).filter((run) => run.length > 1).map(curve).join('');
+  // --- a thin line without numbers, null is a gap ---
+  S.plainLine = (points) => {
+    const numbers = points.filter((number) => number !== null);
+    if (numbers.length < 2) {
+      return '';
+    }
+    const low = Math.min(...numbers);
+    const high = Math.max(...numbers);
+    // or 2 to 3 % looks like a mountain
+    const room = Math.max((high - low) * 0.2, high * 0.1, 0.5);
+    const height = (number) => 38 - ((number - low + room) / (high - low + 2 * room)) * 36;
+    const step = 300 / (points.length - 1);
+    const runs = splitAtGaps(points.map((number, i) => [i * step, number === null ? null : height(number)]));
+    const path = runs.filter((run) => run.length > 1).map((run) => `M${run.map(move).join('L')}`).join('');
     return `
-      <svg class="sn-trace" viewBox="0 0 300 34" preserveAspectRatio="none" aria-hidden="true">
-        ${path ? `<path d="${path}"/>` : ''}
+      <svg class="sn-plain" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true">
+        <path d="${path}"/>
       </svg>`;
   };
 

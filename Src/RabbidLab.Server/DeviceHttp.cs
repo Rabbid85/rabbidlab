@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Security;
+using System.Net.WebSockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -11,6 +12,7 @@ namespace RabbidLab.Server;
 public sealed class DeviceHttp : IDisposable
 {
     private readonly string? pin;
+    private readonly SocketsHttpHandler handler;
     private string? seen;
     private bool isTrusted;
 
@@ -18,7 +20,7 @@ public sealed class DeviceHttp : IDisposable
     public DeviceHttp(string? pin, bool acceptAny, TimeSpan timeout)
     {
         this.pin = pin;
-        var handler = new SocketsHttpHandler
+        handler = new SocketsHttpHandler
         {
             // a redirect could take the password somewhere else
             AllowAutoRedirect = false,
@@ -28,6 +30,7 @@ public sealed class DeviceHttp : IDisposable
         handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
         {
             seen = certificate is null ? null : Fingerprint(certificate);
+            Expires = certificate is null ? null : new X509Certificate2(certificate).NotAfter.ToUniversalTime();
             isTrusted = errors == SslPolicyErrors.None;
             return isTrusted || (pin is null ? acceptAny : seen == pin);
         };
@@ -41,6 +44,9 @@ public sealed class DeviceHttp : IDisposable
 
     /// <summary>certificate to pin, null when Windows trusts it anyway</summary>
     public string? Offer => isTrusted ? null : seen;
+
+    /// <summary>when its certificate runs out, null over plain http</summary>
+    public DateTime? Expires { get; private set; }
 
     /// <summary>type the scheme yourself to get plain http</summary>
     public static string Root(string target) =>
@@ -56,6 +62,29 @@ public sealed class DeviceHttp : IDisposable
     {
         using var response = await Http.PostAsync(url, new FormUrlEncodedContent(form), stop);
         return await ReadJson(response, stop);
+    }
+
+    /// <summary>null when the device has no such address</summary>
+    public async Task<WebSocket?> OpenSocket(string url, CancellationToken stop)
+    {
+        var socket = new ClientWebSocket();
+        socket.Options.CollectHttpResponseDetails = true;
+        try
+        {
+            // through our own handler, so the certificate is checked the same way
+            await socket.ConnectAsync(new Uri(url), new HttpMessageInvoker(handler, disposeHandler: false), stop);
+            return socket;
+        }
+        catch (WebSocketException e)
+        {
+            var status = socket.HttpStatusCode;
+            socket.Dispose();
+            if (status == HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+            throw e.InnerException as HttpRequestException ?? new HttpRequestException(e.Message, e, status == 0 ? null : status);
+        }
     }
 
     private static async Task<JsonElement> ReadJson(HttpResponseMessage response, CancellationToken stop)

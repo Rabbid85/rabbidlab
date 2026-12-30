@@ -100,8 +100,7 @@ public sealed class SensorsTests : IDisposable
     public void A_parts_number_is_read_from_what_it_says(string key, string says, double? number) => Assert.Equal(number, ProbePart.Number(key, says));
 
     [Fact]
-    public async Task A_card_shows_up_to_four_parts_in_the_order_picked_and_an_edit_keeps_them()
-
+    public async Task A_device_keeps_its_name_group_and_columns_through_an_edit_and_can_hand_them_to_the_rest()
     {
         var admin = await app.SignedIn();
         var typed = new { name = "iDRAC read-only", username = "monitor", password = "hunter2" };
@@ -109,22 +108,51 @@ public sealed class SensorsTests : IDisposable
         var view = await Json(await admin.GetAsync("/api/sensors"));
         var a = Named(view, "idrac-a").GetProperty("id").GetString();
         var login = Named(view, "idrac-a").GetProperty("login").GetString();
-        (await admin.PostAsJsonAsync("/api/sensors", new { kind = "hw", target = "192.168.2.13", name = "idrac-b", login })).EnsureSuccessStatusCode();
+        view = await Json(await admin.PostAsJsonAsync("/api/sensors", new { kind = "hw", target = "192.168.2.13", name = "idrac-b", login }));
+        var b = Named(view, "idrac-b").GetProperty("id").GetString();
 
-        var five = await admin.PostAsJsonAsync($"/api/sensors/{a}/card", new { keys = new[] { "temps", "fans", "power", "disks", "health" } });
-        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}/card", new { keys = new[] { "temps", "power" } }));
-        var mine = Named(view, "idrac-a").GetProperty("card").EnumerateArray().Select(k => k.GetString()).ToList();
-        var other = Named(view, "idrac-b").GetProperty("card").ValueKind;
-        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}", new { kind = "hw", target = "192.168.2.12", name = "idrac-a renamed", login }));
-        var kept = Named(view, "idrac-a renamed").GetProperty("card").EnumerateArray().Select(k => k.GetString()).ToList();
-        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}/card", new { keys = new[] { "fans" }, same = true }));
+        var columns = new[] { new[] { "hardware" }, ["disks", "cpu"], [], [] };
+        var noName = await admin.PostAsJsonAsync($"/api/sensors/{a}/device", new { name = " ", columns });
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}/device", new { name = "Host A", group = "Rack", columns }));
+        var untouched = Named(view, "idrac-b").GetProperty("shows").ValueKind;
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}", new { kind = "hw", target = "192.168.2.12", name = "Host A2", group = "Rack", login }));
+        var kept = Named(view, "Host A2").GetProperty("shows")[1].EnumerateArray().Select(part => part.GetString()).ToList();
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}/device", new { name = "Host A2", columns, same = true }));
+        var handed = Named(view, "idrac-b").GetProperty("shows")[0][0].GetString();
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{b}/partof", new { device = a }));
+        var joined = Named(view, "idrac-b").GetProperty("device").GetString();
+        var head = await admin.PostAsJsonAsync($"/api/sensors/{a}/partof", new { });
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{b}/partof", new { }));
 
-        Assert.Equal(HttpStatusCode.BadRequest, five.StatusCode);
-        Assert.Equal(["temps", "power"], mine);
-        Assert.Equal(JsonValueKind.Null, other);
-        Assert.Equal(["temps", "power"], kept);
-        Assert.Equal(["fans"], Named(view, "idrac-a renamed").GetProperty("card").EnumerateArray().Select(k => k.GetString()));
-        Assert.Equal(["fans"], Named(view, "idrac-b").GetProperty("card").EnumerateArray().Select(k => k.GetString()));
+        Assert.Equal(HttpStatusCode.BadRequest, noName.StatusCode);
+        Assert.Equal(JsonValueKind.Null, untouched);
+        Assert.Equal(["disks", "cpu"], kept);
+        Assert.Equal("hardware", handed);
+        Assert.Equal(a, joined);
+        Assert.Equal(HttpStatusCode.BadRequest, head.StatusCode);
+        Assert.Equal(b, Named(view, "idrac-b").GetProperty("device").GetString());
+    }
+
+    [Fact]
+    public async Task Every_check_of_a_device_moves_to_the_group_and_a_new_one_can_join_it_right_away()
+    {
+        var admin = await app.SignedIn();
+        var view = await Json(await admin.PostAsJsonAsync("/api/sensors", new { kind = "ping", target = "192.0.2.20", name = "nas", group = "Lab" }));
+        var nas = Named(view, "nas").GetProperty("id").GetString();
+        view = await Json(await admin.PostAsJsonAsync("/api/sensors", new { kind = "port", target = "192.0.2.21", port = 443, name = "nas port", group = "Ports", partOf = nas }));
+        var joined = Named(view, "nas port").GetProperty("device").GetString();
+
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{nas}/device", new { name = "nas1", group = "Lab" }));
+        var sameGroup = Named(view, "nas port").GetProperty("group").GetString();
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{nas}/device", new { name = "nas1", group = "Storage" }));
+        var changed = Named(view, "nas port").GetProperty("group").GetString();
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{nas}/move", new { group = "Rack" }));
+
+        Assert.Equal(nas, joined);
+        Assert.Equal("Ports", sameGroup);
+        Assert.Equal("Storage", changed);
+        Assert.Equal("Rack", Named(view, "nas1").GetProperty("group").GetString());
+        Assert.Equal("Rack", Named(view, "nas port").GetProperty("group").GetString());
     }
 
     [Fact]

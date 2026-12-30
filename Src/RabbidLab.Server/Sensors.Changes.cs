@@ -41,6 +41,10 @@ public sealed partial class Sensors
             {
                 sensor.PausedWith = null;
             }
+            if (sensor.PartOf is not null && ids.Contains(sensor.PartOf))
+            {
+                sensor.PartOf = null;
+            }
         }
         file.Save(saved);
         logins.Prune(saved.Sensors);
@@ -147,39 +151,9 @@ public sealed partial class Sensors
                 return problem;
             }
 
-            sensor.Group = name;
+            var devices = Devices();
+            MoveDevice(devices.HeadOf(sensor), name, devices);
             saved.Groups = groups;
-            file.Save(saved);
-            return null;
-        }
-    }
-
-    /// <summary>which parts its card shows. everyOne does all sensors of its kind</summary>
-    public string? ShowOnCard(string id, List<string>? parts, bool everyOne)
-    {
-        var picked = (parts ?? [])
-            .Select(part => part?.Trim() ?? "")
-            .Where(part => part.Length is > 0 and <= 40)
-            .Distinct()
-            .ToList();
-        if (picked.Count > MostOnCard)
-        {
-            return $"A card shows at most {MostOnCard} things.";
-        }
-
-        lock (gate)
-        {
-            if (Find(id) is not { } sensor)
-            {
-                return Gone;
-            }
-
-            var saved = file.Read();
-            var sameKind = saved.Sensors.Where(other => other.Kind == sensor.Kind);
-            foreach (var other in everyOne ? sameKind : [sensor])
-            {
-                other.Card = [.. picked];
-            }
             file.Save(saved);
             return null;
         }

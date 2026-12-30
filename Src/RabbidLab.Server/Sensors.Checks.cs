@@ -178,6 +178,10 @@ public sealed partial class Sensors
         var now = Now;
         state.Checked = now;
         state.AddSample(now, result);
+        if (result.Reading is not null)
+        {
+            KeepReading(state, result.Reading, now);
+        }
         hasSamples = true;
         if (result.Ok)
         {
@@ -188,6 +192,21 @@ public sealed partial class Sensors
             RecordMiss(sensor, state, result, now);
         }
         state.DropOldReadings(now);
+    }
+
+    // also when a part of it is broken, it did answer
+    private static void KeepReading(SensorState state, DeviceReading reading, DateTime now)
+    {
+        state.Reading = reading;
+        state.ReadAt = now;
+        if (reading.Cpu is { } cpu)
+        {
+            state.AddReading(now, "cpu", Math.Round(cpu, 1));
+        }
+        foreach (var host in reading.Hosts.Where(host => host.Reading.Cpu is not null))
+        {
+            state.AddReading(now, HostCpu + host.Name, Math.Round(host.Reading.Cpu!.Value, 1));
+        }
     }
 
     private void RecordAnswer(Sensor sensor, SensorState state, Probe result, DateTime now)

@@ -796,7 +796,7 @@
 </article>
 
 <article data-key="sensors" data-group="Sensors" data-title="Add a sensor">
-  <p>A sensor runs one check on a schedule, from this server or through the client on a computer in Devices, and the <a href="#sensors">Sensors</a> page shows which sensors are down.</p>
+  <p>A sensor runs one check on a schedule, from this server or through the client on a computer in Devices, and the <a href="#sensors">Sensors</a> page shows each device with what its sensors found.</p>
   <ol>
     <li>Open <a href="#sensors">Sensors</a> and select <b>Add a sensor</b>.</li>
     <li>Select the check type:
@@ -806,19 +806,35 @@
         <li><b>Web page</b>: the page responds. A sign-in page counts as up; HTTP 500 or higher counts as down.</li>
         <li><b>DNS lookup</b>: a name resolves, on the DNS server you specify or the one this server uses.</li>
         <li><b>Certificate</b>: warns before a site's certificate expires, and is down once the certificate has expired.</li>
+        <li><b>Storage</b>: signs in to TrueNAS or Synology and reads pools or volumes, disks, memory, CPU, VMs and apps. TrueNAS uses an API key and HTTPS, Synology an administrator account.</li>
+        <li><b>VMware</b>: signs in to ESXi or vCenter and reads VMs, datastores, memory, CPU and triggered alarms. A user with the Read-only role is enough. One vCenter sensor also fills in its hosts, if their web pages are on the Sensors page.</li>
+        <li><b>Server hardware</b>: signs in to iDRAC, iLO or Supermicro and reads disks, fans, power supplies, temperature and power use.</li>
+        <li><b>UniFi</b>: reads clients, internet traffic, access points, switches, memory and CPU from a UniFi console. Create the API key in UniFi under Settings &gt; Control Plane &gt; Integrations.</li>
       </ul>
-      Other check types cover server hardware, storage, VMware, SNMP, Windows services and disk space.</li>
+      Other check types cover SNMP, Windows services and disk space.</li>
     <li>Enter the host. <b>Check now</b> tests the check before you save.</li>
     <li>Select a group, the check interval and the alert type, then select <b>Add sensor</b>.</li>
   </ol>
+  <h3>One device from several sensors</h3>
+  <p>Sensors of the same device are shown together: a web page and the sign-in at the same address, and a server and the iDRAC or iLO with the same serial number. If two belong together and are shown apart, or the other way around, change it under <b>Edit</b> on the device.</p>
+  <h3>Change what a device shows</h3>
+  <ol>
+    <li>Select <b>Edit</b> under the device's name.</li>
+    <li>Drag the parts between the four columns, or select a part and use the arrow keys. The cross takes a part off, and selecting it under <b>Not shown</b> puts it back.</li>
+    <li>Tick <b>Same for every</b> to give every device of that kind the same parts. <b>Put the usual ones back</b> undoes your changes to the parts.</li>
+    <li>Under <b>Sensors</b>, add a sign-in or another sensor to the device, or take one out.</li>
+    <li>Select <b>Save</b>.</li>
+  </ol>
+  <h3>When a sensor is down</h3>
   <p>By default, a sensor is down after two failed checks in a row, so one lost response is not an outage; change this with <b>Down after</b>. Alerts are sent according to the sensor's alert type, to email, Discord, Teams, Slack, ntfy or any webhook, set up in Settings &gt; Notifications. Select a sensor to view its history, pause it or edit it.</p>
 </article>
 
 <article data-key="sensor-views" data-group="Sensors" data-title="Sensor views">
   <ul>
-    <li>The <b>View</b> buttons at the top right of the page switch between Rows and Tiles. Your browser remembers the choice.</li>
+    <li>The <b>View</b> menu at the top right of the page has four views: <b>Devices</b> shows each device with its storage, memory, disks and the rest, <b>Rows</b> is a list of every sensor, <b>Map</b> is a hexagon each and <b>Charts</b> shows the last hour. Your browser remembers the choice.</li>
+    <li>In the Devices view, select a part to open its full list, such as every disk with its model and serial number. Every sensor of the device is listed in the same window with its history.</li>
     <li>The Rows view is a table like every other table: select a heading to sort, drag a heading onto another to move it, drag its right edge to resize it, and use <b>Choose columns</b> to set which columns show.</li>
-    <li>Groups work as they do on Links: drag a sensor onto another group to move it, <b>New group</b> is at the top right of the page, the <b>Group</b> chip in the filter bar shows only the groups you tick, and hovering over a group's name lets you drag, rename or delete it.</li>
+    <li>Groups work as they do on Links: drag a device onto another group in the Devices view to move it, <b>New group</b> is at the top right of the page, the <b>Group</b> chip in the filter bar shows only the groups you tick, and hovering over a group's name lets you drag, rename or delete it.</li>
   </ul>
 </article>
 

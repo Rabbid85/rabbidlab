@@ -1,41 +1,96 @@
-// The window of one sensor. What it shows is in sensor-window-parts.js
+// The window of one device. Its lists are in sensor-window-lists.js, its checks in sensor-window-parts.js
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, toast, listed } = R;
+  const { $, esc, say, toast, has, listed } = R;
   const S = R.sensors;
 
   const dialog = $('sview-dialog');
   const menu = $('sv-menu');
   const menuButton = $('sv-acts');
   const pane = $('sv-pane');
-  const tabs = $('sv-nav');
+  const nav = $('sv-nav');
 
-  // the last answer about the sensor in the window
-  let detail = null;
+  // the sensor they opened it with, its device, and the last answer about each check by id
+  let openedId = '';
+  let device = null;
+  let details = {};
   let tab = '';
+  let drawnNav = '';
   let drawnPane = '';
 
   const addressOf = (id, action) => `/api/sensors/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
-  const isShowing = (id) => dialog.open && detail.sensor.id === id;
+  const isShowing = (id) => dialog.open && openedId === id;
+  const tabOf = ({ id }) => `check:${id}`;
+
+  // --- what is down the left ---
+  function checkNames() {
+    const { sensors } = device;
+    if (sensors.length === 1) {
+      return ['Status'];
+    }
+    const names = sensors.map(S.checkName);
+    return names.map((name, i) => {
+      const isAlone = names.filter((other) => other === name).length === 1;
+      return isAlone ? name : `${name}, ${sensors[i].name}`;
+    });
+  }
+
+  const CHECK_TROUBLE = { down: { text: 'Down', tone: 'bad' }, warn: { text: 'Warning', tone: 'warn' } };
+
+  function checkTabs() {
+    const names = checkNames();
+    return device.sensors.map((sensor, i) => ({
+      key: tabOf(sensor),
+      name: names[i],
+      trouble: CHECK_TROUBLE[sensor.status],
+      side: has('sensors.edit') ? '<button type="button" class="sv-edit" data-sv-edit>Edit this check</button>' : '',
+      html: () => S.checkPane(details[sensor.id]),
+    }));
+  }
+
+  // a part on the page can be what a check said, that has no list
+  function tabFor(sensor, part, lists) {
+    const isList = (key) => lists.some((list) => list.key === key);
+    if (isList(part)) {
+      return part;
+    }
+    if (part === 'response') {
+      return tabOf(device.sensors.find(S.isTimed) || sensor);
+    }
+    if (part === 'reports') {
+      return tabOf(device.sensors.find((other) => !other.reading && !S.isTimed(other)) || sensor);
+    }
+    return sensor.reading && lists.length ? lists[0].key : tabOf(sensor);
+  }
 
   // --- drawing ---
-  const tabButton = ({ key, icon, name, note, tone }) => `
-    <button type="button" data-sv-tab="${key}" aria-current="${key === tab}">
-      ${svg(icon)}
-      <span>${name}</span>
-      ${note === undefined ? '' : `<small${tone ? ` class="tone ${tone}"` : ''}>${note}</small>`}
+  const navButton = ({ key, name, trouble }) => `
+    <button type="button" data-sv-tab="${esc(key)}" aria-current="${key === tab}">
+      <span>${esc(name)}</span>
+      ${trouble ? `<small class="${trouble.tone}">${esc(trouble.text)}</small>` : ''}
     </button>`;
 
-  function drawTabs(all) {
-    const hadFocus = tabs.contains(document.activeElement);
-    tabs.innerHTML = all.map(tabButton).join('');
+  function drawNav(lists, checks) {
+    const line = lists.length ? '<hr>' : '';
+    const html = lists.map(navButton).join('') + line + checks.map(navButton).join('');
+    if (html === drawnNav) {
+      return;
+    }
+    const hadFocus = nav.contains(document.activeElement);
+    nav.innerHTML = html;
+    drawnNav = html;
     if (hadFocus) {
-      tabs.querySelector('[aria-current="true"]').focus();
+      nav.querySelector('[aria-current="true"]').focus();
     }
   }
 
-  function drawPane({ key, name, html }) {
-    const content = `<h3 class="sv-h">${name}</h3>${html(detail)}`;
+  function drawPane({ key, name, side, html }) {
+    const content = `
+      <header class="sv-h">
+        <h3>${esc(name)}</h3>
+        <span>${side}</span>
+      </header>
+      ${html()}`;
     // it follows the checks, so leave the keyboard alone when nothing changed
     if (content === drawnPane) {
       return;
@@ -48,113 +103,117 @@
     S.paint(pane);
   }
 
-  function drawWindow() {
-    const { sensor } = detail;
-    const all = S.windowTabs(sensor);
-    if (!all.some(({ key }) => key === tab)) {
-      tab = all[0].key;
-    }
-
+  function drawHead() {
+    const { head, sensors, reading, source, status } = device;
+    const problems = S.problems(device);
+    const tone = problems.find(({ tone: look }) => look === 'bad')?.tone || problems[0]?.tone || status;
+    const worst = sensors.find((sensor) => sensor.status === status);
     const about = [
-      S.checkName(sensor),
-      S.address(sensor),
-      sensor.checked && `Checked ${S.shortSince(sensor.checked)} ago`,
+      (reading.os || '').replace(/ build-\d+$/, ''),
+      reading.model,
+      S.address(head),
+      head.checked && `checked ${S.shortSince(head.checked)} ago`,
     ];
-    $('sv-title').textContent = sensor.name;
-    $('sv-what').innerHTML = `
-      <b class="s-${sensor.status}">${S.statusName(sensor)}</b>
-      <span>${esc(about.filter(Boolean).join(' · '))}</span>`;
-    drawTabs(all);
+    $('sv-logo').innerHTML = S.picture(sensors.find(({ id }) => S.linkIcons[id]) || source || head);
+    $('sv-title').textContent = device.name;
+    $('sv-about').textContent = about.filter(Boolean).join(', ');
+    $('sv-state').className = tone;
+    $('sv-state').textContent = problems.map(({ text }) => text).join(' ') || S.stateText(worst);
+  }
+
+  function drawWindow(part) {
+    device = S.deviceOf(S.find(openedId), ({ id }) => details[id]?.reading);
+    const lists = S.windowLists(device);
+    const checks = checkTabs();
+    const all = [...lists, ...checks];
+    if (!all.some(({ key }) => key === tab)) {
+      tab = tabFor(S.find(openedId), part, lists);
+    }
+    drawHead();
+    drawNav(lists, checks);
     drawPane(all.find(({ key }) => key === tab));
   }
 
   // --- opening it, and keeping up ---
-  S.open = async (id) => {
+  async function readDetails(sensor) {
+    const answers = await Promise.all(S.deviceOf(sensor).sensors.map(({ id }) => R.get(addressOf(id))));
+    return Object.fromEntries(answers.map((answer) => [answer.sensor.id, answer]));
+  }
+
+  // one check was added or left while they were read
+  const hasAll = (sensor) => S.deviceOf(sensor).sensors.every(({ id }) => details[id]);
+
+  S.open = async (id, part) => {
+    const sensor = S.find(id);
+    if (!sensor) {
+      say('sn-problem', 'Sensor not found. It may have been deleted.');
+      return;
+    }
+
     say('sv-problem', '');
+    openedId = id;
     try {
-      const answer = await R.get(addressOf(id));
-      if (detail?.sensor.id !== id) {
-        tab = '';
-        // still turning for the one before
-        R.doing(menuButton);
+      const answers = await readDetails(sensor);
+      // they clicked another one meanwhile
+      if (openedId !== id) {
+        return;
       }
-      detail = answer;
+      details = answers;
     } catch (err) {
       say('sn-problem', err.message);
       return;
     }
+    if (!S.find(id) || !hasAll(S.find(id))) {
+      return;
+    }
 
     closeMenu();
-    drawWindow();
+    // still turning for the one before
+    R.doing(menuButton);
+    tab = '';
+    drawWindow(part);
     if (!dialog.open) {
       dialog.showModal();
     }
+    // a closed window can't scroll, it would come back where they left the last one
+    pane.scrollTop = 0;
+    nav.querySelector('[aria-current="true"]').scrollIntoView({ block: 'nearest' });
   };
 
   S.refreshWindow = async () => {
     if (!dialog.open) {
       return;
     }
-    const { id } = detail.sensor;
+    const id = openedId;
+    if (!S.find(id)) {
+      dialog.close();
+      return;
+    }
+
     try {
-      const answer = await R.get(addressOf(id));
-      if (isShowing(id)) {
-        detail = answer;
-        drawWindow();
+      const answers = await readDetails(S.find(id));
+      if (isShowing(id) && S.find(id)) {
+        details = answers;
+        if (hasAll(S.find(id))) {
+          drawWindow();
+        }
       }
     } catch (err) {
       say('sv-problem', err.message);
     }
   };
 
-  // --- what its card shows ---
-  async function saveCard(keys, isForAll = false) {
-    const { id, kind } = detail.sensor;
-    const changed = S.all.filter((sensor) => sensor.id === id || (isForAll && sensor.kind === kind));
-    for (const sensor of [detail.sensor, ...changed]) {
-      sensor.card = [...keys];
-    }
-    drawWindow();
-    S.draw();
-
-    try {
-      S.take(await R.send(addressOf(id, 'card'), { keys, same: isForAll }));
-      say('sv-problem', '');
-      if (isForAll) {
-        toast('Cards changed.', `Every ${S.KINDS[kind].name} sensor shows the same, where it reports them.`);
-      }
-    } catch (err) {
-      say('sv-problem', err.message);
-      await S.reload();
-      await S.refreshWindow();
-    }
-    S.draw();
-  }
-
-  function moveOnCard(keys, { svMove, by }) {
-    const from = keys.indexOf(svMove);
-    const to = from + Number(by);
-    const moved = [...keys];
-    moved[from] = keys[to];
-    moved[to] = svMove;
-    saveCard(moved);
-  }
-
-  function cardClicked(button) {
-    const keys = S.partsOnCard(detail.sensor).map(({ key }) => key);
-    const { svMove, svOff, svOn } = button.dataset;
-    if (svMove) {
-      moveOnCard(keys, button.dataset);
-    } else if (svOff) {
-      saveCard(keys.filter((key) => key !== svOff));
-    } else if (svOn) {
-      saveCard([...keys, svOn]);
-    } else {
-      saveCard(keys, true);
-    }
-  }
-
   // --- its actions ---
+  const openCheck = () => device.sensors.find((sensor) => tabOf(sensor) === tab);
+
+  // on the page of a check only that one, on a list all of them
+  function scope() {
+    const check = device.sensors.length > 1 && openCheck();
+    return check
+      ? { sensors: [check], title: checkNames()[device.sensors.indexOf(check)], isPart: true }
+      : { sensors: device.sensors, title: device.name, isPart: false };
+  }
+
   S.isMenuOpen = () => !menu.hidden;
 
   function showMenu(html) {
@@ -170,11 +229,12 @@
   }
 
   // checks can take a while, by then they may have closed it or opened another
-  async function change(action, body) {
-    const { id } = detail.sensor;
+  async function change(sensors, action, body) {
+    const id = openedId;
     say('sv-problem', '');
     try {
-      S.take(await R.send(addressOf(id, action), body));
+      await Promise.all(sensors.map((sensor) => R.send(addressOf(sensor.id, action), body)));
+      await S.read();
       S.draw();
       if (isShowing(id)) {
         await S.refreshWindow();
@@ -184,21 +244,26 @@
     }
   }
 
-  async function checkNow() {
-    const { id } = detail.sensor;
+  async function checkNow(sensors) {
+    const id = openedId;
     R.doing(menuButton, 'Checking');
-    await change('check', {});
-    if (detail.sensor.id === id) {
+    await change(sensors, 'check', {});
+    if (openedId === id) {
       R.doing(menuButton);
     }
   }
 
-  async function sendTestAlert() {
-    const { id } = detail.sensor;
+  // two checks with the same alert type would send the same test twice
+  const oneOfEachAlert = (sensors) => sensors.filter(({ type }, i) => sensors.findIndex((other) => other.type === type) === i);
+
+  async function sendTestAlert(sensors) {
+    const id = openedId;
     say('sv-problem', '');
     R.doing(menuButton, 'Sending');
     try {
-      const { went, failed } = await R.send(addressOf(id, 'test'), {});
+      const answers = await Promise.all(oneOfEachAlert(sensors).map((sensor) => R.send(addressOf(sensor.id, 'test'), {})));
+      const went = [...new Set(answers.flatMap((answer) => answer.went))];
+      const failed = [...new Set(answers.flatMap((answer) => answer.failed))];
       const problems = failed.join(' ');
       const tone = failed.length ? 'warn' : '';
       if (went.length) {
@@ -212,34 +277,35 @@
     } catch (err) {
       toast('Could not send the test alert.', err.message, { tone: 'warn' });
     }
-    if (detail.sensor.id === id) {
+    if (openedId === id) {
       R.doing(menuButton);
     }
   }
 
   function runAction(action) {
+    const { sensors, title } = scope();
     if (action === 'pause') {
-      showMenu(S.pauseMenu(detail.sensor));
+      showMenu(S.pauseMenu(sensors, title));
       return;
     }
 
     closeMenu();
     if (action === 'resume') {
-      change('pause', { paused: false });
+      change(sensors.filter(({ paused }) => paused), 'pause', { paused: false });
     } else if (action === 'check') {
-      checkNow();
+      checkNow(sensors);
     } else if (action === 'test') {
-      sendTestAlert();
+      sendTestAlert(sensors);
     } else {
       dialog.close();
-      S.edit(detail.sensor);
+      S.editDevice(device.id);
     }
   }
 
   function pauseFor(minutes) {
     const dependents = $('sv-menu-deps')?.checked ?? false;
     closeMenu();
-    change('pause', { paused: true, minutes: minutes || null, dependents });
+    change(scope().sensors, 'pause', { paused: true, minutes: minutes || null, dependents });
   }
 
   menu.addEventListener('click', (e) => {
@@ -254,7 +320,8 @@
 
   menuButton.addEventListener('click', () => {
     if (menu.hidden) {
-      showMenu(S.actionsMenu(detail.sensor));
+      const { sensors, title, isPart } = scope();
+      showMenu(S.actionsMenu(sensors, isPart ? title : ''));
     } else {
       closeMenu();
     }
@@ -263,7 +330,7 @@
   // --- the rest of the window ---
   $('sv-close').addEventListener('click', () => dialog.close());
 
-  tabs.addEventListener('click', (e) => {
+  nav.addEventListener('click', (e) => {
     const button = e.target.closest('[data-sv-tab]');
     if (button) {
       tab = button.dataset.svTab;
@@ -272,9 +339,10 @@
   });
 
   pane.addEventListener('click', (e) => {
-    const button = e.target.closest('[data-sv-move], [data-sv-off], [data-sv-on], [data-sv-same]');
-    if (button) {
-      cardClicked(button);
+    if (e.target.closest('[data-sv-edit]')) {
+      const check = openCheck();
+      dialog.close();
+      S.edit(check);
     }
   });
 
@@ -294,8 +362,5 @@
     }
   });
 
-  dialog.addEventListener('close', () => {
-    closeMenu();
-    tab = '';
-  });
+  dialog.addEventListener('close', closeMenu);
 })();

@@ -21,8 +21,10 @@
 <link rel="stylesheet" href="Assets/link-windows.css">
 <link rel="stylesheet" href="Assets/portals.css">
 <link rel="stylesheet" href="Assets/sensors.css">
+<link rel="stylesheet" href="Assets/sensor-devices.css">
 <link rel="stylesheet" href="Assets/sensor-window.css">
 <link rel="stylesheet" href="Assets/sensor-form.css">
+<link rel="stylesheet" href="Assets/sensor-device-edit.css">
 <link rel="stylesheet" href="Assets/channels.css">
 <link rel="stylesheet" href="Assets/alerts.css">
 <link rel="stylesheet" href="Assets/wiki.css">
@@ -205,13 +207,16 @@
 <script src="Assets/cloud.js" defer></script>
 <script src="Assets/sensor-words.js" defer></script>
 <script src="Assets/sensor-charts.js" defer></script>
-<script src="Assets/sensor-card.js" defer></script>
+<script src="Assets/sensor-devices.js" defer></script>
+<script src="Assets/sensor-parts.js" defer></script>
 <script src="Assets/sensor-views.js" defer></script>
 <script src="Assets/sensors.js" defer></script>
 <script src="Assets/sensor-window-parts.js" defer></script>
+<script src="Assets/sensor-window-lists.js" defer></script>
 <script src="Assets/sensor-window.js" defer></script>
 <script src="Assets/sensor-fields.js" defer></script>
 <script src="Assets/sensor-form.js" defer></script>
+<script src="Assets/sensor-device-edit.js" defer></script>
 <script src="Assets/sensor-alerts.js" defer></script>
 <script src="Assets/sensor-logins.js" defer></script>
 <script src="Assets/wiki.js" defer></script>
@@ -1418,15 +1423,13 @@
     <header class="ptop" id="sn-top">
       <h1>Sensors</h1><em class="ptop-state" id="sn-state" hidden></em>
       <div class="ptop-nums">
-        <div><b id="sn-answering"><i class="sk sk-num"></i></b><span>Responding</span></div>
-        <div><b id="sn-week"><i class="sk sk-num"></i></b><span>Uptime (7 days)</span></div>
         <div class="after"><b id="sn-last"><i class="sk sk-num"></i></b><span>Last check</span></div>
       </div>
       <div class="cmdbar tl-cmds" id="sn-tools" role="toolbar" aria-label="Sensors" data-dock="sn-view sn-add">
         <button type="button" class="cmd tl-main" id="sn-add" data-can="sensors.edit"><svg><use href="#i-plus"/></svg><span>Add a sensor</span></button>
         <button type="button" class="cmd tl-plain" id="sn-newgroup" data-can="sensors.edit"><span>New group</span></button>
         <i class="tl-sep"></i>
-        <button type="button" class="cmd vm-pick" id="sn-view" popovertarget="sn-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Tiles"><svg><use href="#i-view-tiles"/></svg><span>Tiles</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <button type="button" class="cmd vm-pick" id="sn-view" popovertarget="sn-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Devices"><svg><use href="#i-server"/></svg><span>Devices</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         <div class="gear-menu vm-menu" id="sn-view-menu" popover></div>
         <button type="button" class="cmd-gear" id="sn-gear" data-can="sensors.alerts sensors.edit" data-tip="Alerts and settings" aria-label="Alert rules, notifications and sensor settings" popovertarget="sn-gear-menu"><svg><use href="#i-gear"/></svg></button>
         <div class="gear-menu" id="sn-gear-menu" popover>
@@ -1442,7 +1445,7 @@
       <nav class="dnav lists lp-nav sn-nav" id="sn-nav" aria-label="Sensors" hidden></nav>
       <div class="lp-main">
       <div class="sn-mapbar" id="sn-mapbar" hidden></div>
-      <div id="sn-list" data-skel="tiles:6"></div>
+      <div id="sn-list" data-skel="devices:3"></div>
 
       <div class="ln-empty" id="sn-empty" hidden><span class="big-ic ember"><svg><use href="#i-activity"/></svg></span>
         <div><b>No sensors yet</b><span>A sensor runs a check on a schedule: ping, an open port, a web page, a DNS name or a certificate. <span data-app>Rabbid Lab</span> sends an alert when a sensor stays down.</span></div>
@@ -2404,6 +2407,31 @@
     <button type="button" id="sd-cancel">Cancel</button><button type="button" class="primary" id="sd-save">Add sensor</button></div>
 </dialog>
 
+<dialog class="dialog sn-dialog de-dialog" id="device-dialog" aria-labelledby="de-title">
+  <h2 id="de-title">Edit</h2>
+  <div class="de-pane" id="de-pane">
+    <div class="form de-form">
+      <div><label for="de-name">Name</label><input id="de-name" maxlength="60" autocomplete="off" autofocus></div>
+      <div><label for="de-group">Group</label><select id="de-group"></select></div>
+      <div id="de-group-new-row" hidden><label for="de-group-new">Name of the new group</label><input id="de-group-new" maxlength="40" autocomplete="off"></div>
+    </div>
+    <section>
+      <header class="de-head"><h3>What it shows</h3><p>Drag a part to move it, or select it and use the arrow keys.</p>
+        <button type="button" class="link" id="de-usual">Put the usual ones back</button></header>
+      <div class="de-board" id="de-board"></div>
+      <div class="de-notshown"><span>Not shown</span><div class="de-off" id="de-off" data-column="4"></div></div>
+      <label class="de-same" id="de-same-row" hidden><input type="checkbox" id="de-same"><span id="de-same-text"></span></label>
+    </section>
+    <section>
+      <header class="de-head"><h3>Sensors</h3><p>Everything that is checked on this device.</p>
+        <select class="de-add" id="de-add" aria-label="Add a sensor"></select></header>
+      <div class="de-sensors" id="de-sensors"></div>
+    </section>
+  </div>
+  <p class="hint problem" id="de-problem" hidden></p>
+  <div class="dialog-foot"><button type="button" id="de-cancel">Cancel</button><button type="button" class="primary" id="de-save">Save</button></div>
+</dialog>
+
 <!-- A console address: add it (with its DNS alias when there is a domain), see what that did, or remove it (console.js, ConsoleNames.cs). -->
 <dialog class="dialog nm-dialog" id="name-dialog" aria-labelledby="nm-title">
   <h2 id="nm-title">Add an address</h2>
@@ -2479,12 +2507,13 @@
     <button type="button" id="ty-cancel">Cancel</button><button type="button" class="primary" id="ty-save">Add alert type</button></div>
 </dialog>
 
-<dialog class="dialog sv-win" id="sview-dialog" data-live aria-labelledby="sv-title">
-  <header class="sv-top"><div class="sv-name"><h2 id="sv-title"></h2><p id="sv-what"></p></div>
+<dialog class="dialog sv-win sn-dialog" id="sview-dialog" data-live aria-labelledby="sv-title">
+  <header class="sv-top"><span class="sv-logo" id="sv-logo"></span>
+    <div class="sv-name"><h2 id="sv-title"></h2><p id="sv-about"></p><p id="sv-state"></p></div>
     <span class="sv-acts-at"><button type="button" class="small" id="sv-acts" aria-haspopup="menu" aria-expanded="false" data-can="sensors.edit sensors.alerts">Actions<svg class="chev"><use href="#i-chevron-down"/></svg></button>
       <div class="sv-menu" id="sv-menu" role="menu" hidden></div></span>
     <button type="button" class="icon" id="sv-close" aria-label="Close"><svg><use href="#i-x"/></svg></button></header>
-  <div class="sv-split"><nav class="sv-nav" id="sv-nav" aria-label="Sensor"></nav><div class="sv-pane" id="sv-pane"></div></div>
+  <div class="sv-split"><nav class="sv-nav" id="sv-nav" aria-label="Device"></nav><div class="sv-pane" id="sv-pane" tabindex="-1" autofocus></div></div>
   <p class="hint problem" id="sv-problem" hidden></p>
 </dialog>
 

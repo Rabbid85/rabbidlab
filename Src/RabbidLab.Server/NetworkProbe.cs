@@ -61,6 +61,7 @@ public sealed partial class NetworkProbe(
         "nas" when sensor.Product == "synology" => SignedIn(sensor, login => Synology.Check(sensor, login, stop)),
         "nas" => SignedIn(sensor, login => TrueNas.Check(sensor, login, stop)),
         "vmware" => SignedIn(sensor, login => VMware.Check(sensor, login, stop)),
+        "unifi" => SignedIn(sensor, login => UniFi.Check(sensor, login, stop)),
         "snmp" => SignedIn(sensor, login => Snmp.Check(sensor, login, stop)),
         "svc" or "disk" => AskClient(sensor, stop),
         _ => PingHost(sensor, stop),
@@ -214,6 +215,11 @@ public sealed partial class NetworkProbe(
         {
             Title = $"{note} on {computer}",
             Detail = $"{free / 1e9:0} GB free of {total / 1e9:0} GB{label} · warning below {limit} %",
+            Reading = new DeviceReading
+            {
+                StoresName = "Drives",
+                Stores = [new StoreReading(sensor.Drive ?? "Drive", total, total - free).WithLimit(limit)],
+            },
         };
     }
 

@@ -12,6 +12,8 @@
     editing: null,
     kind: 'ping',
     values: {},
+    // what the login in values was picked for
+    loginFor: '',
     logins: [],
     computers: [],
   };
@@ -45,6 +47,7 @@
     tags: [],
     rule: S.startType,
     dependsOn: '',
+    partOf: '',
     watch: {},
     pins: {},
     ...noLogin(),
@@ -67,6 +70,7 @@
   F.start = (sensor) => {
     F.editing = sensor;
     F.values = newValues();
+    F.loginFor = '';
     if (!sensor) {
       return;
     }
@@ -82,6 +86,7 @@
     if (F.logins.find(({ id }) => id === sensor.login)?.kind === 'snmpv3') {
       F.values.snmpVersion = 'v3';
     }
+    F.loginFor = loginUse();
   };
 
   // --- one field ---
@@ -117,6 +122,9 @@
 
   // --- signing in ---
   F.loginKind = () => {
+    if (F.kind === 'unifi') {
+      return 'key';
+    }
     if (F.kind === 'nas') {
       return F.values.product === 'synology' ? 'user' : 'key';
     }
@@ -136,6 +144,15 @@
 
   const usableLogins = () => F.logins.filter(({ kind }) => kind === F.loginKind());
 
+  const loginUse = () => `${F.kind} ${F.loginKind()}`;
+
+  // one this kind of device uses already, or the password of an iDRAC goes to a NAS
+  function pickLogin() {
+    const known = usableLogins().find(({ id }) => S.all.some(({ kind, login }) => kind === F.kind && login === id));
+    F.values.login = known?.id || NEW_LOGIN;
+    F.loginFor = loginUse();
+  }
+
   function loginName({ name, username, used }) {
     const user = username && username !== name ? ` (${username})` : '';
     return `${name}${user} · ${count(used, 'sensor')}`;
@@ -148,7 +165,7 @@
       + secret('password', 'Password')
       + saveAs('Save them as', NAME_HINTS[F.kind]),
     key: () => secret('password', 'API key', true)
-      + saveAs('Save it as', 'TrueNAS API key'),
+      + saveAs('Save it as', F.kind === 'unifi' ? 'UniFi API key' : 'TrueNAS API key'),
     community: () => secret('password', 'Community', true)
       + saveAs('Save it as', 'SNMP community'),
     snmpv3: () => field('username', 'Username', { max: 120, hint: 'rabbidlab' })
@@ -251,6 +268,8 @@
     vmware: () => target('ESXi or vCenter address', 'vcenter.example.com')
       + signIn('A vSphere user with the Read-only role is enough.')
       + freeSpace('Warn when datastore free space is below'),
+    unifi: () => target('UniFi console address', '192.168.1.1 or unifi.example.com')
+      + signIn('Create one in UniFi under Settings > Control Plane > Integrations.'),
     snmp: () => target('Address', '192.168.2.30 or ups.example.com')
       + choice('value', 'Value to monitor', SNMP_VALUES, true)
       + snmpValue()
@@ -267,8 +286,9 @@
 
   F.fields = () => {
     const { values } = F;
-    if (values.login !== NEW_LOGIN && !usableLogins().some(({ id }) => id === values.login)) {
-      values.login = usableLogins()[0]?.id || NEW_LOGIN;
+    const isUsable = values.login === NEW_LOGIN || usableLogins().some(({ id }) => id === values.login);
+    if (F.loginFor !== loginUse() || !isUsable) {
+      pickLogin();
     }
     const isKept = isMissing() && values.seat === F.editing.seat;
     if (!isKept && !isListed(values.seat)) {
@@ -341,6 +361,7 @@
       tags: values.tags,
       rule: values.rule,
       dependsOn: values.dependsOn,
+      partOf: values.partOf || null,
     };
   };
 

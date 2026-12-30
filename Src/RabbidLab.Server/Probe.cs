@@ -12,7 +12,8 @@ public sealed record Probe(
     string? Detail = null,
     string? Title = null,
     List<ProbePart>? Parts = null,
-    string? Pin = null)
+    string? Pin = null,
+    DeviceReading? Reading = null)
 {
     public static Probe Down(string note) => new(false, Note: note);
 

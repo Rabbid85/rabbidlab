@@ -1,5 +1,18 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.653', [
+    'Sensors opens on Devices: every device with its pools or datastores, memory, CPU, disks with their temperature, hardware, VMs and apps. It takes the place of the tiles. Rows, Map and Charts are still under View.',
+    'A server, its web page and its iDRAC are one device. When a vCenter is signed in, its ESXi hosts get their numbers from it and need no sign-in of their own.',
+    'Edit on a device: drag its parts between four columns, take parts off and put them back, or do the same for every device of that kind. Name, group and sensors are in the same window.',
+    'Select a part to see all of it: every disk with its model and serial number, every VM, snapshot tasks, replication and the hosts of a vCenter.',
+    'New sensor type: UniFi, with clients, access points, switches, internet traffic, CPU and memory.',
+    'A web page sensor for TrueNAS, Synology, ESXi, vCenter, iDRAC or UniFi has a Sign in link that adds the rest.',
+    'TrueNAS is read over its current API, so it keeps working after TrueNAS removes the old one. It needs an https address: TrueNAS revokes an API key that is sent over http.',
+    'Storage and VMware sensors also warn when memory is 90% used or more. New ones check every minute.',
+    'Moving a device to another group moves all of its sensors.',
+    'Add a sensor: the first saved credentials were selected even when they belonged to another type of device. Only credentials that type already uses are selected now.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.652', [
     'The code of the Active Directory lists, menus and side panel is rewritten to our code rules. They look and work as before, except for the fixes below.',
     'Exporting selected users, groups or computers keeps the order of the list.',
@@ -2378,6 +2391,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.653': ['2026-12-29', 'feature', 'Sensors shows the whole device', 'sensordevices.jpg'],
   '1.1.652': ['2026-12-29', 'fix', 'Selected users export in the order of the list', 'selectedusers.jpg'],
   '1.1.651': ['2026-12-29', 'update', 'The loading icon is back on a reload', 'reloadicon.jpg'],
   '1.1.650': ['2026-12-29', 'fix', 'A locked OU cannot be picked', 'oupick.jpg'],

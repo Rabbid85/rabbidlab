@@ -4,6 +4,8 @@
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 .sk.w30 { width: 30%; } .sk.w45 { width: 45%; } .sk.w60 { width: 60%; } .sk.w75 { width: 75%; }
 .sk-lines { display: grid; gap: 8px; flex: 1; min-width: 0; }
+.sk-dev { display: grid; grid-template-columns: 200px repeat(4, minmax(0, 1fr)); gap: 40px; padding: 22px 0 60px; border-top: 1px solid var(--line); }
+.sk-dev:first-child { border-top: 0; }
 .sk-lines .sk, .sk-row .end, .sk-grow .sk, .sk-facts .sk, .sk-field > .sk, .sk-para .sk { height: 11px; }
 
 /* rows and tiles */

@@ -356,8 +356,9 @@ public sealed partial class Sensors
     private static bool WatchesHardware(Sensor sensor) => sensor.Kind switch
     {
         "hw" => true,
-        "nas" => Watches(sensor, "pools", "disks"),
-        "vmware" => Watches(sensor, "hosts", "alarms"),
+        "nas" => Watches(sensor, "pools", "disks", "memory"),
+        "vmware" => Watches(sensor, "hosts", "alarms", "memory"),
+        "unifi" => true,
         "snmp" => Watches(sensor, "battery", "power"),
         _ => false,
     };

@@ -1,4 +1,4 @@
-// The Sensors page: every sensor in its group, as cards, rows, a map or charts
+// The Sensors page: every device in its group, or every sensor as rows, a map or charts
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, has, count } = R;
@@ -6,13 +6,13 @@
 
   const VIEW_KEY = 'rabbidlab.sensors.view';
   const VIEWS = [
-    ['cards', 'Tiles', 'view-tiles', 'A card each, with its readings.'],
-    ['grid', 'Rows', 'view-rows', 'A list with columns to sort.'],
+    ['devices', 'Devices', 'server', 'Storage, memory, disks and what runs on each one.'],
+    ['grid', 'Rows', 'view-rows', 'Every sensor in a list, with columns to sort.'],
     ['map', 'Map', 'view-icons', 'A hexagon each, coloured by what you pick.'],
     ['charts', 'Charts', 'activity', 'Each one over the last hour.'],
   ];
   const isView = (key) => VIEWS.some(([view]) => view === key);
-  let view = isView(R.stored(VIEW_KEY)) ? R.stored(VIEW_KEY) : 'cards';
+  let view = isView(R.stored(VIEW_KEY)) ? R.stored(VIEW_KEY) : 'devices';
 
   const listArea = $('sn-list');
 
@@ -72,20 +72,9 @@
     }
   }
 
-  function averageUptime() {
-    const uptimes = S.all.map(({ up7 }) => up7).filter((uptime) => uptime !== null);
-    if (!uptimes.length) {
-      return '…';
-    }
-    const average = uptimes.reduce((sum, uptime) => sum + uptime, 0) / uptimes.length;
-    return S.percent(Math.round(average * 100) / 100);
-  }
-
   function drawTop() {
     const running = S.all.filter((sensor) => sensor.status !== 'paused');
     drawState(running);
-    $('sn-answering').textContent = S.all.length ? `${running.filter(S.answers).length} of ${running.length}` : '0';
-    $('sn-week').textContent = averageUptime();
     $('sn-last').textContent = S.lastCheck ? `${S.shortSince(S.lastCheck)} ago` : '…';
   }
 
@@ -340,28 +329,36 @@
     filterBar.pick('kind', chip === 'kind' ? [name] : []);
   });
 
-  // --- the sensors ---
-  function groupHtml(group, sensors) {
+  // --- the list ---
+  function groupHtml(group, items) {
     const add = has('sensors.edit')
       ? ` <button type="button" class="link" data-addto="${esc(group)}">Add a sensor</button>`
       : '';
     const empty = `<p class="hint lnone">No sensors in this group yet.${add}</p>`;
     return `
       <section class="lgroup" data-name="${esc(group)}">
-        ${S.groups.length ? groupTools.heading(group, sensors.length) : ''}
-        ${sensors.length ? S.inView(view, sensors) : empty}
+        ${S.groups.length ? groupTools.heading(group, items.length) : ''}
+        ${items.length ? S.inView(view, items) : empty}
       </section>`;
+  }
+
+  // a device shows when one of its sensors matches
+  function shownItems() {
+    const matches = filterBar.test();
+    return view === 'devices'
+      ? S.devices().filter(({ sensors }) => sensors.some(matches))
+      : S.all.filter(matches);
   }
 
   function drawList() {
     const isFiltered = filterBar.any();
-    const shown = S.all.filter(filterBar.test());
+    const shown = shownItems();
     const groups = [...S.groups, '']
-      .map((name) => ({ name, sensors: shown.filter((sensor) => (sensor.group || '') === name) }))
-      .filter(({ name, sensors }) => sensors.length || (name && !isFiltered));
+      .map((name) => ({ name, items: shown.filter(({ group }) => (group || '') === name) }))
+      .filter(({ name, items }) => items.length || (name && !isFiltered));
 
     const nothing = S.all.length ? '<p class="hint">No sensors match the filter.</p>' : '';
-    listArea.innerHTML = groups.map(({ name, sensors }) => groupHtml(name, sensors)).join('') || nothing;
+    listArea.innerHTML = groups.map(({ name, items }) => groupHtml(name, items)).join('') || nothing;
     if (!isFiltered) {
       listArea.insertAdjacentHTML('beforeend', groupTools.out(groups.some(({ name }) => !name)));
     }
@@ -492,12 +489,26 @@
 
   // --- clicks ---
   listArea.addEventListener('click', (e) => {
-    const add = e.target.closest('[data-addto]');
-    const sensor = e.target.closest('[data-open]');
-    if (add) {
-      S.edit(null, add.dataset.addto);
-    } else if (sensor) {
-      S.open(sensor.dataset.open);
+    const clicked = e.target.closest('[data-addto], [data-edit], [data-signin], [data-open]');
+    if (!clicked) {
+      return;
+    }
+    const { addto, edit, signin, open, tab } = clicked.dataset;
+    if (addto !== undefined) {
+      S.edit(null, addto);
+    } else if (edit) {
+      S.editDevice(edit);
+    } else if (signin) {
+      S.signIn(signin);
+    } else {
+      S.open(open, tab);
+    }
+  });
+  // the parts of a device are not real buttons
+  listArea.addEventListener('keydown', (e) => {
+    if (e.target.matches('.sn-part') && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      e.target.click();
     }
   });
   $('sn-add').addEventListener('click', () => S.edit(null));

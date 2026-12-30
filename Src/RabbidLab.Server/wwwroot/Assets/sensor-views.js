@@ -1,7 +1,7 @@
 // The Map and Charts views of the Sensors page, and the small pictures in its View list
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, options } = R;
+  const { $, esc, svg, options } = R;
   const S = R.sensors;
 
   const COLOR_KEY = 'rabbidlab.sensors.colour';
@@ -37,6 +37,15 @@
       text: (free) => `${Math.round(free)}% free`,
       cold: 'Most free',
       hot: 'Least free',
+    },
+    {
+      key: 'cpu',
+      name: 'CPU',
+      valueOf: (sensor) => lastNumber(sensor, 'cpu'),
+      heat: between,
+      text: (used) => `${Math.round(used)}%`,
+      cold: 'Idle',
+      hot: 'Busy',
     },
     {
       key: 'battery',
@@ -123,6 +132,20 @@
   });
 
   // --- charts ---
+  S.quiet = (text) => `<span class="sn-quiet">${esc(text)}</span>`;
+
+  const face = (sensor) => `
+    <span class="sn-face${S.linkIcons[sensor.id] ? '' : ' glyph'}">
+      ${S.picture(sensor)}
+      <i class="sn-badge">${svg(S.STATUSES[sensor.status].icon)}</i>
+    </span>`;
+
+  const title = (sensor) => `
+    <span class="sn-title">
+      <b>${esc(sensor.name)}</b>
+      ${sensor.status === 'up' ? '' : `<em>${S.statusName(sensor)}</em>`}
+    </span>`;
+
   const TONES = { bad: 'bad', warn: 'warn' };
 
   function responseChart(sensor) {
@@ -157,33 +180,32 @@
       return drawn || S.quiet(S.reading(sensor));
     }
 
-    const words = S.partsOnCard(sensor).map((part) => `${S.shortName(sensor, part)} ${S.shortReading(sensor, part)}`);
-    return S.quiet(`Reports words only: ${words.join(', ')}`);
+    return S.quiet(sensor.parts.map(({ name, now }) => `${name}: ${now}`).join(', '));
   }
 
   const chartRow = (sensor) => `
     <div class="sn-crow s-${sensor.status}" data-open="${esc(sensor.id)}">
       <button type="button" class="sn-cname" aria-label="${esc(sensor.name)}">
-        ${S.face(sensor)}
+        ${face(sensor)}
         <span class="sn-main">
-          ${S.title(sensor)}
+          ${title(sensor)}
           <small>${esc(`${S.checkName(sensor)} · ${S.address(sensor)}`)}</small>
         </span>
       </button>
       <span class="sn-areas">${charts(sensor)}</span>
     </div>`;
 
-  // --- a group's sensors in one of the views ---
-  S.inView = (view, sensors) => {
+  // --- a group's sensors in one of the views, or its devices ---
+  S.inView = (view, items) => {
     switch (view) {
       case 'map':
-        return `<div class="sn-hexes">${sensors.map(hexagon).join('')}</div>`;
+        return `<div class="sn-hexes">${items.map(hexagon).join('')}</div>`;
       case 'charts':
-        return `<div class="sn-crows">${sensors.map(chartRow).join('')}</div>`;
+        return `<div class="sn-crows">${items.map(chartRow).join('')}</div>`;
       case 'grid':
-        return S.grid.table(sensors);
+        return S.grid.table(items);
       default:
-        return `<div class="ltiles sn-tiles">${sensors.map(S.card).join('')}</div>`;
+        return `<div class="sn-devs">${items.map(S.deviceView).join('')}</div>`;
     }
   };
 
@@ -196,6 +218,11 @@
 
   // your own biggest group, drawn small
   S.smallView = (view) => {
+    if (view === 'devices') {
+      const devices = S.devices().toSorted((a, b) => Number(b.hasReading) - Number(a.hasReading));
+      return `<div class="sn-scale wide">${S.inView(view, devices.slice(0, 3))}</div>`;
+    }
+
     const groups = [...S.groups, ''].map((group) => S.all.filter((sensor) => (sensor.group || '') === group));
     const biggest = groups.reduce((best, sensors) => (sensors.length > best.length ? sensors : best), []);
     const shown = biggest.slice(0, view === 'charts' ? 4 : 8);

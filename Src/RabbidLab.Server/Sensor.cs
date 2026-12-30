@@ -34,8 +34,11 @@ public sealed class Sensor
     /// <summary>parts that count, null for all of them</summary>
     public List<string>? Watch { get; set; }
 
-    /// <summary>parts on its card, null for the first four</summary>
-    public List<string>? Card { get; set; }
+    /// <summary>parts of its device in each of the four columns, then the ones that are off. Null for the usual</summary>
+    public List<List<string>>? Shows { get; set; }
+
+    /// <summary>id of the sensor whose device this one belongs to. Its own id keeps it apart, null works it out</summary>
+    public string? PartOf { get; set; }
 
     /// <summary>nas: truenas or synology</summary>
     public string? Product { get; set; }

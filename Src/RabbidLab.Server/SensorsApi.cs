@@ -7,8 +7,8 @@ public sealed record PauseForm(bool Paused, int? Minutes = null, bool Dependents
 
 public sealed record MoveForm(string? Group);
 
-/// <summary>Same does every sensor of that kind</summary>
-public sealed record CardForm(List<string>? Keys, bool Same);
+/// <summary>Device is any sensor of that device, null takes this one out of it</summary>
+public sealed record PartOfForm(string? Device);
 
 public sealed record GatherForm(bool On, int? Secs);
 
@@ -33,7 +33,8 @@ public static class SensorsApi
         app.MapPost("/api/sensors/{id}/test", Test);
         app.MapPost("/api/sensors/{id}/check", Check);
         app.MapPost("/api/sensors/{id}/move", Move);
-        app.MapPost("/api/sensors/{id}/card", Card);
+        app.MapPost("/api/sensors/{id}/device", ChangeDevice);
+        app.MapPost("/api/sensors/{id}/partof", PutInDevice);
 
         app.MapPost("/api/sensors/groups", AddGroup);
         app.MapPost("/api/sensors/groups/rename", RenameGroup);
@@ -256,21 +257,38 @@ public static class SensorsApi
         return sensors.MoveTo(id, form.Group) is { } problem ? Bad(problem) : Results.Ok(sensors.View());
     }
 
-    private static IResult Card(string id, CardForm form, HttpContext context, Sensors sensors, ActivityLog log)
+    private static IResult ChangeDevice(string id, DeviceForm form, HttpContext context, Sensors sensors, ActivityLog log)
     {
         if (Access.RefuseUnless(context, Permissions.SensorsEdit) is { } refused)
         {
             return refused;
         }
-        if (sensors.ShowOnCard(id, form.Keys, form.Same) is { } problem)
+        if (sensors.ChangeDevice(id, form) is { } problem)
+        {
+            return Bad(problem);
+        }
+
+        log.Record(context, "sensors", "sensor.device", form.Same
+            ? $"Changed the device {form.Name} and what every device like it shows"
+            : $"Changed the device {form.Name}");
+        return Results.Ok(sensors.View());
+    }
+
+    private static IResult PutInDevice(string id, PartOfForm form, HttpContext context, Sensors sensors, ActivityLog log)
+    {
+        if (Access.RefuseUnless(context, Permissions.SensorsEdit) is { } refused)
+        {
+            return refused;
+        }
+        if (sensors.PutInDevice(id, form.Device) is { } problem)
         {
             return Bad(problem);
         }
 
         var name = NameOf(sensors, id);
-        log.Record(context, "sensors", "sensor.card", form.Same
-            ? $"Set what the cards of every sensor like {name} show"
-            : $"Set what the card of {name} shows");
+        log.Record(context, "sensors", "sensor.device", form.Device is null
+            ? $"Took the sensor {name} out of its device"
+            : $"Put the sensor {name} in the device of {NameOf(sensors, form.Device)}");
         return Results.Ok(sensors.View());
     }
 

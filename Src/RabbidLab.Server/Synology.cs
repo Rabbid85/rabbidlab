@@ -28,17 +28,11 @@ public static class Synology
                 {
                     return device.Failed("DSM did not return storage details. The account must be in the administrators group");
                 }
-
-                var volumes = storage.Items("data", "volumes").ToList();
-                var disks = storage.Items("data", "disks").ToList();
-                var parts = ReadParts(volumes, disks, sensor.WarnFree ?? SensorKinds.WarnFree);
-                var system = info.Text("data", "version_string") ?? "DSM";
-                var model = info.Text("data", "model") ?? "Synology";
-                var counts = $"{PlainText.Count(volumes.Count, "volume", "volumes")} · {PlainText.Count(disks.Count, "disk", "disks")}";
-                return Probe.OfParts(sensor, parts, (int) watch.ElapsedMilliseconds) with
+                var usage = await ReadUsage(device, api, sid, stop);
+                return Read(sensor, info, storage, usage) with
                 {
-                    Title = $"Signed in to {system} on a {model}",
-                    Detail = $"{counts} · as {login.Username}",
+                    Ms = (int) watch.ElapsedMilliseconds,
+                    Detail = $"{CountOf(storage)} · as {login.Username}",
                     Pin = device.Offer,
                 };
             }
@@ -66,6 +60,86 @@ public static class Synology
             ["session"] = "RabbidLab",
             ["format"] = "sid",
         }, stop);
+
+    // some models don't have it, the rest is still worth showing
+    private static async Task<JsonElement> ReadUsage(DeviceHttp device, string api, string sid, CancellationToken stop)
+    {
+        try
+        {
+            return await device.Get($"{api}/entry.cgi?api=SYNO.Core.System.Utilization&version=1&method=get&_sid={sid}", stop);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException)
+        {
+            return default;
+        }
+    }
+
+    private static string CountOf(JsonElement storage)
+    {
+        var volumes = storage.Items("data", "volumes").Count();
+        var disks = storage.Items("data", "disks").Count();
+        return $"{PlainText.Count(volumes, "volume", "volumes")} · {PlainText.Count(disks, "disk", "disks")}";
+    }
+
+    private static Probe Read(Sensor sensor, JsonElement info, JsonElement storage, JsonElement usage)
+    {
+        var warnFree = sensor.WarnFree ?? SensorKinds.WarnFree;
+        var volumes = storage.Items("data", "volumes").ToList();
+        var disks = storage.Items("data", "disks").ToList();
+        var memory = ReadMemory(usage);
+        var parts = ReadParts(volumes, disks, warnFree);
+        if (memory is not null)
+        {
+            parts.Add(memory.AsPart());
+        }
+
+        var system = info.Text("data", "version_string") ?? "DSM";
+        var model = info.Text("data", "model") ?? "Synology";
+        return Probe.OfParts(sensor, parts, 0) with
+        {
+            Title = $"Signed in to {system} on a {model}",
+            Reading = new DeviceReading
+            {
+                Os = system,
+                Model = model,
+                Up = info.Number("data", "uptime"),
+                StoresName = "Volumes",
+                Stores = [.. volumes.Select(volume => ReadVolume(volume).WithLimit(warnFree))],
+                Memory = memory,
+                Cpu = usage.Number("data", "cpu", "user_load") + usage.Number("data", "cpu", "system_load"),
+                Disks = [.. disks.Select(ReadDisk)],
+            },
+        };
+    }
+
+    private static MemoryReading? ReadMemory(JsonElement usage)
+    {
+        const double kilobyte = 1024;
+        var total = usage.Number("data", "memory", "total_real") * kilobyte;
+        var used = usage.Number("data", "memory", "real_usage") / 100 * total;
+        return total is null || used is null ? null : new MemoryReading(total.Value, [new MemoryPart("In use", used.Value)]);
+    }
+
+    private static StoreReading ReadVolume(JsonElement volume)
+    {
+        var status = volume.Text("status") ?? "unknown";
+        return new StoreReading(NameOf(volume), volume.Number("size", "total") ?? 0, volume.Number("size", "used") ?? 0)
+        {
+            State = status == "normal" ? "ok" : "bad",
+            Problem = status == "normal" ? null : PlainText.Sentence(status),
+            Layout = volume.Text("device_type") is { } type ? PlainText.Sentence(type) : null,
+        };
+    }
+
+    private static DiskReading ReadDisk(JsonElement disk) => new(disk.Text("name") ?? disk.Text("id") ?? "Disk")
+    {
+        State = IsNormal(disk) ? "ok" : "bad",
+        Problem = IsNormal(disk) ? null : PlainText.Sentence(disk.Text("status") ?? "failed"),
+        Celsius = disk.Number("temp"),
+        Size = disk.Number("size_total"),
+        Model = disk.Text("model")?.Trim(),
+        Serial = disk.Text("serial"),
+    };
 
     private static string WhyRefused(double? code) => code switch
     {

@@ -35,6 +35,10 @@ public sealed class SensorState
     public string? Note { get; set; }
     public List<ProbePart>? Parts { get; set; }
 
+    /// <summary>everything the last answer said, also while it is down</summary>
+    public DeviceReading? Reading { get; set; }
+    public DateTime? ReadAt { get; set; }
+
     /// <summary>last down alert</summary>
     public DateTime? Alerted { get; set; }
 

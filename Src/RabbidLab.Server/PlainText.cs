@@ -24,6 +24,9 @@ public static class PlainText
     public static string UpperFirst(string text) =>
         text.Length == 0 ? "" : char.ToUpperInvariant(text[0]) + text[1..];
 
+    /// <summary>DEGRADED to Degraded, for what devices shout at us</summary>
+    public static string Sentence(string text) => UpperFirst(text.ToLowerInvariant().Replace('_', ' '));
+
     /// <summary>1 sensor, 1,200 sensors</summary>
     public static string Count(int number, string one, string many) =>
         $"{number.ToString("N0", CultureInfo.InvariantCulture)} {(number == 1 ? one : many)}";

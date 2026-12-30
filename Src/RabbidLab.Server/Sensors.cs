@@ -13,7 +13,7 @@ public sealed partial class Sensors(
     Channels channels)
 {
     private const int Most = 200;
-    private const int MostOnCard = 4;
+    private const string HostCpu = "cpu of ";
     private const string Gone = "Sensor not found. It may have been deleted.";
 
     private readonly JsonFile<SensorsFile> file = folder.Json<SensorsFile>("sensors.json", JsonStyle.Indented);
@@ -69,12 +69,13 @@ public sealed partial class Sensors(
             var saved = file.Read();
             var groups = Known(saved);
             var byId = saved.Sensors.ToDictionary(sensor => sensor.Id);
+            var devices = Devices();
             var sorted = saved.Sensors
                 .OrderBy(sensor => PlaceOf(sensor, groups))
                 .ThenBy(sensor => sensor.Name, Grouping.Same);
             return new
             {
-                sensors = sorted.Select(sensor => Row(sensor, byId)).ToList(),
+                sensors = sorted.Select(sensor => Row(sensor, byId, devices)).ToList(),
                 groups,
                 types = alerts.Types(),
                 startType = alerts.StartType().Id,
@@ -102,9 +103,11 @@ public sealed partial class Sensors(
             }
 
             var state = StateOf(sensor);
+            var devices = Devices();
             return new
             {
-                sensor = Row(sensor, file.Read().Sensors.ToDictionary(other => other.Id)),
+                sensor = Row(sensor, file.Read().Sensors.ToDictionary(other => other.Id), devices),
+                reading = ReadingOf(sensor, devices),
                 up24 = state.Uptime(24),
                 up7 = state.Uptime(168),
                 samples = state.Recent.ToList(),
@@ -114,7 +117,7 @@ public sealed partial class Sensors(
         }
     }
 
-    private object Row(Sensor sensor, Dictionary<string, Sensor> byId)
+    private object Row(Sensor sensor, Dictionary<string, Sensor> byId, SensorDevices devices)
     {
         var state = StateOf(sensor);
         var parent = DownParent(sensor, byId);
@@ -133,7 +136,6 @@ public sealed partial class Sensors(
             sensor.WarnDays,
             sensor.Login,
             sensor.Watch,
-            sensor.Card,
             sensor.Pin,
             sensor.Product,
             sensor.WarnFree,
@@ -153,6 +155,9 @@ public sealed partial class Sensors(
             sensor.Invert,
             sensor.Timeout,
             sensor.DependsOn,
+            sensor.Shows,
+            sensor.PartOf,
+            device = devices.HeadOf(sensor).Id,
             tags = sensor.Tags ?? [],
             type = sensor.Rule,
             alert = new { times.After, times.Again, times.Back },
@@ -162,12 +167,35 @@ public sealed partial class Sensors(
             ms = state.Ms,
             note = state.Note,
             parts = state.Parts,
+            reading = ReadingOf(sensor, devices)?.ForPage(),
+            readAt = LentFrom(sensor, devices)?.ReadAt ?? state.ReadAt,
             @checked = state.Checked,
             recent = state.Recent.Select(sample => sample.Ms).ToList(),
-            series = state.Series.ToDictionary(part => part.Key, part => part.Value.Select(reading => reading.Value).ToList()),
+            series = SeriesOf(sensor, state, devices),
             up7 = state.Uptime(168),
         };
     }
+
+    private DeviceReading? ReadingOf(Sensor sensor, SensorDevices devices) =>
+        StateOf(sensor).Reading ?? devices.LentTo(sensor)?.Host.Reading;
+
+    private SensorState? LentFrom(Sensor sensor, SensorDevices devices) =>
+        devices.LentTo(sensor) is { } lent ? StateOf(lent.From) : null;
+
+    private Dictionary<string, List<double>> SeriesOf(Sensor sensor, SensorState state, SensorDevices devices)
+    {
+        var series = state.Series
+            .Where(part => !part.Key.StartsWith(HostCpu, StringComparison.Ordinal))
+            .ToDictionary(part => part.Key, part => Values(part.Value));
+        if (devices.LentTo(sensor) is { } lent
+            && StateOf(lent.From).Series.TryGetValue(HostCpu + lent.Host.Name, out var cpu))
+        {
+            series["cpu"] = Values(cpu);
+        }
+        return series;
+    }
+
+    private static List<double> Values(List<Reading> readings) => [.. readings.Select(reading => reading.Value)];
 
     private static string StatusOf(Sensor sensor, SensorState state, Sensor? downParent)
     {
@@ -205,6 +233,10 @@ public sealed partial class Sensors(
             if (form.DependsOn is not null)
             {
                 sensor.DependsOn = Words.Blank(form.DependsOn);
+            }
+            if (Find(form.PartOf) is not null)
+            {
+                sensor.PartOf = form.PartOf;
             }
             if (old is null && sensor.Kind == "cert" && form.WarnDays is null)
             {
@@ -271,7 +303,8 @@ public sealed partial class Sensors(
         sensor.Added = old.Added;
         sensor.AddedBy = old.AddedBy;
         sensor.Link = old.Link;
-        sensor.Card = old.Card;
+        sensor.Shows = old.Shows;
+        sensor.PartOf = old.PartOf;
         sensor.DependsOn = Find(old.DependsOn)?.Id;
         sensor.Paused = old.Paused;
         sensor.PausedUntil = old.PausedUntil;

@@ -14,7 +14,7 @@
       area: SENSORS,
       look: 'hw',
       icon: 'server',
-      name: 'Hardware fault (fan, power supply or disk)',
+      name: 'Hardware fault (fan, power supply or disk) or memory almost full',
       severity: 'critical',
     },
     { key: 'seat.offline', area: 'Devices', look: 'seat', icon: 'monitor', name: 'Computer stopped checking in', severity: 'warning' },

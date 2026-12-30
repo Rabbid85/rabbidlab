@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security;
 using System.Text;
 using System.Xml.Linq;
@@ -8,6 +9,26 @@ namespace RabbidLab.Server;
 public sealed class VSphereFault(string code, string message) : Exception(message)
 {
     public string Code => code;
+}
+
+/// <summary>a host, a VM or a datastore with the properties we asked for</summary>
+public sealed class VSphereItem(string id, Dictionary<string, XElement> values)
+{
+    /// <summary>such as host-12, that is how they point at each other</summary>
+    public string Id => id;
+
+    public string Name => Text("name") ?? "Unnamed";
+
+    public string? Text(string property) => values.GetValueOrDefault(property)?.Value;
+
+    public double? Number(string property) =>
+        double.TryParse(Text(property), CultureInfo.InvariantCulture, out var number) ? number : null;
+
+    /// <summary>every value with this name anywhere in a property that is a list</summary>
+    public List<string> All(string property, string name) =>
+    [
+        .. values.GetValueOrDefault(property)?.Descendants().Where(value => value.Name.LocalName == name).Select(value => value.Value) ?? [],
+    ];
 }
 
 /// <summary>the few vsphere calls we need, still SOAP in this day and age</summary>
@@ -30,9 +51,13 @@ public sealed class VSphere
         views = First(content, "viewManager");
         root = First(content, "rootFolder");
         Product = content.Descendants(Vim + "about").Elements(Vim + "fullName").FirstOrDefault()?.Value ?? "vSphere";
+        IsVCenter = content.Descendants(Vim + "apiType").FirstOrDefault()?.Value == "VirtualCenter";
     }
 
     public string Product { get; }
+
+    /// <summary>false for a single ESXi host</summary>
+    public bool IsVCenter { get; }
 
     public static async Task<VSphere> Connect(HttpClient http, string address, CancellationToken stop)
     {
@@ -59,7 +84,7 @@ public sealed class VSphere
         """, CancellationToken.None);
 
     /// <summary>everything of a type, with the properties you ask for</summary>
-    public async Task<List<Dictionary<string, string>>> List(string type, string[] properties, CancellationToken stop)
+    public async Task<List<VSphereItem>> List(string type, string[] properties, CancellationToken stop)
     {
         var made = await Call($"""
             <urn:CreateContainerView>
@@ -131,11 +156,13 @@ public sealed class VSphere
         return [.. answer.Descendants(Vim + "overallStatus").Select(status => status.Value)];
     }
 
-    private static List<Dictionary<string, string>> ReadObjects(XDocument answer) =>
+    private static List<VSphereItem> ReadObjects(XDocument answer) =>
     [
-        .. answer.Descendants(Vim + "objects").Select(item => item.Elements(Vim + "propSet").ToDictionary(
-            property => property.Element(Vim + "name")?.Value ?? "",
-            property => property.Element(Vim + "val")?.Value ?? "")),
+        .. answer.Descendants(Vim + "objects").Select(item => new VSphereItem(
+            item.Element(Vim + "obj")?.Value ?? "",
+            item.Elements(Vim + "propSet")
+                .Where(property => property.Element(Vim + "name") is not null && property.Element(Vim + "val") is not null)
+                .ToDictionary(property => property.Element(Vim + "name")!.Value, property => property.Element(Vim + "val")!))),
     ];
 
     private static string First(XDocument document, string name) =>

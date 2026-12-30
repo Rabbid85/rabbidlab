@@ -37,6 +37,7 @@ public sealed record SensorForm
     public int? Timeout { get; init; }
     public List<string>? Tags { get; init; }
     public string? DependsOn { get; init; }
+    public string? PartOf { get; init; }
 
     /// <summary>the form that would save this sensor as it is</summary>
     public static SensorForm Of(Sensor sensor) => new()
@@ -76,7 +77,7 @@ public sealed record SensorForm
 /// <summary>turns a form into a sensor we can check</summary>
 public static partial class SensorForms
 {
-    private const int MostName = 60;
+    public const int MostName = 60;
     private const int MostTags = 8;
     private static readonly int[] Intervals = [30, 60, 300, 3600];
 
