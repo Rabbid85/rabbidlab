@@ -1,5 +1,20 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.657', [
+    'The code of Microsoft cloud and Sync is rewritten to our code rules, page and server. They look and work as before, except for the fixes below.',
+    'An open Microsoft cloud page follows someone else connecting or disconnecting, without a refresh.',
+    'Connecting to Microsoft carries on when the network drops for a moment near the end. A disconnect while it is being set up stays a disconnect.',
+    'Disconnect works when Microsoft cannot be reached or the certificate cannot be read.',
+    'A tenant without Exchange no longer hangs while it is connected.',
+    'Setting up manually makes a new script when the certificate is lost.',
+    'When Microsoft answers with something that cannot be read, the page says so.',
+    'A sync that stops because of an error is logged as failed. One domain controller that fails no longer stops the sync for the others.',
+    'A domain controller that stops answering shows as Unreachable.',
+    'A newer change is shown when an older one of the same object was already copied.',
+    'Last synced shows the date when it was not today.',
+    'Copy ID works when the console is opened over http.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.656', [
     'The code of Group Policy is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
     'A GPO whose settings cannot be read says why. It used to ask the server again and again without saying anything.',
@@ -2433,6 +2448,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.657': ['2026-12-29', 'fix', 'Microsoft cloud keeps itself up to date', 'cloudlive.jpg'],
   '1.1.656': ['2026-12-29', 'fix', 'Group Policy asks for a login once', 'gpologin.jpg'],
   '1.1.655': ['2026-12-29', 'fix', 'Network recognizes devices better', 'networktypes.jpg'],
   '1.1.654': ['2026-12-29', 'fix', 'The org chart opens with two managers in a loop', 'orgchart.jpg'],

@@ -294,6 +294,52 @@ public sealed class MicrosoftCloudTests : IDisposable
         Assert.DoesNotContain("app-id", File.ReadAllText(Path.Combine(data, "cloud.json")));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Disconnecting_while_it_is_being_connected_stays_disconnected(bool isManual)
+    {
+        const string tenant = "11111111-2222-3333-4444-555555555555";
+        app.Microsoft.Tenant = tenant;
+        var reached = new TaskCompletionSource();
+        var goOn = new TaskCompletionSource();
+        app.Microsoft.Wait = url =>
+        {
+            if (!url.StartsWith("https://management.azure.com", StringComparison.Ordinal))
+            {
+                return Task.CompletedTask;
+            }
+            reached.TrySetResult();
+            return goOn.Task;
+        };
+        var admin = await app.SignedIn();
+        if (isManual)
+        {
+            await Json(await admin.PostAsJsonAsync("/api/cloud/manual/script", new { }));
+            await Json(await admin.PostAsJsonAsync("/api/cloud/manual", new { tenant, app = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" }));
+        }
+        else
+        {
+            await Back((await Json(await admin.PostAsJsonAsync("/api/cloud/connect", new { })))["url"]!.GetValue<string>());
+        }
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        var connecting = app.Services.GetRequiredService<MicrosoftCloud>().Connecting!;
+
+        await Json(await admin.PostAsJsonAsync("/api/cloud/disconnect", new { }));
+        goOn.SetResult();
+        for (var i = 0; i < 400 && !connecting.Finished; i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.Equal("Connecting was cancelled.", connecting.Problem);
+        Assert.False((await Json(await admin.GetAsync("/api/cloud")))["connected"]!.GetValue<bool>());
+        if (!isManual)
+        {
+            Assert.Single(app.Microsoft.Sent("DELETE", "graph.microsoft.com/v1.0/applications/app-object"));
+        }
+    }
+
     [Fact]
     public async Task Set_up_manually_gives_a_script_and_connects_the_app_it_made_with_no_sign_in_here()
     {
@@ -364,6 +410,87 @@ public sealed class MicrosoftCloudTests : IDisposable
         Assert.False(string.IsNullOrEmpty(JsonNode.Parse(File.ReadAllText(Path.Combine(data, "cloud.json")))!["pending"]?.GetValue<string>())); // the script still works
     }
 
+    [Fact]
+    public async Task Losing_the_network_after_the_app_is_made_still_connects_and_says_what_is_missing()
+    {
+        app.Microsoft.IsDown = url => url.Contains("roleManagement", StringComparison.Ordinal) || url.StartsWith("https://management.azure.com", StringComparison.Ordinal);
+        var admin = await app.SignedIn();
+        await Back((await Json(await admin.PostAsJsonAsync("/api/cloud/connect", new { })))["url"]!.GetValue<string>());
+
+        var now = await Finished(admin);
+
+        Assert.Null(now["connecting"]!["problem"]?.GetValue<string>());
+        Assert.True(now["connected"]!.GetValue<bool>());
+        Assert.False(now["exchange"]!.GetValue<bool>());
+        var notes = now["notes"]!.AsArray().Select(note => note!.GetValue<string>()).ToList();
+        Assert.Contains(notes, note => note.StartsWith("Exchange: the Global Reader role could not be given (Could not reach Microsoft", StringComparison.Ordinal));
+        Assert.Contains(notes, note => note.StartsWith("Azure: Could not reach Microsoft", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_tenant_without_Exchange_connects_too()
+    {
+        app.Microsoft.HasNoExchange = true;
+        var admin = await Connected();
+
+        var made = JsonNode.Parse(app.Microsoft.SentTo("POST", "https://graph.microsoft.com/v1.0/applications").Single())!;
+
+        Assert.Single(made["requiredResourceAccess"]!.AsArray());
+        Assert.Contains("2 Microsoft Graph permissions", (await Json(await admin.GetAsync("/api/cloud")))["connecting"]!["done"]!.AsArray().Select(done => done!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Disconnecting_works_while_Microsoft_is_out_of_reach_and_says_what_is_left_behind()
+    {
+        var admin = await Connected();
+        app.Microsoft.IsDown = _ => true;
+
+        var problem = (await Json(await admin.PostAsJsonAsync("/api/cloud/disconnect", new { })))["problem"]!.GetValue<string>();
+
+        Assert.Contains("app-id could not be deleted", problem);
+        Assert.Contains("App registrations", problem);
+        Assert.False((await Json(await admin.GetAsync("/api/cloud")))["connected"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task A_certificate_this_server_can_no_longer_read_says_so_and_disconnecting_still_works()
+    {
+        var path = Path.Combine(data, "cloud.json");
+        var lost = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+        File.WriteAllText(path, $$"""{ "tenant": "tenant-1", "appId": "app-id", "certificate": "{{lost}}", "pending": "{{lost}}" }""");
+        var admin = await app.SignedIn();
+
+        var users = await admin.GetAsync("/api/cloud/entra/users");
+        Assert.Equal(HttpStatusCode.BadRequest, users.StatusCode);
+        Assert.Contains("can no longer read", await users.Content.ReadAsStringAsync());
+
+        Assert.Contains("can no longer read", (await Json(await admin.PostAsJsonAsync("/api/cloud/disconnect", new { })))["problem"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_script_certificate_this_server_lost_the_keys_for_is_replaced()
+    {
+        var lost = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+        File.WriteAllText(Path.Combine(data, "cloud.json"), $$"""{ "pending": "{{lost}}" }""");
+        var admin = await app.SignedIn();
+
+        var script = (await Json(await admin.PostAsJsonAsync("/api/cloud/manual/script", new { })))["script"]!.GetValue<string>();
+
+        Assert.Contains("$certificate = 'MII", script);
+    }
+
+    [Fact]
+    public async Task An_answer_nobody_can_read_is_an_error_on_the_page_not_a_crash()
+    {
+        var admin = await Connected();
+        app.Microsoft.Garbage = "<html>Down for maintenance</html>";
+
+        var users = await admin.GetAsync("/api/cloud/entra/users");
+
+        Assert.Equal(HttpStatusCode.BadRequest, users.StatusCode);
+        Assert.Contains("Could not reach Microsoft", await users.Content.ReadAsStringAsync());
+    }
+
     private static string Pad(string b64) => b64.Replace('-', '+').Replace('_', '/') + new string('=', (4 - b64.Length % 4) % 4);
 }
 
@@ -383,6 +510,17 @@ public sealed class FakeMicrosoft : HttpMessageHandler
 
     /// <summary>The person signing in may make app registrations but not give them permissions.</summary>
     public bool RefusePermissions { get; set; }
+
+    /// <summary>addresses that don't answer at all</summary>
+    public Func<string, bool>? IsDown { get; set; }
+
+    /// <summary>holds up the answer to an address</summary>
+    public Func<string, Task>? Wait { get; set; }
+
+    public bool HasNoExchange { get; set; }
+
+    /// <summary>what the lists answer instead of json</summary>
+    public string? Garbage { get; set; }
     public string? Anchor { get; private set; }
 
     /// <summary>The bodies sent with this method to an address containing this text.</summary>
@@ -424,6 +562,14 @@ public sealed class FakeMicrosoft : HttpMessageHandler
         {
             Anchor = anchor.Single();
         }
+        if (Wait is not null)
+        {
+            await Wait(url);
+        }
+        if (IsDown?.Invoke(url) == true)
+        {
+            throw new HttpRequestException("No such host is known.");
+        }
         return Answer(method, url, body);
     }
 
@@ -460,6 +606,10 @@ public sealed class FakeMicrosoft : HttpMessageHandler
         }
         if (url.StartsWith(graph + "servicePrincipals?", StringComparison.Ordinal))
         {
+            if (HasNoExchange && url.Contains("00000002-0000-0ff1-ce00-000000000000", StringComparison.Ordinal))
+            {
+                return Ok(new { value = Array.Empty<object>() });
+            }
             return url.Contains("00000003-0000-0000-c000-000000000000", StringComparison.Ordinal)
                 ? Ok(new { value = new[] { new { id = "graph-sp", appRoles = new[] { new { id = "user-r", value = "User.Read.All" }, new { id = "group-r", value = "Group.Read.All" }, new { id = "user-rw", value = "User.ReadWrite.All" }, new { id = "group-rw", value = "Group.ReadWrite.All" }, new { id = "dir-rw", value = "Directory.ReadWrite.All" } } } } })
                 : Ok(new { value = new[] { new { id = "exo-sp", appRoles = new[] { new { id = "exo-app", value = "Exchange.ManageAsApp" } } } } });
@@ -490,6 +640,10 @@ public sealed class FakeMicrosoft : HttpMessageHandler
         }
         if (url.StartsWith(graph + "users?", StringComparison.Ordinal))
         {
+            if (Garbage is not null)
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Garbage) };
+            }
             return Ok(new { value = new object[]
             {
                 new { id = "u1", displayName = "Avery Brooks", userPrincipalName = "avery@northwindlabs.com", accountEnabled = true, onPremisesSyncEnabled = (bool?) null, assignedLicenses = new object[] { new { }, new { } }, userType = "Member" },

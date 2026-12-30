@@ -1,13 +1,13 @@
 namespace RabbidLab.Server;
 
-/// <summary>The PowerShell script of Set up manually: it makes the app registration MicrosoftCloud would make, as the person running it, on their own computer. Windows PowerShell 5.1 and later, no modules.</summary>
+/// <summary>the script behind Set up manually, does what Connect does on their own computer. PowerShell 5.1 and no modules</summary>
 public static class CloudScript
 {
-    /// <summary>The script for this server: the app's name, and the public half of the certificate the app signs in with.</summary>
+    /// <summary>certificate is the public half</summary>
     public static string Text(string name, string certificate) => Script
         .Replace("{NAME}", name.Replace("'", "''"))
         .Replace("{CERTIFICATE}", certificate)
-        .Replace("{PERMISSIONS}", string.Join(", ", MicrosoftCloud.GraphPermissions.Select(p => $"'{p}'")))
+        .Replace("{PERMISSIONS}", string.Join(", ", MicrosoftCloud.GraphPermissions.Select(permission => $"'{permission}'")))
         .Replace("{CLIENT}", MicrosoftCloud.SignInClient)
         .Replace("{ROLE}", MicrosoftCloud.GlobalReader)
         .Replace("{ROLENAME}", MicrosoftCloud.RoleName)

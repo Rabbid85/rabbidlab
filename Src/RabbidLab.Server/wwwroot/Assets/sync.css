@@ -1,4 +1,4 @@
-/* Sync (sync.js): one card with the sync buttons and a grid of the DCs (and Microsoft 365), then a grid of every change. One column. A DC's row has the flask, which fills and then becomes a tick or a cross, and a progress line along its bottom. */
+/* Sync: a card with the buttons and the DCs, then the recent changes */
 .sync-body { display: grid; gap: 14px; padding: 16px var(--side, 44px) 48px; }
 .sync-body > .gcard { margin-top: 0; }
 #page-sync .grow { flex: 1; }
@@ -8,12 +8,24 @@
 .sy-head p { margin: 2px 0 0; font-size: 13px; }
 .sy-problem { margin: 0 16px 16px; color: #C9CCDA; }
 .sy-gtitle { color: var(--title); font-size: 14px; font-weight: 650; }
-.sy-gtitle small { margin-left: 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 
-/* The three syncs, and Delta or Full for Microsoft 365. */
+/* the sync buttons, and Delta or Full */
 #sy-acts { display: grid; gap: 10px; padding: 0 16px; }
-.sy-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sy-btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; font-size: 13.5px; font-weight: 600; }
+.sy-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
 .sy-btn svg { width: 15px; height: 15px; }
 .sy-btn2 { border: 1px solid var(--line-strong); background: #1A1C28; color: var(--title); }
 .sy-btn2:hover { background: #222536; }
@@ -21,58 +33,172 @@
 .sy-btn:disabled { opacity: .45; cursor: default; }
 .sy-type { display: inline-flex; align-items: center; gap: 8px; }
 .sy-typel { color: var(--muted); font-size: 13px; font-weight: 600; }
-.sy-seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--field); }
-.sy-seg button { height: 28px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.sy-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--field);
+}
+.sy-seg button {
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
 .sy-seg button:hover { color: var(--title); }
 .sy-seg button[aria-pressed="true"] { background: #23263A; color: #fff; }
-/* A plain note: a grey box, the colour only on its icon. */
-.sy-info { display: flex; gap: 10px; margin: 0; padding: 10px 13px; border: 1px solid var(--line-strong); border-radius: 10px; background: #12141F; color: #C9CCDA; font-size: 13px; line-height: 1.5; }
-.sy-info svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: #F2BE6B; }
+/* the note about a full sync */
+.sy-info {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #12141F;
+  color: #C9CCDA;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sy-info svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: #F2BE6B;
+}
 .sy-info b { color: #fff; }
 
-/* The lists are grids (grid.js), each with its bar. One row per DC and for Microsoft 365: the flask before the name, the state in words, and the line along the row's bottom. */
+/* a DC's row: the flask, its name and how it is going */
 .sy-card > .gbar { padding-block: 0; }
 .sy-dcs .tr { position: relative; }
-.sy-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sy-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 .sy-name b { min-width: 0; color: var(--title); font-weight: 600; }
 #sy-filters { flex: none; }
 .sy-st { display: flex; align-items: center; min-width: 0; }
-.sy-lab { overflow: hidden; color: #8A8FA8; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; transition: color .25s; }
+.sy-lab {
+  overflow: hidden;
+  color: #8A8FA8;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: color .25s;
+}
 [data-s="run"] .sy-lab { color: #E6E8F2; }
 [data-s="ok"] .sy-lab { color: #C9CCDA; }
 [data-s="bad"] .sy-lab { color: #FF8D9B; }
 
-/* The flask: the liquid rises with progress and bubbles while running, then a tick or a cross replaces it. */
-.sy-ind { position: relative; display: grid; flex: none; place-items: center; width: 24px; height: 24px; }
+/* the flask fills up, then a tick or a cross takes its place */
+.sy-ind {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
 .sy-ind > svg { position: absolute; transition: opacity .25s, transform .3s cubic-bezier(.3, 1.4, .5, 1); }
-.sy-ok, .sy-bad { width: 17px; height: 17px; opacity: 0; transform: scale(.4); }
+.sy-ok, .sy-bad {
+  width: 17px;
+  height: 17px;
+  opacity: 0;
+  transform: scale(.4);
+}
 .sy-ok { color: var(--ok); }
 .sy-bad { color: var(--red); }
 [data-s="ok"] .sy-ok, [data-s="bad"] .sy-bad { opacity: 1; transform: none; }
 .fk-svg { width: 22px; height: 22px; }
-.fk-glass { fill: none; stroke: #4A4F68; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
-.fk-liq { fill: var(--accent); transform-box: view-box; transform-origin: 12px 21px; transform: scaleY(0); transition: transform 1s linear; }
+.fk-glass {
+  fill: none;
+  stroke: #4A4F68;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke .25s;
+}
+.fk-liq {
+  fill: var(--accent);
+  transform-box: view-box;
+  transform-origin: 12px 21px;
+  transform: scaleY(0);
+  transition: transform 1s linear;
+}
 .fk-b { fill: #fff; opacity: 0; }
 [data-s="run"] .fk-glass { stroke: var(--accent-soft); }
 [data-s="run"] .fk-b { animation: sy-rise 1.1s ease-in infinite; }
 [data-s="run"] .fk-b.b2 { animation-delay: .5s; }
-@keyframes sy-rise { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: .8; } 100% { opacity: 0; transform: translateY(-7px); } }
+@keyframes sy-rise {
+  0% { opacity: 0; transform: translateY(0); }
+  30% { opacity: .8; }
+  100% { opacity: 0; transform: translateY(-7px); }
+}
 [data-s="ok"] .fk-svg, [data-s="bad"] .fk-svg { opacity: 0; transform: scale(.5); }
 [data-s="idle"] .fk-glass, [data-s="wait"] .fk-glass { stroke: #3A3E55; }
 [data-s="idle"] .sy-ind .fk-svg { opacity: .55; }
-/* Going back to empty, or starting again, jumps there: the flask and the line never run backwards. */
+/* no running backwards */
 .sy-dcs .tr.snap .fk-liq, .sy-dcs .tr.snap .sy-ln i { transition: none; }
-/* The line along the row's foot: it grows with the flask, turns green and fades, or stops red. */
-.sy-dcs .sy-ln { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; }
-.sy-ln i { display: block; width: 0; height: 100%; background: var(--accent-soft); transition: width 1s linear; }
+/* the line along the bottom of the row */
+.sy-dcs .sy-ln {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  pointer-events: none;
+}
+.sy-ln i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent-soft);
+  transition: width 1s linear;
+}
 [data-s="ok"] .sy-ln i { background: var(--ok); opacity: 0; transition: opacity .8s .5s, background .2s, width .3s; }
 [data-s="bad"] .sy-ln i { background: var(--red); }
 
-/* The changes: what a change is to, and how it went. */
-.sy-obj { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.sy-obj > svg { flex: none; width: 17px; height: 17px; color: #8B90A5; }
-.sy-obj b { display: block; min-width: 0; overflow: hidden; color: #fff; font-size: 13.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
-.sy-cell { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: #A9ADC2; font-size: 12.5px; white-space: nowrap; }
+/* the recent changes */
+.sy-obj {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sy-obj > svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: #8B90A5;
+}
+.sy-obj b {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sy-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #A9ADC2;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
 .sy-cell > svg { flex: none; width: 15px; height: 15px; }
 .sy-cell[data-s="ok"] { color: var(--ok); }
 .sy-cell[data-s="bad"] { color: #FF8D9B; }
@@ -81,6 +207,20 @@
 .sy-cell[data-s="unknown"] > svg { color: var(--muted); }
 .sy-cell[data-s="origin"] { color: var(--accent-soft); }
 
-/* The side panel: what went wrong, in the console's red box. */
-.sy-err { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid rgba(255, 107, 125, .35); border-radius: 10px; background: rgba(255, 107, 125, .07); color: #FF8D9B; font-size: 13px; }
-.sy-err p { margin: 0; color: #C9CCDA; font-size: 12.5px; line-height: 1.5; }
+/* the side panel's error */
+.sy-err {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 107, 125, .35);
+  border-radius: 10px;
+  background: rgba(255, 107, 125, .07);
+  color: #FF8D9B;
+  font-size: 13px;
+}
+.sy-err p {
+  margin: 0;
+  color: #C9CCDA;
+  font-size: 12.5px;
+  line-height: 1.5;
+}

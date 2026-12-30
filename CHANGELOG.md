@@ -2,6 +2,22 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.657 (2026-12-29)
+
+- The code of Microsoft cloud and Sync is rewritten to our code rules, page and server. They look and work as before, except for the fixes below.
+- An open Microsoft cloud page follows someone else connecting or disconnecting, without a refresh.
+- Connecting to Microsoft carries on when the network drops for a moment near the end. A disconnect while it is being set up stays a disconnect.
+- Disconnect works when Microsoft cannot be reached or the certificate cannot be read.
+- A tenant without Exchange no longer hangs while it is connected.
+- Setting up manually makes a new script when the certificate is lost.
+- When Microsoft answers with something that cannot be read, the page says so.
+- A sync that stops because of an error is logged as failed. One domain controller that fails no longer stops the sync for the others.
+- A domain controller that stops answering shows as Unreachable.
+- A newer change is shown when an older one of the same object was already copied.
+- Last synced shows the date when it was not today.
+- Copy ID works when the console is opened over http.
+- There is no new client in this version.
+
 ## 1.1.656 (2026-12-29)
 
 - The code of Group Policy is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.

@@ -220,6 +220,16 @@
 <script src="Assets/portals.js" defer></script>
 <script src="Assets/portal-add.js" defer></script>
 <script src="Assets/cloud.js" defer></script>
+<script src="Assets/cloud-parts.js" defer></script>
+<script src="Assets/cloud-entra.js" defer></script>
+<script src="Assets/cloud-exchange.js" defer></script>
+<script src="Assets/cloud-m365.js" defer></script>
+<script src="Assets/cloud-azure.js" defer></script>
+<script src="Assets/cloud-connect.js" defer></script>
+<script src="Assets/cloud-manual.js" defer></script>
+<script src="Assets/cloud-panel.js" defer></script>
+<script src="Assets/cloud-page.js" defer></script>
+<script src="Assets/cloud-home.js" defer></script>
 <script src="Assets/sensor-words.js" defer></script>
 <script src="Assets/sensor-charts.js" defer></script>
 <script src="Assets/sensor-devices.js" defer></script>
@@ -236,6 +246,11 @@
 <script src="Assets/sensor-logins.js" defer></script>
 <script src="Assets/wiki.js" defer></script>
 <script src="Assets/sync.js" defer></script>
+<script src="Assets/sync-parts.js" defer></script>
+<script src="Assets/sync-flask.js" defer></script>
+<script src="Assets/sync-lists.js" defer></script>
+<script src="Assets/sync-panel.js" defer></script>
+<script src="Assets/sync-page.js" defer></script>
 <script src="Assets/devices.js" defer></script>
 <script src="Assets/device-tabs.js" defer></script>
 <script src="Assets/device-jobs.js" defer></script>
@@ -1936,7 +1951,6 @@
     </div>
   </section>
 
-  <!-- Sync: every DC with every other, then on to Microsoft 365, with what changed and how far each change has replicated (sync.js). -->
   <section class="page home" id="page-alerts" data-page="alerts" data-title="Alerts" hidden>
     <header class="ptop" id="ea-top">
       <h1>Alerts</h1>
@@ -1967,7 +1981,7 @@
     <datalist id="ea-groups"><option>Domain Admins</option><option>Enterprise Admins</option><option>Schema Admins</option><option>Administrators</option><option>Account Operators</option><option>Backup Operators</option><option>Group Policy Creator Owners</option></datalist>
   </section>
 
-  <!-- Microsoft cloud: Entra ID, Exchange, Microsoft 365 and Azure, each laid out like Active Directory. cloud.js builds each page. -->
+  <!-- the Microsoft cloud pages, cloud-page.js fills them -->
   <section class="page home dir-top people-page dir-page cloud-page" id="page-entra" data-page="entra" data-title="Entra ID" hidden></section>
   <section class="page home dir-top people-page dir-page cloud-page" id="page-exchange" data-page="exchange" data-title="Exchange" hidden></section>
   <section class="page home dir-top people-page dir-page cloud-page" id="page-m365" data-page="m365" data-title="Microsoft 365" hidden></section>
@@ -1984,7 +1998,9 @@
       </div>
     </header>
     <div class="sync-body" id="sync-body" data-skel="rows:6"></div>
-  </section>  <section class="page" id="page-whats-new" data-page="whats-new" data-title="What's new" hidden>
+  </section>
+
+  <section class="page" id="page-whats-new" data-page="whats-new" data-title="What's new" hidden>
     <header class="page-head"><h1>What's new</h1><p>Release notes for each version.</p></header>
     <!-- A timeline down the left, a card per version (console.js, notes()). -->
     <div class="nw-tl" id="notes"></div>
