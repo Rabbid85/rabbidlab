@@ -1,58 +1,123 @@
-// What Rabbid Lab gave a person (Given.cs): the Given tab in a user's panel. Three lists: given by Rabbid Lab and still held, held in AD with no record of being given, and taken back. Offboarding removes the first two.
+// the Given tab on a user: what Rabbid Lab gave them, what they have besides, and what was taken back
 (() => {
   const R = window.RabbidLab;
-  const { esc, svg } = R;
-  const got = new Map(); // by username: { at, entries, error }
-  const lower = (s) => String(s).toLowerCase();
-  const ICON = { account: 'user', group: 'users' };
-  const SYSTEM = { ad: 'Active Directory' };
+  const { esc, svg, when, sameText, section, panelRow, none } = R;
 
-  // Loaded when the panel opens, and again when redrawn a few seconds later, so a change made in the panel shows right away.
-  const load = (x, again) => {
-    const k = lower(x.username);
-    const had = got.get(k);
-    if (had && Date.now() - had.at < 4000) return;
-    got.set(k, { ...had, at: Date.now() });
-    R.get(`/api/ad/users/${encodeURIComponent(x.username)}/given`).then((j) => {
-      const same = JSON.stringify(j.entries) === JSON.stringify(got.get(k)?.entries);
-      got.set(k, { at: Date.now(), entries: j.entries });
-      if (!same) again();
-    }).catch((err) => {
-      if (had?.entries) return; // what was read stays
-      got.set(k, { at: Date.now(), error: err.message });
-      again();
+  const ICONS = { account: 'user', group: 'users' };
+  const SYSTEMS = { ad: 'Active Directory' };
+  // the panel is drawn often, it only asks again after this
+  const KEEP = 4000;
+
+  const answers = new Map(); // by username: { at, entries, error }
+  const keyOf = (user) => user.username.toLowerCase();
+
+  async function load(user, redraw) {
+    const key = keyOf(user);
+    const before = answers.get(key);
+    if (before && Date.now() - before.at < KEEP) {
+      return;
+    }
+
+    answers.set(key, { ...before, at: Date.now() });
+    try {
+      const { entries } = await R.get(`/api/ad/users/${encodeURIComponent(user.username)}/given`);
+      answers.set(key, { at: Date.now(), entries });
+      if (JSON.stringify(entries) !== JSON.stringify(before?.entries)) {
+        redraw();
+      }
+    } catch (error) {
+      // the list from before is better than an error
+      if (!before?.entries) {
+        answers.set(key, { at: Date.now(), error: error.message });
+        redraw();
+      }
+    }
+  }
+
+  const isHeld = (entry) => !entry.tookAt;
+
+  // the number on the tab, null while it's being read
+  function count(user, redraw) {
+    load(user, redraw);
+    const entries = answers.get(keyOf(user)).entries;
+    return entries ? entries.filter(isHeld).length : null;
+  }
+
+  // --- the tab ---
+  const listOf = (rows) => `<div class="dw-list">${rows.join('')}</div>`;
+  const titleOf = (title, number) => `${esc(title)} <small>${number}</small>`;
+  const iconOf = (entry) => ICONS[entry.kind] || 'key';
+
+  function heldRow(entry) {
+    const system = SYSTEMS[entry.system] || entry.system;
+    return panelRow({
+      icon: iconOf(entry),
+      name: entry.what,
+      about: `${system} · ${entry.by}, ${when(entry.at)} · ${entry.how}`,
     });
-  };
-  // How many things they have from Rabbid Lab, for the tab.
-  const count = (x, again) => {
-    load(x, again);
-    const entries = got.get(lower(x.username))?.entries;
-    return entries ? entries.filter((e) => !e.tookAt).length : null;
-  };
-  const head = (title, n, right = '') => `<div class="dw-sec-head"><h3>${esc(title)}${n == null ? '' : ` <small>${n}</small>`}</h3>${right}</div>`;
-  const row = (icon, bold, small, cls = '') => `<div class="mrow${cls}"><span class="pic small">${svg(icon)}</span><div class="two"><b>${esc(bold)}</b><small>${esc(small)}</small></div></div>`;
-  const pane = (x) => {
-    const g = got.get(lower(x.username));
-    const title = `Given by ${R.app()}`;
-    if (g?.error) return `<section class="dw-sec">${head(title)}<p class="hint problem">${esc(g.error)}</p></section>`;
-    if (!g?.entries) return `<section class="dw-sec">${head(title)}<div data-skel="rows:3"></div></section>`;
-    const has = g.entries.filter((e) => !e.tookAt);
-    const took = g.entries.filter((e) => e.tookAt);
-    // Groups they are in that no change made here put them in: added in another tool, or before Rabbid Lab.
-    const found = (x.groups || []).filter((gr) => !has.some((e) => e.kind === 'group' && lower(e.key) === lower(gr.dn)));
-    const offboard = R.offboard && R.has('ad.enable') && x.enabled && !x.system && !R.offboard.active(x.username)
-      ? `<span class="dw-sec-do"><button type="button" class="small" data-given-offboard="${esc(x.username)}">${svg('user-off')}Offboard…</button></span>` : '';
-    return `<section class="dw-sec">${head(title, has.length, offboard)}`
-      + (has.length ? `<div class="dw-list">${has.map((e) => row(ICON[e.kind] || 'key', e.what, `${SYSTEM[e.system] || e.system} · ${e.by}, ${R.when(e.at)} · ${e.how}`)).join('')}</div>`
-        : `<p class="muted dw-empty">${esc(`${R.app()} has not given ${x.name || x.username} anything yet. What it creates and the groups it adds are recorded here.`)}</p>`)
-      + '</section>'
-      + (found.length ? `<section class="dw-sec">${head(`Found, not given by ${R.app()}`, found.length)}<p class="hint given-lead">${esc(`${x.name || x.username} is in these groups, and ${R.app()} has no record of adding them. Offboarding removes these too.`)}</p>`
-        + `<div class="dw-list">${found.map((gr) => row('users', `Group ${gr.name}`, 'Active Directory · Added in another tool, or before this was recorded')).join('')}</div></section>` : '')
-      + (took.length ? `<section class="dw-sec">${head('Taken back', took.length)}<div class="dw-list">${took.map((e) => row(ICON[e.kind] || 'key', e.what, `Taken back ${R.when(e.tookAt)} by ${e.tookBy} · ${e.tookHow}`, ' given-gone')).join('')}</div></section>` : '');
-  };
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-given-offboard]');
-    if (b) R.offboard.open([b.dataset.givenOffboard]);
+  }
+
+  function heldSection(user, held) {
+    const canOffboard = R.has('ad.enable') && user.enabled && !user.system && !R.offboard.active(user.username);
+    const button = `
+      <span class="dw-sec-do">
+        <button type="button" class="small" data-given-offboard="${esc(user.username)}">${svg('user-off')}Offboard…</button>
+      </span>`;
+    const nothing = `${R.app()} has not given ${user.name || user.username} anything yet. What it creates and the groups it adds are recorded here.`;
+    const list = held.length ? listOf(held.map(heldRow)) : none(nothing);
+    return section(titleOf(`Given by ${R.app()}`, held.length), list, canOffboard ? button : '');
+  }
+
+  // groups another tool put them in, or somebody before Rabbid Lab was here
+  function foundSection(user, held) {
+    const isGiven = (group) => held.some((entry) => entry.kind === 'group' && sameText(entry.key, group.dn));
+    const found = (user.groups || []).filter((group) => !isGiven(group));
+    if (!found.length) {
+      return '';
+    }
+    const lead = `${user.name || user.username} is in these groups, and ${R.app()} has no record of adding them. Offboarding removes these too.`;
+    const rows = found.map((group) => panelRow({
+      icon: 'users',
+      name: `Group ${group.name}`,
+      about: 'Active Directory · Added in another tool, or before this was recorded',
+    }));
+    return section(titleOf(`Found, not given by ${R.app()}`, found.length), `
+      <p class="hint given-lead">${esc(lead)}</p>
+      ${listOf(rows)}`);
+  }
+
+  function takenSection(taken) {
+    if (!taken.length) {
+      return '';
+    }
+    const rows = taken.map((entry) => panelRow({
+      icon: iconOf(entry),
+      name: entry.what,
+      about: `Taken back ${when(entry.tookAt)} by ${entry.tookBy} · ${entry.tookHow}`,
+      className: 'given-gone',
+    }));
+    return section(titleOf('Taken back', taken.length), listOf(rows));
+  }
+
+  function pane(user) {
+    const { entries, error } = answers.get(keyOf(user));
+    const title = esc(`Given by ${R.app()}`);
+    if (error) {
+      return section(title, `<p class="hint problem">${esc(error)}</p>`);
+    }
+    if (!entries) {
+      return section(title, '<div data-skel="rows:3"></div>');
+    }
+
+    const held = entries.filter(isHeld);
+    return heldSection(user, held) + foundSection(user, held) + takenSection(entries.filter((entry) => entry.tookAt));
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-given-offboard]');
+    if (button) {
+      R.offboard.open([button.dataset.givenOffboard]);
+    }
   });
 
   R.given = { count, pane };

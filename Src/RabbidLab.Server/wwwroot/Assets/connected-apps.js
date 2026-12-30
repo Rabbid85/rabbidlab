@@ -67,11 +67,6 @@
   const accountCount = (app, number) => count(number, app.account, `${app.account}s`);
   const groupCount = (app, number) => count(number, app.group, `${app.group}s`);
 
-  // "Agents, Editors and 3 more"
-  function shortList(names, most = 2) {
-    return names.length <= most ? listed(names) : `${names.slice(0, most).join(', ')} and ${names.length - most} more`;
-  }
-
   // --- small pieces ---
   const statusBadge = (app) => badge(statusOf(app).text, statusOf(app).tone);
   const appPicture = (app, size = '') => `<span class="pic ${size}">${esc(R.initials(app.name))}</span>`;
@@ -199,7 +194,6 @@
     gives,
     accountCount,
     groupCount,
-    shortList,
     statusBadge,
     appPicture,
     changeSign,

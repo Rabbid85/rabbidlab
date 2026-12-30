@@ -1,7 +1,7 @@
 // Roles and people: an assignment or a person in the side panel, and what's done to them there
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, qa, strip, section, none, muted, badge, ell, day, facts, lowerFirst, count, people } = R;
+  const { $, esc, qa, strip, section, none, muted, badge, ell, day, facts, lowerFirst, people } = R;
   const { face, whoName, tierName, isEnded, may, canGive, personOf } = people;
 
   const { panel } = R;
@@ -185,7 +185,7 @@
         ['Last sign-in', people.lastSeen(person?.lastSignIn)],
       ])}
       ${section(withCount('Roles', held.length), `<div class="dw-list">${held.map(heldRow).join('')}</div>`)}
-      ${company && person?.signIn ? section('Sign-in', R.signWith.section(company, people.toAccount(row))) : ''}
+      ${company && person?.signIn ? section('Sign-in', R.signWith.section(company, row)) : ''}
       ${section('MFA', note(mfa))}
       ${section('Effective permissions', row.isAdmin ? EVERYTHING : permissionList(permissions))}`;
     R.paint(panel.body);
@@ -269,7 +269,7 @@
 
   async function changeSignIn(box, row) {
     try {
-      await R.signWith.set(people.data.company, [people.toAccount(row)], box.value);
+      await R.signWith.set(people.data.company, [row], box.value);
     } catch (error) {
       box.value = row.person.signIn;
       if (!error.cancelled) {

@@ -73,26 +73,19 @@
   }
 
   function dayName(date) {
-    const today = new Date();
-    const yesterday = new Date();
-    yesterday.setDate(today.getDate() - 1);
-
-    if (date.toDateString() === today.toDateString()) {
-      return 'Today';
-    }
-    if (date.toDateString() === yesterday.toDateString()) {
-      return 'Yesterday';
+    const word = { 0: 'Today', '-1': 'Yesterday' }[R.daysFromToday(date)];
+    if (word) {
+      return word;
     }
 
     const format = { weekday: 'long', month: 'long', day: 'numeric' };
-    if (date.getFullYear() !== today.getFullYear()) {
+    if (date.getFullYear() !== new Date().getFullYear()) {
       format.year = 'numeric';
     }
     return date.toLocaleDateString([], format);
   }
 
   function entryHtml(entry) {
-    const time = new Date(entry.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     return `
       <li class="${entry.tone === 'bad' ? 'bad' : ''}">
         <span>${svg(iconOf(entry))}</span>
@@ -101,7 +94,7 @@
           ${entry.detail ? `<p>${esc(entry.detail)}</p>` : ''}
         </div>
         <small>
-          <b>${esc(time)}</b>
+          <b>${esc(R.clock(entry.at))}</b>
           ${esc(entry.by || '')}
         </small>
       </li>`;

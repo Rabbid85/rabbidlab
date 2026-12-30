@@ -291,7 +291,7 @@
           <span class="jb-sic">${svg(place.icon)}</span>
           <div class="jb-sb">
             <b>${esc(place.name)}</b>
-            <span class="muted ell">${esc(aboutLine(job, place, erases))}</span>
+            ${R.ell(aboutLine(job, place, erases), 'muted')}
           </div>
           <button type="button" class="icon" data-pl-x="${esc(place.key)}" aria-label="Remove ${esc(place.name)}" data-tip="Remove">${svg('x')}</button>
         </li>`);

@@ -1,112 +1,214 @@
-// Actions menus for every list: plain labels, sub-menus for related actions, risky ones last in red. R.actions.open(button, { items, pick, note }). items: [{ act, label, icon, hint, danger, disabled, on, sub: [items] }], '-' for a divider. on: a list you tick, with a check at the right of each one ticked.
+// the menu under an Actions button, with sub-menus
 (() => {
   const R = window.RabbidLab;
   const { esc, svg } = R;
-  let menu = null;
-  let now = null; // { button, items, pick } while it's open
-  let shut = { button: null, at: 0 }; // a click on the button that shut it (outside the menu) doesn't open it again
 
-  const row = (e, path) => (e === '-' ? '<hr>'
-    : `<button type="button" role="${'on' in e ? 'menuitemcheckbox' : 'menuitem'}" class="xact-item${e.danger ? ' out' : ''}" data-path="${path}"${e.disabled ? ' disabled' : ''}${e.sub ? ' aria-haspopup="menu"' : ''}${'on' in e ? ` aria-checked="${!!e.on}"` : ''}>`
-      + `${e.icon ? svg(e.icon, 'xact-ic') : ''}<span>${esc(e.label)}</span>${e.hint ? `<small>${esc(e.hint)}</small>` : ''}${e.sub ? svg('right', 'xact-more') : ''}${e.on ? svg('check', 'xact-on') : ''}</button>`);
-  const at = (path) => path.split('.').reduce((list, i, n, all) => (n === all.length - 1 ? list[Number(i)] : list[Number(i)].sub), now.items);
+  const EDGE = 8; // from the edge of the window
+  const FIRST_ITEM = '.xact-item:not(:disabled)';
 
-  const make = () => {
-    menu = document.createElement('div');
-    menu.className = 'gear-menu xact';
-    menu.id = 'act-menu';
-    menu.setAttribute('popover', '');
-    menu.setAttribute('role', 'menu');
-    document.body.append(menu);
-    const sub = () => menu.querySelector('.xact-sub');
-    // A sub-menu opens beside its row: to the right, or to the left where there's no room.
-    const openSub = (b) => {
-      menu.querySelectorAll('.xact-item.on').forEach((x) => x.classList.remove('on'));
-      sub()?.remove();
-      const e = at(b.dataset.path);
-      if (!e?.sub) return;
-      b.classList.add('on');
-      const box = document.createElement('div');
-      box.className = 'xact-sub';
-      box.setAttribute('role', 'menu');
-      box.innerHTML = e.sub.map((x, i) => row(x, `${b.dataset.path}.${i}`)).join('');
-      menu.append(box);
-      const m = menu.getBoundingClientRect();
-      const r = b.getBoundingClientRect();
-      const right = m.right + 4 + box.offsetWidth <= innerWidth - 8;
-      box.style.cssText = `top:${Math.min(r.top - m.top - 7, innerHeight - m.top - box.offsetHeight - 8)}px;${right ? 'left:calc(100% + 4px)' : 'right:calc(100% + 4px)'}`;
-    };
-    menu.addEventListener('pointerover', (e) => {
-      const b = e.target.closest('.xact-item');
-      if (b && !b.closest('.xact-sub')) openSub(b);
+  const menu = document.createElement('div');
+  menu.className = 'gear-menu xact';
+  menu.id = 'act-menu';
+  menu.setAttribute('popover', '');
+  menu.setAttribute('role', 'menu');
+  document.body.append(menu);
+
+  let opened = null; // { button, items, pick }
+  let lastClosed = { button: null, at: 0 };
+
+  const isOpen = () => menu.matches(':popover-open');
+  const subMenu = () => menu.querySelector('.xact-sub');
+
+  // --- the items ---
+  // the path of an item is its place: 2, or 2.0 for the first one in the sub-menu of the third
+  function itemHtml(item, path) {
+    if (item === '-') {
+      return '<hr>';
+    }
+    const isTicked = 'on' in item;
+    const attributes = [
+      `role="${isTicked ? 'menuitemcheckbox' : 'menuitem'}"`,
+      `data-path="${path}"`,
+      isTicked && `aria-checked="${!!item.on}"`,
+      item.sub && 'aria-haspopup="menu"',
+      item.disabled && 'disabled',
+    ].filter(Boolean);
+    return `
+      <button type="button" class="xact-item${item.danger ? ' out' : ''}" ${attributes.join(' ')}>
+        ${item.icon ? svg(item.icon, 'xact-ic') : ''}
+        <span>${esc(item.label)}</span>
+        ${item.hint ? `<small>${esc(item.hint)}</small>` : ''}
+        ${item.sub ? svg('right', 'xact-more') : ''}
+        ${item.on ? svg('check', 'xact-on') : ''}
+      </button>`;
+  }
+
+  function itemAt(path) {
+    const [index, subIndex] = path.split('.').map(Number);
+    const item = opened.items[index];
+    return subIndex === undefined ? item : item.sub[subIndex];
+  }
+
+  // a line only stays between two items
+  function withoutLooseLines(items) {
+    return items.filter((item, index) => {
+      const isInside = index > 0 && index < items.length - 1;
+      return item !== '-' || (isInside && items[index - 1] !== '-');
     });
-    menu.addEventListener('click', (e) => {
-      const b = e.target.closest('.xact-item');
-      if (!b || b.disabled) return;
-      const item = at(b.dataset.path);
-      if (item.sub) {
-        openSub(b);
-        sub()?.querySelector('.xact-item:not(:disabled)')?.focus();
-        return;
-      }
-      const pick = now.pick;
+  }
+
+  // --- the sub-menu ---
+  function closeSub() {
+    menu.querySelector('.xact-item.on')?.classList.remove('on');
+    subMenu()?.remove();
+  }
+
+  // beside its item, on the left when there's no room on the right
+  function placeSub(sub, button) {
+    const around = menu.getBoundingClientRect();
+    const item = button.getBoundingClientRect();
+    const lowest = innerHeight - around.top - sub.offsetHeight - EDGE;
+    const hasRoom = around.right + 4 + sub.offsetWidth <= innerWidth - EDGE;
+    sub.style.top = `${Math.min(item.top - around.top - 7, lowest)}px`;
+    sub.style[hasRoom ? 'left' : 'right'] = 'calc(100% + 4px)';
+  }
+
+  function openSub(button) {
+    closeSub();
+    const { path } = button.dataset;
+    const item = itemAt(path);
+    if (!item.sub) {
+      return;
+    }
+
+    const sub = document.createElement('div');
+    sub.className = 'xact-sub';
+    sub.setAttribute('role', 'menu');
+    sub.innerHTML = item.sub.map((one, index) => itemHtml(one, `${path}.${index}`)).join('');
+    button.classList.add('on');
+    menu.append(sub);
+    placeSub(sub, button);
+  }
+
+  function goIntoSub(button) {
+    openSub(button);
+    subMenu().querySelector(FIRST_ITEM)?.focus();
+  }
+
+  // --- the mouse and the keyboard ---
+  menu.addEventListener('pointerover', (event) => {
+    const button = event.target.closest('.xact-item');
+    if (button && !button.closest('.xact-sub')) {
+      openSub(button);
+    }
+  });
+
+  menu.addEventListener('click', (event) => {
+    const button = event.target.closest('.xact-item');
+    if (!button || button.disabled) {
+      return;
+    }
+    const item = itemAt(button.dataset.path);
+    if (item.sub) {
+      goIntoSub(button);
+      return;
+    }
+    const { pick } = opened;
+    menu.hidePopover();
+    pick(item.act, item);
+  });
+
+  // the focus is still on the button when the menu has just opened
+  document.addEventListener('keydown', (event) => {
+    if (!isOpen() || !(menu.contains(event.target) || event.target === opened.button)) {
+      return;
+    }
+    const button = event.target.closest('.xact-item');
+    const list = button?.closest('.xact-sub') || menu;
+    const buttons = [...list.querySelectorAll(`:scope > ${FIRST_ITEM}`)];
+    const index = buttons.indexOf(button);
+
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        buttons[(index + 1) % buttons.length]?.focus();
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        buttons.at(index <= 0 ? -1 : index - 1)?.focus();
+        break;
+      case 'ArrowRight':
+        if (button?.matches('[aria-haspopup]')) {
+          event.preventDefault();
+          goIntoSub(button);
+        }
+        break;
+      case 'ArrowLeft':
+        if (list !== menu) {
+          event.preventDefault();
+          menu.querySelector('.xact-item.on').focus();
+          subMenu().remove();
+        }
+        break;
+      default:
+        break;
+    }
+  });
+
+  menu.addEventListener('toggle', (event) => {
+    if (event.newState === 'closed' && opened) {
+      opened.button.setAttribute('aria-expanded', 'false');
+      lastClosed = { button: opened.button, at: Date.now() };
+      opened = null;
+    }
+  });
+
+  // --- opening it ---
+  // under the button, or above it when there's more room there
+  function place(button) {
+    const { left, top, bottom } = button.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = menu;
+    const isAbove = bottom + 6 + height > innerHeight - EDGE && top > innerHeight - bottom;
+    menu.style.left = `${Math.max(EDGE, Math.min(left, innerWidth - width - EDGE))}px`;
+    menu.style.top = `${isAbove ? Math.max(EDGE, top - 6 - height) : bottom + 6}px`;
+  }
+
+  // items are { act, label, icon, hint, danger, disabled, on, sub }, '-' for a line. on makes it a tick, sub is a list like this one
+  function open(button, { items, pick, note = '' }) {
+    // the press on its own button has just closed it
+    if (lastClosed.button === button && Date.now() - lastClosed.at < 400) {
+      return;
+    }
+    opened?.button.setAttribute('aria-expanded', 'false');
+    if (isOpen()) {
       menu.hidePopover();
-      pick(item.act, item);
-    });
-    // The arrow keys move through the rows; right opens a sub-menu, left goes back.
-    menu.addEventListener('keydown', (e) => {
-      const here = document.activeElement?.closest('.xact-item');
-      const list = here?.closest('.xact-sub') || menu;
-      const rows = [...list.querySelectorAll(':scope > .xact-item:not(:disabled)')];
-      const i = rows.indexOf(here);
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]?.focus();
-      } else if (e.key === 'ArrowRight' && here?.getAttribute('aria-haspopup')) {
-        e.preventDefault();
-        openSub(here);
-        sub()?.querySelector('.xact-item:not(:disabled)')?.focus();
-      } else if (e.key === 'ArrowLeft' && list !== menu) {
-        e.preventDefault();
-        menu.querySelector('.xact-item.on')?.focus();
-        sub()?.remove();
-      }
-    });
-    menu.addEventListener('toggle', (e) => {
-      if (e.newState === 'open') return;
-      now?.button.setAttribute('aria-expanded', 'false');
-      shut = { button: now?.button, at: Date.now() };
-      now = null;
-    });
-  };
-
-  R.actions = {
-    open: (button, { items, pick, note = '' }) => {
-      if (!menu) make();
-      // The button again shuts it: the press outside the menu already did, just before this click.
-      if (shut.button === button && Date.now() - shut.at < 400) return;
-      if (now?.button === button && menu.matches(':popover-open')) {
-        menu.hidePopover();
+      if (opened.button === button) {
         return;
       }
-      if (menu.matches(':popover-open')) menu.hidePopover();
-      // Inside a modal window everything else is inert, so the menu goes into that window (the New role window's levels).
-      const host = button.closest('dialog:modal') || document.body;
-      if (menu.parentElement !== host) host.append(menu);
-      const list = items.filter((e, i, all) => e !== '-' || (i > 0 && i < all.length - 1 && all[i - 1] !== '-'));
-      now = { button, items: list, pick };
-      menu.innerHTML = (note ? `<p class="xact-note">${svg('alert')}<span>${esc(note)}</span></p>` : '')
-        + (list.length ? list.map((e, i) => row(e, String(i))).join('') : '<p class="xact-none">No actions available.</p>');
-      // Positioned under the button, left edges aligned. Shifted in at the window edge, and flipped above when there is more room there.
-      menu.style.cssText = 'position:fixed;inset:auto;margin:0;left:0;top:0';
-      menu.showPopover();
-      button.setAttribute('aria-expanded', 'true');
-      const r = button.getBoundingClientRect();
-      const w = menu.offsetWidth;
-      const h = menu.offsetHeight;
-      menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
-      menu.style.top = `${r.bottom + 6 + h > innerHeight - 8 && r.top > innerHeight - r.bottom ? Math.max(8, r.top - 6 - h) : r.bottom + 6}px`;
-    },
-    close: () => menu?.hidePopover(),
-  };
+    }
+
+    // nothing outside an open window can be clicked
+    const host = button.closest('dialog:modal') || document.body;
+    if (menu.parentElement !== host) {
+      host.append(menu);
+    }
+
+    opened = { button, items: withoutLooseLines(items), pick };
+    const noteHtml = `
+      <p class="xact-note">
+        ${svg('alert')}
+        <span>${esc(note)}</span>
+      </p>`;
+    const list = opened.items.map((item, index) => itemHtml(item, String(index))).join('');
+    menu.innerHTML = `
+      ${note ? noteHtml : ''}
+      ${list || '<p class="xact-none">No actions available.</p>'}`;
+
+    menu.style.cssText = 'position:fixed;inset:auto;margin:0;left:0;top:0';
+    menu.showPopover();
+    button.setAttribute('aria-expanded', 'true');
+    place(button);
+  }
+
+  R.actions = { open };
 })();

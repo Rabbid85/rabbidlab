@@ -1,4 +1,4 @@
-/* Device policies (policies.js): a policy's panel is lines with a choice in a box, as a role's levels are (people.css), and the workflows are ticked. */
+/* a device policy's panel (policies.js), laid out as a role's levels are (people.css) */
 .pol-flow { cursor: pointer; }
 .pol-flow input { flex: none; margin: 0 8px 0 0; }
 .pol-how { margin: 12px 0 4px; }

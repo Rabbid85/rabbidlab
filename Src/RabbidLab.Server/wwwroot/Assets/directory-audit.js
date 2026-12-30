@@ -1,10 +1,10 @@
 // AD audit: one row per attribute that changed, grouped by the operation it was part of
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, badge, daysAgo, listed, muted, toMs } = R;
+  const { $, esc, svg, badge, listed, muted, toMs } = R;
   const { directory } = R;
   const { lists, KIND_PAGES, CHANGE_WORDS, kindWord, whereOf } = directory;
-  const { DAY, picture, monoCell, column, monoColumn } = R.directoryParts;
+  const { DAY, picture, column, monoColumn } = R.directoryParts;
 
   const TONES = { made: 'green', changed: 'grey', moved: 'grey', deleted: 'red', restored: 'amber' };
   const EVENTS = {
@@ -216,7 +216,7 @@
     column('name', 'Object', 132, (change) => change.name, {
       fixed: true,
       filter: true,
-      cell: (change) => `<div class="who">${picture(change.kind, change.name)}<b class="ell">${esc(change.name)}</b></div>`,
+      cell: (change) => R.pictureCell(picture(change.kind, change.name), change.name),
     }),
     column('label', 'Attribute', 104, (change) => change.label, { on: true, filter: true }),
     column('old', 'Old value', 104, oldText, {
@@ -399,7 +399,7 @@
   }
 
   function eventFacts(change) {
-    const { fact } = R.directoryPanel;
+    const { fact } = R;
     return `
       <div class="dw-facts">
         ${fact('Event', esc(`${change.event}: ${EVENTS[change.event] || ''}`), true)}

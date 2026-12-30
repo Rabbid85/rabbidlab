@@ -1,7 +1,9 @@
-// .main's scroll bar: a thin thumb drawn over its right edge, so the page never changes width when it appears. The native bar is hidden there (scroll-bars.css); scrolling is still the browser's (wheel, keys, touch).
+// the page's scroll bar, drawn over its right edge so nothing moves when it comes. The browser's own is hidden in scroll-bars.css
 (() => {
+  const MARGIN = 6;
+  const SHORTEST = 32;
+
   const main = document.querySelector('.main');
-  if (!main) return;
   const bar = document.createElement('div');
   bar.className = 'sbar';
   bar.hidden = true;
@@ -10,53 +12,72 @@
   document.body.append(bar);
   const thumb = bar.firstElementChild;
 
-  let queued = 0;
-  const place = () => {
-    queued = 0;
-    const view = main.clientHeight;
-    const all = main.scrollHeight;
-    bar.hidden = all <= view + 1;
-    if (bar.hidden) return;
-    const r = main.getBoundingClientRect();
-    const track = r.height - 6;
-    const h = Math.max(32, (view / all) * track);
-    bar.style.top = `${r.top}px`;
-    bar.style.height = `${r.height}px`;
-    bar.style.left = `${r.right - 12}px`;
-    thumb.style.height = `${h}px`;
-    thumb.style.transform = `translateY(${(main.scrollTop / (all - view)) * (track - h)}px)`;
-  };
-  const soon = () => { queued ||= requestAnimationFrame(place); };
-  main.addEventListener('scroll', soon, { passive: true });
-  addEventListener('resize', soon);
-  // A page opening, or growing as its data comes in.
-  const sizes = new ResizeObserver(soon);
-  sizes.observe(main);
-  [...main.children].forEach((el) => sizes.observe(el));
-  document.addEventListener('rabbidlab:show', soon);
+  let nextFrame = 0;
 
-  // Dragging the thumb moves the page with it; a click above or below it moves a screen.
-  thumb.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    thumb.setPointerCapture(e.pointerId);
+  function draw() {
+    nextFrame = 0;
+    const { clientHeight, scrollHeight, scrollTop } = main;
+    bar.hidden = scrollHeight <= clientHeight + 1;
+    if (bar.hidden) {
+      return;
+    }
+
+    const { top, right, height } = main.getBoundingClientRect();
+    const track = height - MARGIN;
+    const length = Math.max(SHORTEST, (clientHeight / scrollHeight) * track);
+    const part = scrollTop / (scrollHeight - clientHeight);
+    bar.style.top = `${top}px`;
+    bar.style.left = `${right - 12}px`;
+    bar.style.height = `${height}px`;
+    thumb.style.height = `${length}px`;
+    thumb.style.transform = `translateY(${part * (track - length)}px)`;
+  }
+
+  function drawSoon() {
+    nextFrame ||= requestAnimationFrame(draw);
+  }
+
+  main.addEventListener('scroll', drawSoon, { passive: true });
+  addEventListener('resize', drawSoon);
+  document.addEventListener('rabbidlab:show', drawSoon);
+
+  // a page gets longer when its data comes in
+  const sizes = new ResizeObserver(drawSoon);
+  sizes.observe(main);
+  for (const child of main.children) {
+    sizes.observe(child);
+  }
+
+  thumb.addEventListener('pointerdown', (down) => {
+    down.preventDefault();
+    thumb.setPointerCapture(down.pointerId);
     bar.classList.add('drag');
-    const y0 = e.clientY;
-    const top0 = main.scrollTop;
-    const per = (main.scrollHeight - main.clientHeight) / Math.max(1, bar.clientHeight - 6 - thumb.offsetHeight);
-    const move = (m) => { main.scrollTop = top0 + (m.clientY - y0) * per; };
-    const up = () => {
+
+    const start = main.scrollTop;
+    const room = Math.max(1, bar.clientHeight - MARGIN - thumb.offsetHeight);
+    const perPixel = (main.scrollHeight - main.clientHeight) / room;
+
+    function move({ clientY }) {
+      main.scrollTop = start + (clientY - down.clientY) * perPixel;
+    }
+
+    function letGo() {
       bar.classList.remove('drag');
       thumb.removeEventListener('pointermove', move);
-    };
+      thumb.removeEventListener('pointerup', letGo);
+      thumb.removeEventListener('pointercancel', letGo);
+    }
+
     thumb.addEventListener('pointermove', move);
-    thumb.addEventListener('pointerup', up, { once: true });
-    thumb.addEventListener('pointercancel', up, { once: true });
+    thumb.addEventListener('pointerup', letGo);
+    thumb.addEventListener('pointercancel', letGo);
   });
-  bar.addEventListener('pointerdown', (e) => {
-    if (e.target !== bar) return;
-    const above = e.clientY < thumb.getBoundingClientRect().top;
-    main.scrollBy({ top: (above ? -0.9 : 0.9) * main.clientHeight, behavior: 'smooth' });
+
+  // above or under the thumb moves nearly a screen
+  bar.addEventListener('pointerdown', ({ target, clientY }) => {
+    if (target === bar) {
+      const isAbove = clientY < thumb.getBoundingClientRect().top;
+      main.scrollBy({ top: (isAbove ? -0.9 : 0.9) * main.clientHeight, behavior: 'smooth' });
+    }
   });
-  soon();
 })();

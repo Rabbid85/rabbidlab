@@ -5,7 +5,7 @@
   const { directory } = R;
   const { pages, open } = directory;
   const { displayName, isServer, groupType, picture, userStatus, computerStatus, passwordWords } = R.directoryParts;
-  const { fact, facts, membersWords } = R.directoryDetails;
+  const { facts, membersWords } = R.directoryDetails;
   const body = $('dw-body');
 
   const KINDS = { users: 'user', groups: 'group', computers: 'computer' }; // the ones with tabs
@@ -342,5 +342,5 @@
   R.panel.el.addEventListener('close', markOpenRow);
   document.addEventListener('rabbidlab:alerts', draw);
 
-  R.directoryPanel = { fact, facts, path, isOn, current, draw, open: openOn, toggle, markOpenRow };
+  R.directoryPanel = { facts, path, isOn, current, draw, open: openOn, toggle, markOpenRow };
 })();

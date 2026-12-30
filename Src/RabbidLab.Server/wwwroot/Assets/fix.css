@@ -1,24 +1,92 @@
-/* The window that Restart, Install updates and Turn on BitLocker open (fix.js): the question, the list as on Devices, and along the foot the time, the number to type and the buttons. */
+/* the window that Restart, Install updates and Turn on BitLocker open (fix.js) */
 .dialog.fx-win { width: min(1100px, calc(100vw - 32px)); height: min(820px, calc(100vh - 48px)); overflow: hidden; }
 .dialog.fx-win[open] { display: flex; flex-direction: column; }
 .dialog.fx-win.few { height: fit-content; max-height: calc(100vh - 48px); }
 .dialog.fx-win.one { width: min(480px, calc(100vw - 32px)); height: fit-content; }
 .dialog.fx-win > * { flex: none; }
-.fx-win h2 { font-size: 20px; line-height: 27px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.fx-says { min-height: 20px; margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+
+.fx-win h2 {
+  font-size: 20px;
+  line-height: 27px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.fx-says {
+  min-height: 20px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
 .fx-win .fbar { background: none; }
-.dialog.fx-win > .gcard { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; background: none; }
+
+.dialog.fx-win > .gcard {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  background: none;
+}
+
 .dialog.fx-win > .gcard[hidden] { display: none; }
 .fx-win .gcard > .table { flex: 1 1 auto; min-height: 76px; max-height: none; }
-.fx-win .tk { display: grid; place-items: center; align-self: stretch; margin: 0; cursor: pointer; }
-.fx-win .tk input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 
-.fx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.fx-win .tk {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  margin: 0;
+  cursor: pointer;
+}
+
+.fx-win .tk input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.fx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
 .fx-foot .grow { flex: 1; }
 .fx-foot button { height: 38px; margin: 0; white-space: nowrap; }
-.dialog .fx-foot :is(select, input) { height: 38px; margin: 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: var(--field); color: var(--title); font: inherit; font-size: 14px; }
+
+.dialog .fx-foot :is(select, input) {
+  height: 38px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background-color: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 14px;
+}
+
 .dialog .fx-foot select { width: 156px; }
-.dialog .fx-foot label { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text); font-size: 13.5px; font-weight: 400; letter-spacing: 0; text-transform: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.dialog .fx-foot label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .dialog .fx-foot label[hidden], .dialog .fx-foot select[hidden] { display: none; }
 .dialog .fx-foot label.no { visibility: hidden; }
 .dialog .fx-foot input { width: 64px; padding: 0 10px; text-align: center; }

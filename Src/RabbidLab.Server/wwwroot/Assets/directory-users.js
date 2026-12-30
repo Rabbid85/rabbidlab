@@ -29,7 +29,7 @@
 
   function nameCell(user) {
     const name = displayName(user);
-    return `<div class="who">${picture('user', name)}<b class="ell">${esc(name)}</b></div>`;
+    return R.pictureCell(picture('user', name), name);
   }
 
   function roleCell(user) {

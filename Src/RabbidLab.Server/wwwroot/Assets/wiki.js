@@ -1,43 +1,85 @@
-// Wiki (#wiki/<article>). Articles are in Assets/wiki.html, loaded once. The left column lists them by group, Search filters to articles containing the text, and each article ends with links to the previous and next.
+// the wiki: its articles come from wiki.html, the find box looks in all of their text
 (() => {
   const R = window.RabbidLab;
   const { $, esc } = R;
+
   let articles = null; // [{ key, title, group, html, text }]
-  const read = R.recent('wiki');
+  let reading = null;
+  const opened = R.recent('wiki');
 
-  const load = async () => {
-    if (articles) return;
-    const r = await fetch('Assets/wiki.html');
-    if (!r.ok) throw new Error(r.statusText);
-    const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
-    const found = [...doc.querySelectorAll('article[data-key]')].map((a) => ({
-      key: a.dataset.key, title: a.dataset.title, group: a.dataset.group, html: a.innerHTML, text: a.textContent.toLowerCase(),
+  const keyInAddress = () => R.where()[2][0];
+
+  async function fetchArticles() {
+    const answer = await fetch('Assets/wiki.html');
+    if (!answer.ok) {
+      throw new Error(answer.statusText);
+    }
+    const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+    const found = [...page.querySelectorAll('article[data-key]')];
+    // signed out, this is the sign-in page
+    if (!found.length) {
+      throw new Error('The answer is not the wiki.');
+    }
+    articles = found.map((article) => ({
+      ...article.dataset,
+      html: article.innerHTML,
+      // its lines are broken anywhere, words have to be found across them
+      text: article.textContent.replace(/\s+/g, ' ').toLowerCase(),
     }));
-    // Nothing is kept from a bad read, so opening the wiki again tries again.
-    if (!found.length) throw new Error('The wiki is empty');
-    articles = found;
-  };
+  }
 
-  const draw = (key) => {
+  async function load() {
+    reading ||= fetchArticles();
+    try {
+      await reading;
+    } catch (error) {
+      // opening the wiki again tries again
+      reading = null;
+      throw error;
+    }
+  }
+
+  // --- the page ---
+  function groupHtml(group, shown, open) {
+    const links = shown.filter((article) => article.group === group).map((article) => `
+      <a href="#wiki/${article.key}"${article === open ? ' aria-current="page"' : ''}>
+        <span class="nm">${esc(article.title)}</span>
+      </a>`);
+    return `<p class="side-label">${esc(group)}</p>${links.join('')}`;
+  }
+
+  function nextLink(article, className, label) {
+    return `
+      <a href="#wiki/${article.key}" class="${className}">
+        <small>${label}</small>
+        <b>${esc(article.title)}</b>
+      </a>`;
+  }
+
+  function draw() {
     const find = $('wiki-find').value.trim().toLowerCase();
-    const shown = articles.filter((a) => !find || a.title.toLowerCase().includes(find) || a.text.includes(find));
-    const groups = [...new Set(shown.map((a) => a.group))];
-    const now = articles.find((a) => a.key === key) || articles[0];
-    $('wiki-toc').innerHTML = groups.map((g) => `<p class="side-label">${esc(g)}</p>`
-      + shown.filter((a) => a.group === g).map((a) => `<a href="#wiki/${a.key}"${a === now ? ' aria-current="page"' : ''}><span class="nm">${esc(a.title)}</span></a>`).join('')).join('')
-      || '<p class="side-sub">No articles found.</p>';
-    const i = articles.indexOf(now);
-    $('wiki-body').innerHTML = `<p class="wiki-group">${esc(now.group)}</p><h2>${esc(now.title)}</h2>${now.html}`;
-    $('wiki-body').querySelectorAll('[data-app]').forEach((e) => { e.textContent = R.app(); }); // the app's name, never the lab's
-    const prev = articles[i - 1];
-    const next = articles[i + 1];
-    $('wiki-next').innerHTML = (prev ? `<a href="#wiki/${prev.key}" class="prev"><small>Previous</small><b>${esc(prev.title)}</b></a>` : '<span></span>')
-      + (next ? `<a href="#wiki/${next.key}" class="next"><small>Next</small><b>${esc(next.title)}</b></a>` : '');
-  };
+    const shown = articles.filter(({ title, text }) => title.toLowerCase().includes(find) || text.includes(find));
+    const groups = [...new Set(shown.map(({ group }) => group))];
+    const index = Math.max(0, articles.findIndex(({ key }) => key === keyInAddress()));
+    const open = articles[index];
+    const before = articles[index - 1];
+    const after = articles[index + 1];
 
-  const show = async () => {
-    const [, , rest] = R.where();
-    // Placeholder rows in the column and the article until the articles are read.
+    $('wiki-toc').innerHTML = groups.map((group) => groupHtml(group, shown, open)).join('')
+      || '<p class="side-sub">No articles found.</p>';
+    $('wiki-body').innerHTML = `
+      <p class="wiki-group">${esc(open.group)}</p>
+      <h2>${esc(open.title)}</h2>
+      ${open.html}`;
+    for (const element of $('wiki-body').querySelectorAll('[data-app]')) {
+      element.textContent = R.app();
+    }
+    $('wiki-next').innerHTML = `
+      ${before ? nextLink(before, 'prev', 'Previous') : '<span></span>'}
+      ${after ? nextLink(after, 'next', 'Next') : ''}`;
+  }
+
+  async function show() {
     if (!articles) {
       R.skeleton($('wiki-toc'), 'rows', 8);
       R.skeleton($('wiki-body'), 'rows', 6);
@@ -49,28 +91,57 @@
       $('wiki-body').innerHTML = '<p class="hint problem">Could not load the wiki. Open it again to retry.</p>';
       return;
     }
-    draw(rest[0]);
-    if (rest[0] && articles.some((a) => a.key === rest[0])) read.add({ id: rest[0] });
-  };
+    draw();
+    if (articles.some(({ key }) => key === keyInAddress())) {
+      opened.add({ id: keyInAddress() });
+    }
+  }
 
   $('wiki-find').addEventListener('input', () => {
-    const [, , rest] = R.where();
-    if (articles) draw(rest[0]);
+    if (articles) {
+      draw();
+    }
   });
-  document.addEventListener('rabbidlab:show', (e) => {
-    if (e.detail[0] === 'wiki') show();
+  document.addEventListener('rabbidlab:show', ({ detail: [page] }) => {
+    if (page === 'wiki') {
+      show();
+    }
   });
-
   R.ahead(load);
 
-  // On Overview (home-pages.js): the articles read last here, or the first ones.
-  const listed = (xs) => xs.map(({ key, title, group }) => ({ key, title, group, at: read.list().find((r) => r.id === key)?.at }));
+  // --- on Overview ---
+  // at is when this person last opened it
+  async function readAll() {
+    await load();
+    const times = Object.fromEntries(opened.list().map(({ id, at }) => [id, at]));
+    return articles.map((article) => ({ ...article, at: times[article.key] }));
+  }
+
+  const lastOpenedFirst = async () => (await readAll()).sort((a, b) => R.toMs(b.at) - R.toMs(a.at));
+
+  async function search(words) {
+    const find = words.toLowerCase();
+    const isTitled = (article) => article.title.toLowerCase().includes(find);
+    const found = (await readAll()).filter((article) => isTitled(article) || article.text.includes(find));
+    return found.sort((a, b) => isTitled(b) - isTitled(a));
+  }
+
   R.homePart('wiki', {
-    group: 'Help', title: 'Wiki', icon: 'book', about: 'Search it, or go back to what you read last', can: () => true, open: ['Wiki', '#wiki'],
-    cols: ['Article', 'Part', 'Read'], find: 'Search the wiki', none: 'No articles yet.', every: 60000,
-    read: async () => { await load(); const last = read.list().map((r) => articles.find((a) => a.key === r.id)).filter(Boolean); return listed([...last, ...articles.filter((a) => !last.includes(a))]); },
-    search: async (q) => { const has = (s) => s.toLowerCase().includes(q.toLowerCase()); return listed([...articles.filter((a) => has(a.title)), ...articles.filter((a) => !has(a.title) && has(a.text))]); },
-    rows: (got) => got.map((a) => ({ id: a.key, name: a.title, v: [a.group, a.at ? { at: a.at } : ''] })),
-    go: (key) => { location.hash = `#wiki/${key}`; },
+    group: 'Help',
+    title: 'Wiki',
+    icon: 'book',
+    about: 'Search it, or go back to what you read last',
+    can: () => true,
+    open: ['Wiki', '#wiki'],
+    cols: ['Article', 'Part', 'Read'],
+    find: 'Search the wiki',
+    none: 'No articles yet.',
+    every: 60000,
+    read: lastOpenedFirst,
+    search,
+    rows: (found) => found.map(({ key, title, group, at }) => ({ id: key, name: title, v: [group, { at }] })),
+    go: (key) => {
+      location.hash = `#wiki/${key}`;
+    },
   });
 })();

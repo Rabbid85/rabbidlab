@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const O = R.overview;
-  const { esc, svg, has, get, count, ell, clock, daysFromToday } = R;
+  const { esc, svg, has, get, count, ell, clock, daysFromToday, shortDate } = R;
 
   const SIDE_ROWS = 8;
   const FINE = 'No accounts are locked out, and no passwords expire this week.';
@@ -55,7 +55,7 @@
     if (days === -1) {
       return 'Yesterday';
     }
-    return days > 0 ? new Date(account.at).toLocaleDateString([], { weekday: 'long' }) : O.monthAndDay(account.at);
+    return days > 0 ? new Date(account.at).toLocaleDateString([], { weekday: 'long' }) : shortDate(account.at);
   }
 
   function helpButton(account) {

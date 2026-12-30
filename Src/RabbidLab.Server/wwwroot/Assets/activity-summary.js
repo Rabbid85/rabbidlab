@@ -37,8 +37,6 @@
     return { key, label, w: 80, on: true, get: (row) => row[key], cell: (row) => A.numberCell(row[key]) };
   }
 
-  const nameCell = (picture, row) => `<div class="who">${picture}<b class="ell">${esc(row.name)}</b></div>`;
-
   const ENTRIES = numberColumn('entries', 'Entries');
   const PROBLEMS = { ...numberColumn('problems', 'Problems'), cell: problemsCell, text: (row) => row.problems };
   const SHARE = {
@@ -58,7 +56,7 @@
       w: 200,
       fixed: true,
       get: (user) => user.name,
-      cell: (user) => nameCell(A.personPicture(user.name, 'small'), user),
+      cell: (user) => R.pictureCell(A.personPicture(user.name, 'small'), user.name),
     },
     ENTRIES,
     numberColumn('signIns', 'Sign-ins'),
@@ -74,7 +72,7 @@
       w: 200,
       fixed: true,
       get: (area) => area.name,
-      cell: (area) => nameCell(A.kindPicture(area.kind), area),
+      cell: (area) => R.pictureCell(A.kindPicture(area.kind), area.name),
     },
     ENTRIES,
     PROBLEMS,

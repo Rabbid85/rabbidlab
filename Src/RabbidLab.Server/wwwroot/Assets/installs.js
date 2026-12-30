@@ -2,7 +2,7 @@
   const R = window.RabbidLab;
   const D = R.devices;
   const { $, esc, svg, has, panel, get, send, when, section, none, qa, software } = R;
-  const { nameCell, modified, manyOrNone, toMs, ell, head, strip } = R;
+  const { nameCell, panelRow, modified, manyOrNone, toMs, ell, head, strip } = R;
 
   let packages = null;
   let shown = null;
@@ -282,15 +282,13 @@
   }
 
   function computersSection(item) {
-    const lines = item.on.map((computer) => `
-      <div class="mrow acc-row" data-app-computer="${esc(computer.id)}">
-        <span class="pic small">${svg('monitor')}</span>
-        <div class="two">
-          <b>${esc(computer.computer)}</b>
-          <small>${computer.version ? `Version ${esc(computer.version)}` : ''}</small>
-        </div>
-        ${svg('right', 'acc-go')}
-      </div>`);
+    const lines = item.on.map((computer) => panelRow({
+      icon: 'monitor',
+      name: computer.computer,
+      about: computer.version ? `Version ${computer.version}` : '',
+      attributes: `data-app-computer="${esc(computer.id)}"`,
+      canOpen: true,
+    }));
 
     let body = `<div class="dw-list">${lines.join('')}</div>`;
     if (!lines.length) {
@@ -316,12 +314,7 @@
   }
 
   function jobsSection(jobs) {
-    const lines = jobs.map((job) => `
-      <div class="mrow">
-        <span class="pic small">${svg('history')}</span>
-        <div class="two"><b>${esc(job)}</b></div>
-      </div>`);
-
+    const lines = jobs.map((job) => panelRow({ icon: 'history', name: job }));
     return section(`Used by jobs <small>${jobs.length}</small>`, `<div class="dw-list">${lines.join('')}</div>`);
   }
 

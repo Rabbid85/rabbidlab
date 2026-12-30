@@ -1,25 +1,16 @@
 // the Overview tab of a user, group or computer: its details, with what can be done about them
 (() => {
   const R = window.RabbidLab;
-  const { esc, svg, day, daysAgo } = R;
+  const { esc, svg, day, daysAgo, fact } = R;
   const { whereOf } = R.directory;
   const { groupType, lastDay, passwordWords } = R.directoryParts;
-
-  // value is html
-  function fact(label, value, isWide = false) {
-    return `
-      <div class="dw-fact${isWide ? ' wide' : ''}">
-        <span class="l">${esc(label)}</span>
-        <span class="v">${value || R.muted('Not set')}</span>
-      </div>`;
-  }
 
   function facts(title, items, links = '') {
     return R.section(esc(title), `<div class="dw-facts">${items.join('')}</div>`, links ? `<div class="dw-links">${links}</div>` : '');
   }
 
-  const textFact = (label, value, isWide) => fact(label, esc(value || ''), isWide);
-  const dayFact = (label, iso) => fact(label, iso ? esc(day(iso)) : '');
+  const textFact = (label, value, isWide) => fact(label, esc(value), isWide);
+  const dayFact = (label, iso) => fact(label, day(iso));
   const membersWords = (group) => (group.moreMembers ? '1,500 or more' : group.members.toLocaleString());
 
   // links and switches for one row. Commands your role can't run, or that are never sent for this row, leave no link
@@ -129,5 +120,5 @@
     return `${DETAILS[page](row)}<p class="hint dw-dn">${esc(row.dn)}</p>`;
   }
 
-  R.directoryDetails = { pane, fact, facts, membersWords };
+  R.directoryDetails = { pane, facts, membersWords };
 })();

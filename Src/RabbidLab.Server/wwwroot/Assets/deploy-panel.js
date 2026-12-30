@@ -91,7 +91,7 @@
 
   const installerBar = () => `
     <div class="dw-bar">
-      <a class="dw-qa" href="/api/clients/download" download>${svg('download')}<span>Download the installer</span></a>
+      ${R.qaLink('href="/api/clients/download" download', 'download', 'Download the installer')}
     </div>`;
 
   function draw() {

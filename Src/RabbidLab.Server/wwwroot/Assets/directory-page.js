@@ -1,7 +1,7 @@
 // the Active Directory pages, #ad/<page>/<view>: reading the open list, drawing it, its ticks and its clicks
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, count, sameText, say } = R;
+  const { $, esc, svg, sameText, say } = R;
   const { directory } = R;
   const { pages, lists, more, open, keyOf } = directory;
   const views = R.directoryViews;

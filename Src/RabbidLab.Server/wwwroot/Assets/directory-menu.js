@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, count } = R;
-  const { pages, KIND_ICONS, KIND_PAGES } = R.directory;
+  const { pages, KIND_ICONS } = R.directory;
   const { FLAGS, COPIES, may, isSent, run } = R.directoryCommands;
   const menu = $('cmd-menu');
 

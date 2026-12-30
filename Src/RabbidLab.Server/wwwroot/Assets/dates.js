@@ -39,6 +39,11 @@
     return Math.round((midnight(date) - midnight(Date.now())) / 86400000);
   }
 
+  // Nov 3
+  function shortDate(date) {
+    return new Date(date).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+
   // Today, Yesterday or Nov 3
   function dayWord(iso) {
     const date = new Date(iso);
@@ -128,6 +133,7 @@
     when,
     ymd,
     daysFromToday,
+    shortDate,
     dayWord,
     dayAndTime,
     since,

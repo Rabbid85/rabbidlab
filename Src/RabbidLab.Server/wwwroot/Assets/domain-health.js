@@ -172,7 +172,8 @@
   }
 
   function drawPanel(check) {
-    const { fact, facts } = R.directoryPanel;
+    const { fact } = R;
+    const { facts } = R.directoryPanel;
     return `
       ${R.head(iconOf(check), check.name, check.area)}
       <div class="dw-status">${RESULTS[check.tone] || ''}</div>

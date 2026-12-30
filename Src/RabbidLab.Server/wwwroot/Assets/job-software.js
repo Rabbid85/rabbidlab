@@ -67,7 +67,7 @@
       body: `
         <div class="jb-sb">
           <b>${esc(name)}</b>
-          <span class="muted ell">${esc(about)}</span>
+          ${R.ell(about, 'muted')}
         </div>`,
     };
   }
@@ -100,8 +100,7 @@
 
   function insideGroup(group) {
     const names = group.apps.map((id) => J.findPackage(id)?.name).filter(Boolean);
-    const first = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : listed(names);
-    return `${count(group.apps.length, 'package')}: ${first}`;
+    return `${count(group.apps.length, 'package')}: ${R.shortList(names, 3, 2)}`;
   }
 
   function groupOffers(groups) {

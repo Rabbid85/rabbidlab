@@ -17,7 +17,7 @@
       return;
     }
     const now = new Date();
-    write(clock, 'time', now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    write(clock, 'time', window.RabbidLab.clock(now));
     write(clock, 'date', now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }));
     timer = setTimeout(draw, 60000 - (Date.now() % 60000) + 50);
   }

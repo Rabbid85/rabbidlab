@@ -31,7 +31,7 @@
       <div class="ap-v">
         <span>${esc(app.name)}</span>
         <button type="button" class="ap-pickb${names.length ? '' : ' none'}" data-ap-roles="${esc(app.id)}">
-          ${R.ell(names.length ? A.shortList(names) : 'Nothing')}
+          ${R.ell(names.length ? R.shortList(names, 2) : 'Nothing')}
           ${names.length > 1 ? `<small>${names.length}</small>` : ''}
           ${svg('chevron-down')}
         </button>
@@ -208,7 +208,7 @@
       } else {
         const rule = A.findRule(id);
         const names = rule ? A.gives(rule).flatMap((gives) => gives.names) : [];
-        toast(`${adName} gets ${A.shortList(names, 3)}.`, savedText(isAutomatic, done));
+        toast(`${adName} gets ${R.shortList(names, 3)}.`, savedText(isAutomatic, done));
       }
     } catch (error) {
       if (!error.cancelled) {

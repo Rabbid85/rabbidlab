@@ -1,7 +1,7 @@
 // What the Links pages share: the links as read, and what each one says about itself
 (() => {
   const R = window.RabbidLab;
-  const { esc, svg, has, clock, count } = R;
+  const { esc, svg, has, clock, count, shortDate } = R;
 
   const L = {
     all: [],
@@ -188,10 +188,6 @@
     }
     return shortDate(iso);
   };
-
-  function shortDate(iso) {
-    return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
-  }
 
   L.openedWhen = (link) => {
     const open = L.opened[link.id];

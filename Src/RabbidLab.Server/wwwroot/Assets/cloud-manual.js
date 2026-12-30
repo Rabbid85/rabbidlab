@@ -36,20 +36,9 @@
 
   async function copyScript() {
     const box = dialog.querySelector('.copybox');
-    const code = box.querySelector('code');
-    const label = box.querySelector('i span');
-    try {
-      await navigator.clipboard.writeText(code.textContent);
-      label.textContent = 'Copied';
-      box.classList.add('done');
-    } catch {
-      getSelection().selectAllChildren(code);
-      label.textContent = 'Press Ctrl+C';
-    }
-    setTimeout(() => {
-      label.textContent = 'Click to copy';
-      box.classList.remove('done');
-    }, COPIED_FOR);
+    const isCopied = await R.copyFrom(box.querySelector('code'), box.querySelector('i span'));
+    box.classList.toggle('done', isCopied);
+    setTimeout(() => box.classList.remove('done'), COPIED_FOR);
   }
 
   function setReady() {

@@ -35,7 +35,6 @@
 
   // --- what they're made of ---
   O.none = (text) => `<p class="hm-none">${esc(text)}</p>`;
-  O.monthAndDay = (iso) => new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
   O.spinner = '<i class="hm-spin"></i>';
 
   O.section = (title, body, end = '') => `

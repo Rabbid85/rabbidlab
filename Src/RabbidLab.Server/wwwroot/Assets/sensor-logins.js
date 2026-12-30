@@ -10,14 +10,10 @@
     snmpv3: 'SNMPv3 user',
   };
 
-  const loginRow = ({ name, kind, username, used }) => `
-    <div class="ds-row">
-      <div class="ds-l">
-        <b>${esc(name)}</b>
-        <span>${esc([KINDS[kind], username].filter(Boolean).join(' · '))}</span>
-      </div>
-      <div class="ds-r"><span class="ds-v">${count(used, 'sensor')}</span></div>
-    </div>`;
+  function loginRow({ name, kind, username, used }) {
+    const about = [KINDS[kind], username].filter(Boolean).join(' · ');
+    return R.settingRow(esc(name), esc(about), `<span class="ds-v">${count(used, 'sensor')}</span>`);
+  }
 
   async function drawLogins() {
     try {

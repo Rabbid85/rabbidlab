@@ -190,7 +190,7 @@
     }
 
     if (!matches.length) {
-      list.innerHTML = `<p class="muted dw-empty">${notes.length ? 'No notes match the search.' : 'No notes yet.'}</p>`;
+      list.innerHTML = R.none(notes.length ? 'No notes match the search.' : 'No notes yet.');
       return;
     }
 

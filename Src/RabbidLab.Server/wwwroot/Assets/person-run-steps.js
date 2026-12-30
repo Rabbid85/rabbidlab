@@ -233,7 +233,7 @@
       .filter((user) => user.enabled && !P.run.users.some((username) => sameText(username, user.username)))
       .map((user) => [user.dn, user.name || user.username]);
     const list = [
-      ...(own ? [[to, own.charAt(0).toUpperCase() + own.slice(1)]] : []),
+      ...(own ? [[to, R.upperFirst(own)]] : []),
       ['', 'Nobody'],
       ...users,
     ];

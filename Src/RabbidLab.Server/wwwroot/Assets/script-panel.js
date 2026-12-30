@@ -97,13 +97,7 @@
       </div>`;
   }
 
-  function jobHtml(name) {
-    return `
-      <div class="mrow">
-        <span class="pic small">${svg('history')}</span>
-        <div class="two"><b>${esc(name)}</b></div>
-      </div>`;
-  }
+  const jobHtml = (name) => R.panelRow({ icon: 'history', name });
 
   const sentence = (text) => `<p class="dw-how">${esc(text)}</p>`;
   const codeBox = (text) => `<pre class="code-box">${esc(text)}</pre>`;

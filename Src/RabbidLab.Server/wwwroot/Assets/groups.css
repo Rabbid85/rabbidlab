@@ -1,12 +1,51 @@
-/* Groups of computers (groups.js): the group in the Devices list, the Group card in a computer's panel, the Change group window, and the groups in Settings, Devices. */
-.grp-cell { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
+/* groups of computers (groups.js): in the list, in a computer's panel and in Settings, Devices */
+.grp-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .grp-cell .ell { min-width: 0; }
-/* The group is plain text like the rest of the row. Its arrow shows on the hovered row, and a click opens the window. */
-.grp-pick { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 26px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+
+/* plain text like the rest of the row, the arrow shows on the hovered one */
+.grp-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .grp-pick:hover { color: var(--title); }
-.grp-pick svg { flex: none; width: 11px; height: 11px; color: var(--muted); opacity: 0; transition: opacity .15s; }
+
+.grp-pick svg {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity .15s;
+}
+
 .tr:hover .grp-pick svg, .grp-pick:focus-visible svg { opacity: 1; }
-.grp-hand { display: inline-grid; flex: none; place-items: center; color: var(--accent-soft); }
+
+.grp-hand {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--accent-soft);
+}
+
 .grp-hand svg { width: 13px; height: 13px; }
 .dw-do > .seat-lock { height: 32px; padding: 0 14px; font-size: 13px; }
 
@@ -17,12 +56,21 @@
 .grp-dialog { width: min(560px, calc(100vw - 32px)); }
 .grp-dialog .form, .grp-new-dialog .form { padding: 0; border: 0; background: none; }
 .grp-dialog .form select, .grp-new-dialog .form select { width: 100%; }
-.grp-who { max-height: 236px; margin: 0 0 14px; padding: 2px 14px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+
+.grp-who {
+  max-height: 236px;
+  margin: 0 0 14px;
+  padding: 2px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
 .grp-who .grp-does { margin: 0; }
 .grp-who .dw-how { margin: 10px 0; }
 .grp-warn { color: var(--amber); }
 .grp-new-dialog { width: min(480px, calc(100vw - 32px)); }
 .grp-facts { margin: 14px 0 0; }
 
-/* In the list of groups, one inside another sits under it, set in. */
+/* a group inside another is set in under it */
 .who.grp-in { padding-left: 26px; }

@@ -111,6 +111,17 @@ public sealed class SharedPartsTests
     }
 
     [Fact]
+    public void Only_copy_js_writes_to_the_clipboard()
+    {
+        // over plain http the browser has no clipboard, and only copy.js knows the other way
+        var others = Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js")
+            .Where(file => Path.GetFileName(file) != "copy.js" && File.ReadAllText(file).Contains("navigator.clipboard", StringComparison.Ordinal))
+            .Select(Path.GetFileName);
+
+        Assert.Empty(others);
+    }
+
+    [Fact]
     public void An_id_is_used_in_one_place_only()
     {
         // A button with an id that another window also has gets no clicks: the page gives them to the first one.

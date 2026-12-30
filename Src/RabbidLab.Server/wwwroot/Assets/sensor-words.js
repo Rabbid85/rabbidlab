@@ -117,7 +117,7 @@
 
   S.clock = (at) => {
     const date = new Date(at);
-    const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const time = R.clock(at);
     const isToday = R.daysFromToday(date) === 0;
     return isToday ? time : `${date.toLocaleDateString([], { weekday: 'short' })} ${time}`;
   };

@@ -87,7 +87,7 @@
     }
     if (!boot) {
       page.innerHTML = '';
-      R.skeleton(page, 'cards', 3);
+      R.skeleton(page, 'rows', 3);
       return;
     }
 

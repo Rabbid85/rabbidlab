@@ -1,7 +1,7 @@
 // the Sync side panel: a DC, Microsoft 365, a copy we made, or a change
 (() => {
   const R = window.RabbidLab;
-  const { esc, svg, head, none, panel, qa, section } = R;
+  const { esc, head, none, panel, qa, section } = R;
   const { sync } = R;
   const { at, eventWord, iconOf, isThere, kindWord, m365Label, stateCell } = sync.parts;
 
@@ -28,14 +28,7 @@
   const runBar = (what, label) => `<div class="dw-bar">${qa(`data-sy-run="${what}"`, 'refresh', label)}</div>`;
   const listHtml = (rows) => `<div class="dw-list">${rows.join('')}</div>`;
 
-  function rowHtml(icon, name, note, state = '') {
-    return `
-      <div class="mrow">
-        <span class="pic small">${svg(icon)}</span>
-        <div class="two"><b>${esc(name)}</b><small>${esc(note)}</small></div>
-        ${state}
-      </div>`;
-  }
+  const rowHtml = (icon, name, about, state) => R.panelRow({ icon, name, about, right: state });
 
   function missingRow(change, place) {
     const state = change.places[place];

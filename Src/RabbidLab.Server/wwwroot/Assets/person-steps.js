@@ -135,7 +135,7 @@
 
   // --- each kind of step: one choice beside its name, anything more goes under it ---
   const EMPTY = '<i></i>';
-  const note = (text) => ({ right: `<span class="muted ell">${esc(text)}</span>` });
+  const note = (text) => ({ right: R.ell(text, 'muted') });
 
   function createSettings(step, index) {
     return {

@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.672 (2026-12-30)
+
+- Actions menus: the arrow keys work as soon as a menu opens.
+- Links: the bar at the top shows which view is selected.
+- Overview, What needs you: Approve stays busy until the list is up to date again. The quote of the day changes at midnight during daylight saving time too.
+- Copy works on registry paths and on the Microsoft cloud script when the console is opened over http.
+- Wiki: search finds phrases that run over two lines, and the steps for deploying the client with your own GPO are complete.
+
 ## 1.1.671 (2026-12-30)
 
 - Jobs: a job set for a time between 2:00 and 3:00 AM now runs on the night the clocks go forward. Before, a job set to run once at that time never ran.

@@ -159,7 +159,7 @@
       w: 300,
       fixed: true,
       get: (row) => row.name,
-      cell: (row) => `<div class="who">${picture(row)}<b class="ell">${esc(row.name)}</b></div>`,
+      cell: (row) => R.pictureCell(picture(row), row.name),
     },
     {
       key: 'area',

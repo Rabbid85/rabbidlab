@@ -53,7 +53,7 @@
   // --- cells ---
   const dateCell = (iso) => (iso ? esc(day(iso)) : muted('Never'));
   const monoCell = (value) => (value ? `<span class="mono ell">${esc(value)}</span>` : '');
-  const mutedCell = (value) => `<span class="muted ell">${esc(value)}</span>`;
+  const mutedCell = (value) => R.ell(value, 'muted');
 
   function groupsCell(row) {
     const names = groupNames(row);

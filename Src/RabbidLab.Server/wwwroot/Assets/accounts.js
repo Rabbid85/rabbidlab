@@ -262,14 +262,6 @@
       <button type="button" class="at-more dw-x" ${attributes} data-tip="${tip}" aria-label="${esc(label)}">${svg(icon)}</button>`;
   }
 
-  function factHtml(label, value) {
-    return `
-      <div class="dw-fact">
-        <span class="l">${label}</span>
-        <span class="v">${value ? esc(value) : R.muted('Not set')}</span>
-      </div>`;
-  }
-
   // somebody in a domain group
   function userHtml(user, domain, attributes = 'class="mrow"') {
     return `
@@ -305,7 +297,6 @@
     change,
     iconButton,
     disabledChip,
-    factHtml,
     userHtml,
     isRead: () => !!fleet,
     readsDomain: () => !fleet || !!fleet.groups,

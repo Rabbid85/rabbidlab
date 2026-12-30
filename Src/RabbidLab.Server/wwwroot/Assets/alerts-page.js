@@ -3,7 +3,7 @@
   const R = window.RabbidLab;
   const A = R.alerts;
   const C = R.channels;
-  const { $, esc, svg, panel, toast, count, listed, ell, muted, options, nameCell } = R;
+  const { $, esc, svg, panel, toast, count, listed, ell, muted, options, nameCell, pictureCell } = R;
 
   const TABS = [
     { id: 'catalog', name: 'Everything that can happen', icon: 'list' },
@@ -39,8 +39,6 @@
   function onSwitch(attr, isOn, label) {
     return `<input type="checkbox" class="switch" ${attr}${isOn ? ' checked' : ''} aria-label="${esc(label)}">`;
   }
-
-  const pictureCell = (picture, name) => `<div class="who">${picture}<b class="ell">${esc(name)}</b></div>`;
 
   function onWord(event) {
     if (event.notYet) {

@@ -17,7 +17,7 @@
       w: 200,
       fixed: true,
       get: (bot) => bot.name,
-      cell: (bot) => `<div class="who">${B.picture(bot.platform)}<b class="ell">${esc(bot.name)}</b></div>`,
+      cell: (bot) => R.pictureCell(B.picture(bot.platform), bot.name),
     },
     { key: 'platform', label: 'Platform', w: 110, on: true, get: (bot) => bot.platformName },
     { key: 'server', label: 'Connected to', w: 160, on: true, get: (bot) => bot.serverName },

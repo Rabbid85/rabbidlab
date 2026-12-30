@@ -3,7 +3,7 @@
   const R = window.RabbidLab;
   const D = R.devices;
   const { esc, svg, has, panel, toast, sure, when, many, names, oops, BRAKE } = R;
-  const { head, section, facts, qa, none, chip } = R;
+  const { head, section, facts, panelRow, qa, none, chip } = R;
   const P = D.printers;
 
   let shown = null; // { printer, tab }
@@ -79,16 +79,14 @@
   }
 
   function computerHtml(computer) {
-    return `
-      <div class="mrow acc-row" data-prl-pc="${esc(computer.id)}">
-        <span class="pic small">${svg('monitor')}</span>
-        <div class="two">
-          <b>${esc(computer.computer)}</b>
-          <small>${esc([computer.driver, computer.port].filter(Boolean).join(' · '))}</small>
-        </div>
-        ${computer.offline ? chip('Offline', 'off', 'power') : ''}
-        ${svg('right', 'acc-go')}
-      </div>`;
+    return panelRow({
+      icon: 'monitor',
+      name: computer.computer,
+      about: [computer.driver, computer.port].filter(Boolean).join(' · '),
+      attributes: `data-prl-pc="${esc(computer.id)}"`,
+      right: computer.offline ? chip('Offline', 'off', 'power') : '',
+      canOpen: true,
+    });
   }
 
   function summaryHtml(printer) {
@@ -138,17 +136,14 @@
   const isServerShown = () => !!shownServer && panel.shows('devices', `printserver:${shownServer.server}`);
 
   function sharedHtml(printer) {
-    const about = [printer.drivers[0], printer.ip || printer.port].filter(Boolean).join(' · ');
-    return `
-      <div class="mrow acc-row" data-ps-printer="${esc(printer.id)}">
-        <span class="pic small">${svg('printer')}</span>
-        <div class="two">
-          <b>${esc(printer.name)}</b>
-          <small>${esc(about)}</small>
-        </div>
-        ${printer.status ? chip(printer.status, 'off') : ''}
-        ${svg('right', 'acc-go')}
-      </div>`;
+    return panelRow({
+      icon: 'printer',
+      name: printer.name,
+      about: [printer.drivers[0], printer.ip || printer.port].filter(Boolean).join(' · '),
+      attributes: `data-ps-printer="${esc(printer.id)}"`,
+      right: printer.status ? chip(printer.status, 'off') : '',
+      canOpen: true,
+    });
   }
 
   function serverHtml(server) {

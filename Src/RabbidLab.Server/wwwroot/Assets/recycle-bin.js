@@ -72,7 +72,8 @@
 
   // --- the side panel ---
   function drawPanel(item) {
-    const { fact, facts } = R.directoryPanel;
+    const { fact } = R;
+    const { facts } = R.directoryPanel;
     const restoreButton = `<button type="button" class="primary" data-dwr-restore>${svg('history')}Restore</button>`;
     const restore = R.section('Restore', `
       <p class="dw-how">The object is restored to its last known location with its group memberships and attributes.</p>

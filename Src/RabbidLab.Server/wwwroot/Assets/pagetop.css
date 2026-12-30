@@ -1,31 +1,106 @@
-/* The top of a page: its name, how it is doing in a word (R.topState), its numbers, and its commands at the right end (.cmdbar). Overview has the date and the time there (ovinfo.js). */
-.ptop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 34px; margin: 18px var(--side) 0; }
-.ptop h1 { flex: none; margin: 0; color: var(--title); font-size: 22px; line-height: 30px; font-weight: 700; }
+/* the top of a page: its name, how it is doing (R.topState), its numbers and its commands */
+.ptop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 34px;
+  margin: 18px var(--side) 0;
+}
+
+.ptop h1 {
+  flex: none;
+  margin: 0;
+  color: var(--title);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+}
+
 .home > .backlink { margin: 18px var(--side) -6px; }
-/* Where a page being edited or one bot has its own way back, that is the only one. */
+
+/* a page with a way back of its own shows only that one */
 .page:has(.jb-edit:not([hidden]) .jb-etitle > .backlink, #bt-one:not([hidden])) #backlink { display: none; }
-.ptop-state { position: relative; top: 2px; flex: none; color: var(--muted); font-size: 14px; line-height: 20px; font-style: normal; font-weight: 650; white-space: nowrap; }
+
+.ptop-state {
+  position: relative;
+  top: 2px;
+  flex: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-style: normal;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
 .ptop-state[hidden] { display: none; }
 .ptop-state.ok { color: var(--ok); }
 .ptop-state.warn { color: var(--amber); }
 .ptop-state.bad { color: var(--red); }
-/* A number then its label, on one line; a value in words comes after its label. */
-.ptop-nums { position: relative; top: 2px; display: flex; flex-wrap: wrap; gap: 2px 20px; color: var(--muted); font-size: 14px; line-height: 20px; }
-.ptop-nums > div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* a number then its label. a value in words comes after its label */
+.ptop-nums {
+  position: relative;
+  top: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.ptop-nums > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .ptop-nums .after b { order: 1; }
 .ptop-nums b { color: var(--title); font-weight: 650; font-variant-numeric: tabular-nums; }
 .ptop-nums .bad, .ptop-nums .bad b { color: var(--red); }
 .ptop-nums .sk-num { width: 20px; height: 12px; border-radius: 4px; }
 .ptop > .cmdbar { margin-left: auto; padding: 0; }
 
-/* A link to a whole page, wherever it stands: Open Links */
-.golink { display: inline-flex; align-items: center; gap: 5px; color: var(--title); font-size: 13.5px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; white-space: nowrap; }
+/* a link to a whole page, such as Open Links */
+.golink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--title);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+
 .golink:hover { color: var(--title); text-decoration-thickness: 2px; }
 .golink svg { flex: none; width: 13px; height: 13px; }
 
-/* The date and the time */
-.ovw-end { display: flex; flex: none; align-items: center; gap: 18px; margin-left: auto; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
-.ovw-end > b { color: var(--title); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* the date and the time on Overview (ovinfo.js) */
+.ovw-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 18px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ovw-end > b {
+  color: var(--title);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 700px) {
   .ptop > .cmdbar, .ovw-end { flex-wrap: wrap; margin-left: 0; }
 }

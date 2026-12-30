@@ -1,11 +1,20 @@
 // The admin portals catalogue. PortalSites.cs reads the addresses out of this file too
 (() => {
   // the ids are saved with links, renaming a portal loses its "In Links"
-  const portalGroup = (group, title, portals) => ({
-    id: group,
-    name: title,
-    portals: portals.map(([name, url, what]) => ({ id: `${group}:${name}`, name, url, what, group })),
-  });
+  function portalGroup(group, title, portals) {
+    return {
+      id: group,
+      name: title,
+      portals: portals.map(([name, url, what]) => ({
+        id: `${group}:${name}`,
+        name,
+        url,
+        what,
+        group,
+      })),
+    };
+  }
+
   window.RabbidLab.portalCatalog = [
     portalGroup('m365', 'Microsoft 365', [
       ['Microsoft 365 admin center', 'https://admin.microsoft.com', 'Manage users, licenses, groups, domains, billing and organization-wide settings.'],

@@ -1,7 +1,7 @@
 // alert types: how long to wait, reminders and where it goes, by a name sensors and links pick. And the window that edits one
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, get, send, say, count, listed, options, settingRow } = R;
+  const { $, get, send, say, count, listed, options, settingRow } = R;
   const { DELAYS, REMINDERS } = R.builtInAlerts;
 
   // /api/alerts: the built-in alerts, the types, quiet hours and grouping

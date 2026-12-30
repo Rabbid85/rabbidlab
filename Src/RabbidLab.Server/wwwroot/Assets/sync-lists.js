@@ -118,7 +118,7 @@
       on: true,
       nogroup: true,
       text: (row) => row.at,
-      cell: (row) => `<span class="muted ell">${esc(at(row.at))}</span>`,
+      cell: (row) => R.ell(at(row.at), 'muted'),
     }),
     column('where', 'Where', 180, (row) => row.where, { on: true }),
     column('name', 'Name', 240, (row) => row.name, {

@@ -44,6 +44,8 @@
     <li>Select <b>Use a local account instead</b>.</li>
     <li>Enter a username and password, then select <b>Create account</b>. This account is the first Administrator.</li>
   </ol>
+  <h3>Everyone's first sign-in</h3>
+  <p>At their first sign-in, each person sets up <a href="#wiki/mfa">multi-factor authentication</a> and accepts the Use at your own risk notice. The notice is shown again only when its wording changes.</p>
   <p class="tip">To set which users have which permissions, see <a href="#wiki/roles">Roles</a>.</p>
 </article>
 
@@ -121,7 +123,12 @@
   </ol>
   <p><b>Deploy again</b> updates the installer in the GPO after a <span data-app>Rabbid Lab</span> update. <b>Stop deploying</b> stops the GPO from applying to the domain; computers keep the client. If Intune manages Defender, the page shows the exclusion to add to your attack surface reduction policy.</p>
   <h3>With your own GPO</h3>
-  <p>In <b>Add computers</b>, download the MSI and the Group Policy template. Assign the MSI under Software Installation, and set <b>Server address</b> under Administrative Templates &gt; Rabbid Lab &gt; Client.</p>
+  <ol>
+    <li>In <b>Add computers</b>, download the MSI and the Group Policy template.</li>
+    <li>Copy <code>RabbidLab.admx</code> to your PolicyDefinitions folder and <code>RabbidLab.adml</code> to its <code>en-US</code> folder.</li>
+    <li>In your GPO, assign the MSI under Computer Configuration &gt; Policies &gt; Software Settings &gt; Software Installation.</li>
+    <li>Under Administrative Templates &gt; Rabbid Lab &gt; Client, set <b>Server address</b>. If Add computers shows a public key fingerprint, enter it in <b>Server certificate fingerprint</b>.</li>
+  </ol>
   <p class="tip">Group Policy settings take precedence over settings from the installer or from Connect.</p>
 </article>
 
@@ -142,7 +149,7 @@
     <li><b>Select a computer</b> to view its hardware, with tabs for its installed software and its Windows updates. To list software across all computers, run a WMI query.</li>
     <li><b>Export</b> saves the current list as a CSV file.</li>
   </ul>
-  <p>The client collects inventory once a day and after a job runs, as Datto does. It sends it all only when something changed, otherwise a short note that it is the same. Disk space goes with every check-in, so disk alerts never wait. It checks Windows Update for missing updates once a day; antivirus definition updates are excluded. Requires client 1.1.165 or later.</p>
+  <p>The client collects inventory once a day and after a job runs. It sends it all only when something changed, otherwise a short note that it is the same. Disk space goes with every check-in, so disk alerts never wait. It checks Windows Update for missing updates once a day; antivirus definition updates are excluded. Requires client 1.1.165 or later.</p>
 </article>
 
 <article data-key="software" data-group="Computers" data-title="Software and software groups">
@@ -276,7 +283,7 @@
 <article data-key="client" data-group="Computers" data-title="The Rabbid Lab client">
   <p>The client is a Windows service with a tray icon. It checks in every 5 minutes, and keeps a connection open in between so it shows online and jobs start at once. It reports the signed-in user, updates itself when the server has a newer client, and makes the local account changes you request on a computer's Accounts tab in <a href="#seats">Devices</a>.</p>
   <ul>
-    <li><b>Client window:</b> select the tray icon, or open <b>Rabbid Lab Client</b> from the Start menu. It shows the connection status, the server, the signed-in Windows user, both versions and the last check-in.</li>
+    <li><b>Client window:</b> select the tray icon, or open <b>Rabbid Lab Client</b> from the Start menu. It shows the connection status, the last check-in, the server, the client's version and Client ID, when it was installed and last updated, and details of the computer such as the signed-in Windows user.</li>
     <li><b>Updates:</b> the client has its own version number, which changes only when the client does. Most <span data-app>Rabbid Lab</span> updates do not change it, and then nothing is installed on your computers. Before a client updates, it keeps a copy of itself and checks that the copy runs and reaches the server. If the new client is not running, or does not check in within about 20 minutes while the server is reachable, a Windows task (Rabbid Lab Client Rollback) puts the previous client back. The computer then skips that version and installs the next one. To try the same version again, use <b>Update the client</b> under Actions. The alert <b>A client update is rolled back</b> tells you when it happens.</li>
     <li><b>Who gets a new client first:</b> three workstations, then the other workstations 24 hours after those three work, then servers 24 hours later, then domain controllers one at a time. A company with only servers starts with one server. If a computer goes back to its old client, or several do not check in again within an hour, no other computer gets that version, and a line above the list in Devices says so. Computers you install the client on yourself always get the server's current client. To update computers right away, or to go ahead with a version that was stopped, select them and use <b>Update client</b> under Actions.</li>
     <li><b>Its name:</b> set <b>Name on people's computers</b> in Setup, or later in <a href="#settings/appearance">Settings &gt; Appearance</a>. With Contoso, the tray menu and window say Contoso, Installed apps lists the client as Contoso Client on every computer and the server as Contoso Server (Rabbid Lab), and the console keeps its own name. Computers follow at their next check-in. The Start menu shortcut and the services keep the name Rabbid Lab Client.</li>
@@ -425,7 +432,7 @@
     <li><b>Found, not given by <span data-app>Rabbid Lab</span>:</b> groups the user is in with no record here. They were added in another tool, or before this was recorded. Offboarding removes these too.</li>
     <li><b>Taken back:</b> what was removed again, with who removed it and when.</li>
   </ul>
-  <p>The record starts with this version. Changes made earlier are listed under Found.</p>
+  <p>Groups added before <span data-app>Rabbid Lab</span> kept this record are listed under Found.</p>
 </article>
 
 <article data-key="lifecycle" data-group="Active Directory" data-title="Jobs and workflows for people">

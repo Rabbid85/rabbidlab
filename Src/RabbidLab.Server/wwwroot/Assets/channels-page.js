@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const C = R.channels;
-  const { $, esc, has, panel, send, toast, ell, listed } = R;
+  const { $, esc, has, panel, send, toast, fact, ell, listed } = R;
 
   const STATES = {
     failing: ['Failing', 'red'],
@@ -36,9 +36,7 @@
     return `<span class="ubadge ${tone}"${tip}>${word}</span>`;
   }
 
-  function nameCell(channel) {
-    return `<div class="who">${C.picture(channel.kind)}<b class="ell">${esc(channel.name)}</b></div>`;
-  }
+  const nameCell = (channel) => R.pictureCell(C.picture(channel.kind), channel.name);
 
   function moreButton(channel) {
     return `
@@ -155,19 +153,13 @@
 
   // --- the side panel ---
   function deliveryFacts(channel) {
-    const fact = (label, value) => `
-      <div class="dw-fact">
-        <span class="l">${label}</span>
-        <span class="v">${value ? esc(value) : R.muted('Not set')}</span>
-      </div>`;
-
     if (channel.kind === 'email') {
-      return fact('Send alerts to', channel.mail.to.join(', '));
+      return fact('Send alerts to', esc(channel.mail.to.join(', ')));
     }
     if (isBuiltIn(channel)) {
       return fact('Shown', 'Across every page, to people whose role may see alert banners, until one of them acknowledges it');
     }
-    return fact(channel.kind === 'ntfy' ? 'Topic URL' : 'Webhook URL', channel.where);
+    return fact(channel.kind === 'ntfy' ? 'Topic URL' : 'Webhook URL', esc(channel.where));
   }
 
   function drawPanel(channel) {
@@ -195,7 +187,7 @@
       ${isFailing ? `<p class="hint problem nt-pproblem">${esc(channel.lastProblem)}</p>` : ''}
       ${R.section('Delivery', `
         <div class="dw-facts">
-          <div class="dw-fact"><span class="l">Sends through</span><span class="v">${C.sendsThrough(channel)}</span></div>
+          ${fact('Sends through', C.sendsThrough(channel))}
           ${deliveryFacts(channel)}
         </div>`)}
       ${R.section('Gets by severity', `

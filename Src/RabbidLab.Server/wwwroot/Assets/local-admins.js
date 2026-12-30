@@ -3,7 +3,7 @@
   const R = window.RabbidLab;
   const D = R.devices;
   const A = D.accounts;
-  const { $, esc, svg, has, panel, toast, sure, send, chip, section, none, day, many, listed, toMs, ell, muted, closeX } = R;
+  const { $, esc, svg, has, panel, toast, sure, send, chip, section, none, day, many, toMs, ell, muted } = R;
 
   const TABLES = { members: 'dv-admins', people: 'dv-adminp' };
   const MOST_NAMED = 6;
@@ -46,9 +46,7 @@
     return isDirect ? 'Direct' : 'Through groups';
   }
 
-  function nameHtml(row) {
-    return `<div class="who">${A.picture(row.kind, '')}<b class="ell">${esc(row.shown)}</b></div>`;
-  }
+  const nameHtml = (row) => R.pictureCell(A.picture(row.kind, ''), row.shown);
 
   const TYPE = { key: 'type', label: 'Type', w: 140, on: true, get: (row) => row.type };
   const ON = {
@@ -222,13 +220,7 @@
       .map((row) => ({ computer: row.on[0].computer, name: row.name }));
   }
 
-  function firstOf(names) {
-    const more = names.length - MOST_NAMED;
-    if (more <= 0) {
-      return listed(names);
-    }
-    return `${names.slice(0, MOST_NAMED).join(', ')} and ${more} more`;
-  }
+  const firstOf = (names) => R.shortList(names, MOST_NAMED);
 
   function openActions(button) {
     const ticked = list().rows();
@@ -321,8 +313,8 @@
       <div class="dw-status acc-status">${state}${account.neverExpires ? chip('Password never expires', 'muted') : ''}</div>`
       + section('Account', `
         <div class="dw-facts">
-          ${A.factHtml('Last sign-in', account.lastSignIn ? day(account.lastSignIn) : 'Never')}
-          ${A.factHtml('Description', account.description)}
+          ${R.fact('Last sign-in', account.lastSignIn ? day(account.lastSignIn) : 'Never')}
+          ${R.fact('Description', esc(account.description))}
         </div>`);
   }
 
@@ -370,20 +362,9 @@
     }
 
     const isPeople = view === 'people';
-    const directoryLink = `
-      <div class="dw-bar">
-        <a class="dw-qa" href="#ad/users">${svg('users')}<span>Open Active Directory</span></a>
-      </div>`;
+    const directoryLink = `<div class="dw-bar">${R.qaLink('href="#ad/users"', 'users', 'Open Active Directory')}</div>`;
 
-    panel.body.innerHTML = `
-      <div class="dw-head">
-        ${A.picture(row.kind, 'dw-pic')}
-        <div class="dw-name">
-          <h2 id="dw-title">${esc(row.shown)}</h2>
-          <p>${esc(isPeople ? row.name : row.type)}</p>
-        </div>
-        ${closeX}
-      </div>`
+    panel.body.innerHTML = R.pictureHead(A.picture(row.kind, 'dw-pic'), row.shown, isPeople ? row.name : row.type)
       + (isPeople && row.kind === 'user' && has('ad.view') ? directoryLink : '')
       + (!isPeople && row.account ? accountHtml(row.account) : '')
       + (!isPeople && row.kind === 'group' ? groupMembersHtml(row) : '')

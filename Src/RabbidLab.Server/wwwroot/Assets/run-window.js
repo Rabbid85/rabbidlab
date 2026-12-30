@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, send, get, toast, has, say, many, names, oops, options, BRAKE } = R;
+  const { $, send, get, toast, has, say, many, names, oops, options, BRAKE } = R;
 
   const dialog = $('run-dialog');
   const TEST_READ_EVERY = 1500;

@@ -3,9 +3,7 @@
   const R = window.RabbidLab;
   const O = R.overview;
   const D = R.devices;
-  const { has, listed } = R;
-
-  const MOST_NAMED = 4;
+  const { has } = R;
 
   const isOffline = (computer) => D.stateOf(computer) === 'offline';
   // the same rule as the view on the Devices page
@@ -131,12 +129,7 @@
   const withIssue = (key) => O.computers.filter((row) => row.issues.includes(key)).map((row) => row.computer);
   const issueWords = (row) => row.issues.map((key) => ISSUES[key].one || ISSUES[key].name).join(', ');
 
-  function namesOf(words) {
-    if (words.length <= MOST_NAMED) {
-      return listed(words);
-    }
-    return `${words.slice(0, 3).join(', ')} and ${words.length - 3} more`;
-  }
+  const namesOf = (words) => R.shortList(words, 4, 3);
 
   // --- what fixes it ---
   function approve(computers, done) {

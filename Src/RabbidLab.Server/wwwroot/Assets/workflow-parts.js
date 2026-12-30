@@ -250,7 +250,7 @@
   function dateIn(days) {
     const date = new Date();
     date.setDate(date.getDate() + days);
-    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    return R.shortDate(date);
   }
 
   function peopleRows({ jobs, when }) {

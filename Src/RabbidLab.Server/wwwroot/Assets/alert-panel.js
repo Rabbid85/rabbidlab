@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const A = R.alerts;
-  const { esc, svg, panel, send, section, strip, qa, none, badge, count, oops, toast } = R;
+  const { esc, panel, section, strip, qa, none, badge, count, oops, toast } = R;
 
   const LEARNED = ['ad.signin.new', 'ad.signin.hours'];
 

@@ -124,15 +124,13 @@
       return '';
     }
     const canOpen = has('seats.workflows');
-    const lines = job.workflows.map((workflow) => `
-      <div class="mrow${canOpen ? ' acc-row' : ''}" data-jb-flow="${esc(workflow.id)}">
-        <span class="pic small">${svg('org')}</span>
-        <div class="two">
-          <b>${esc(workflow.name)}</b>
-          <small>${esc(R.workflows.whenText(workflow))}</small>
-        </div>
-        ${canOpen ? svg('right', 'acc-go') : ''}
-      </div>`);
+    const lines = job.workflows.map((workflow) => R.panelRow({
+      icon: 'org',
+      name: workflow.name,
+      about: R.workflows.whenText(workflow),
+      attributes: `data-jb-flow="${esc(workflow.id)}"`,
+      canOpen,
+    }));
     const title = `Run by workflows <small>${job.workflows.length}</small>`;
     return section(title, `<div class="dw-list">${lines.join('')}</div>`);
   }

@@ -10,10 +10,7 @@
   const line = (icon, title, text = '', look = '') => `${svg(icon, look)}<span><b>${esc(title)}</b> ${esc(text)}</span>`;
   const warning = (text) => `<span class="warn">${esc(text)}</span>`;
 
-  // PC01, PC02, PC03 and 12 more
-  function firstNames(names) {
-    return names.length <= 4 ? R.listed(names) : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
-  }
+  const firstNames = (names) => R.shortList(names, 4, 3);
 
   // --- why ---
   const REASONS = {
@@ -93,12 +90,7 @@
     return computers.length ? summary(settings, kind, computers) + warnings(settings, kind) : noComputers(kind, reading);
   };
 
-  dcSettings.copyPaths = async ({ info: { paths } }) => {
-    try {
-      await navigator.clipboard.writeText(paths.join('\r\n'));
-      R.toast('Copied the registry paths.', `Paste them into ${POLICY}, one per line.`);
-    } catch {
-      R.toast('Could not copy the registry paths.', paths.join('; '), { tone: 'warn' });
-    }
+  dcSettings.copyPaths = ({ info: { paths } }) => {
+    R.copyText(paths.join('\r\n'), 'the registry paths', `Paste them into ${POLICY}, one per line.`);
   };
 })();

@@ -24,11 +24,10 @@
   }
 
   function twoDates(from, to) {
-    const short = (day) => day.toLocaleDateString([], { month: 'short', day: 'numeric' });
     const until = new Date(to);
     until.setDate(until.getDate() + 1);
     return {
-      label: from.getTime() === to.getTime() ? short(from) : `${short(from)} to ${short(to)}`,
+      label: from.getTime() === to.getTime() ? R.shortDate(from) : `${R.shortDate(from)} to ${R.shortDate(to)}`,
       since: from,
       until,
     };

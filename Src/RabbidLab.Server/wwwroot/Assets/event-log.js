@@ -85,17 +85,11 @@
 
   // today's by the time alone
   function loggedAt(iso) {
-    const date = new Date(iso);
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    if (date.toDateString() === new Date().toDateString()) {
+    const days = R.daysFromToday(iso);
+    if (days === 0) {
       return clock(iso);
     }
-    if (date.toDateString() === yesterday.toDateString()) {
-      return `Yesterday, ${clock(iso)}`;
-    }
-    return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${clock(iso)}`;
+    return `${days === -1 ? 'Yesterday' : R.shortDate(iso)}, ${clock(iso)}`;
   }
 
   function messageHtml(event) {

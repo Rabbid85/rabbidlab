@@ -1,5 +1,12 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.672', [
+    'Actions menus: the arrow keys work as soon as a menu opens.',
+    'Links: the bar at the top shows which view is selected.',
+    'Overview, What needs you: Approve stays busy until the list is up to date again. The quote of the day changes at midnight during daylight saving time too.',
+    'Copy works on registry paths and on the Microsoft cloud script when the console is opened over http.',
+    'Wiki: search finds phrases that run over two lines, and the steps for deploying the client with your own GPO are complete.',
+  ]],
   ['1.1.671', [
     'Jobs: a job set for a time between 2:00 and 3:00 AM now runs on the night the clocks go forward. Before, a job set to run once at that time never ran.',
     'Jobs: a monthly job with a day such as 05, saved through the API, is refused. Before, it was saved and never ran.',
@@ -2616,6 +2623,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.672': ['2026-12-30', 'fix', 'Arrow keys work in every Actions menu', 'actions-menu.jpg'],
   '1.1.671': ['2026-12-30', 'fix', 'Jobs run on the night the clocks change', 'job-schedule.jpg'],
   '1.1.670': ['2026-12-30', 'update', 'The wiki matches the app again', 'wiki-checked.jpg'],
   '1.1.669': ['2026-12-30', 'fix', 'Settings search', 'settings-search-1-1-669.jpg'],

@@ -3,7 +3,7 @@
   const R = window.RabbidLab;
   const P = R.person;
   const { esc, svg, panel, toast, sure, get, send, oops, when } = R;
-  const { head, section, strip, facts, qa, none, badge } = R;
+  const { head, section, strip, facts, panelRow, qa, none, badge } = R;
 
   const RUN_LABELS = { first: 'New user…', last: 'Offboard…', hand: 'Run…' };
 
@@ -72,25 +72,13 @@
 
   const modified = ({ changed, by }) => (by ? R.modified(changed, by) : '');
 
-  function linkRow({ attribute, icon, name, note, canOpen }) {
-    return `
-      <div class="mrow${canOpen ? ' acc-row' : ''}" ${attribute}>
-        <span class="pic small">${svg(icon)}</span>
-        <div class="two">
-          <b>${esc(name)}</b>
-          <small>${esc(note)}</small>
-        </div>
-        ${canOpen ? svg('right', 'acc-go') : ''}
-      </div>`;
-  }
-
   // --- a workflow ---
   function workflowJob(job, start) {
-    return linkRow({
-      attribute: `data-pj-job="${esc(job.id)}"`,
+    return panelRow({
       icon: 'history',
       name: job.name || '(deleted job)',
-      note: `${P.dayWords(job.days, start)}: ${job.steps.join(' → ')}`,
+      about: `${P.dayWords(job.days, start)}: ${job.steps.join(' → ')}`,
+      attributes: `data-pj-job="${esc(job.id)}"`,
       canOpen: !!job.name,
     });
   }
@@ -132,11 +120,11 @@
   }
 
   function workflowsSection({ workflows }) {
-    const rows = workflows.map((workflow) => linkRow({
-      attribute: `data-pj-flow="${esc(workflow.id)}"`,
+    const rows = workflows.map((workflow) => panelRow({
       icon: 'org',
       name: workflow.name,
-      note: P.STARTS[workflow.when].text,
+      about: P.STARTS[workflow.when].text,
+      attributes: `data-pj-flow="${esc(workflow.id)}"`,
       canOpen: true,
     }));
     const body = rows.length ? `<div class="dw-list">${rows.join('')}</div>` : none('None.');

@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const A = R.connectedApps;
-  const { $, esc, svg, get, has, count, listed, nameCell, muted, badge, panel, toMs } = R;
+  const { $, esc, get, has, count, listed, nameCell, muted, badge, panel, toMs } = R;
 
   let tab = 'apps';
 
@@ -17,7 +17,7 @@
       w: 220,
       fixed: true,
       get: (app) => app.name,
-      cell: (app) => `<div class="who">${A.appPicture(app)}<b class="ell">${esc(app.name)}</b></div>`,
+      cell: (app) => R.pictureCell(A.appPicture(app), app.name),
     },
     { key: 'kind', label: 'Connected through', w: 170, on: true, get: (app) => app.kindName },
     { key: 'state', label: 'Status', w: 140, on: true, get: (app) => A.statusOf(app).text, cell: A.statusBadge },

@@ -34,7 +34,7 @@
   S.storeNote = ({ problem, layout, scrubbed }) => [
     problem,
     layout,
-    scrubbed && `scrubbed ${new Date(scrubbed).toLocaleDateString([], { month: 'short', day: 'numeric' })}`,
+    scrubbed && `scrubbed ${R.shortDate(scrubbed)}`,
   ].filter(Boolean).join(', ');
 
   function storeRow(store) {

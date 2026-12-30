@@ -1,7 +1,7 @@
 // Network: the list of devices, its filter bar and menus
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, panel, toMs, muted } = R;
+  const { $, esc, svg, panel, toMs, muted, ell } = R;
   const N = R.network;
   const { kindOf, nameOf, colorOf, lacksClient, statusOf, pingText, ago, tagsOf } = N.words;
 
@@ -13,7 +13,6 @@
   const picked = new Set(); // ids
 
   // --- cells ---
-  const quiet = (text) => `<span class="muted ell">${esc(text)}</span>`;
   const mono = (text) => (text ? `<span class="mono muted ell">${esc(text)}</span>` : muted('-'));
 
   function nameCell(device) {
@@ -187,7 +186,7 @@
       on: true,
       get: (device) => toMs(device.first),
       text: (device) => device.first,
-      cell: (device) => quiet(ago(device.first)),
+      cell: (device) => ell(ago(device.first), 'muted'),
     },
     {
       key: 'last',
@@ -196,7 +195,7 @@
       on: true,
       get: (device) => -toMs(device.last),
       text: (device) => device.last,
-      cell: (device) => quiet(ago(device.last)),
+      cell: (device) => ell(ago(device.last), 'muted'),
     },
     { key: 'os', label: 'Operating system', w: 170, get: (device) => device.os || '' },
     {

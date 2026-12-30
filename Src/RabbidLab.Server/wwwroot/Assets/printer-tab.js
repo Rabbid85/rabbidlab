@@ -26,17 +26,15 @@
         ${svg('x')}
       </button>`;
 
-    return `
-      <div class="mrow">
-        <span class="pic small">${svg('printer')}</span>
-        <div class="two">
-          <b>${name}</b>
-          <small>${esc(about)}</small>
-        </div>
+    return R.panelRow({
+      icon: 'printer',
+      name: printer.name,
+      about,
+      right: `
         <span class="acc-chips">${chips.join('')}</span>
         ${canTest ? testButton : ''}
-        ${canRemove ? removeButton : ''}
-      </div>`;
+        ${canRemove ? removeButton : ''}`,
+    });
   }
 
   function listHtml(printers) {

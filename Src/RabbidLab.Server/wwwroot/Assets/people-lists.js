@@ -14,7 +14,7 @@
   const time = (iso) => (iso ? Date.parse(iso) : '');
   const oneTo = (count) => `${count} of ${allPermissions().length}`;
   const roleNames = (row) => [...new Set(row.held.map((given) => given.role.name))].join(', ');
-  const named = (row) => `<div class="who">${face(row)}<b class="ell">${esc(whoName(row))}</b></div>`;
+  const named = (row) => R.pictureCell(face(row), whoName(row));
 
   function ticks(name, picked, canTick) {
     return {
@@ -441,7 +441,7 @@
       { act: 'give', label: 'Give a role…', disabled: cannotGive },
       CLEAR,
     ], {
-      with: () => R.signWith.change(company, canChange.map(people.toAccount), () => {
+      with: () => R.signWith.change(company, canChange, () => {
         pickedPeople.clear();
         people.refresh();
       }),

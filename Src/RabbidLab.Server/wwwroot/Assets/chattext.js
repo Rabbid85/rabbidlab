@@ -19,7 +19,6 @@
 
   const tagOf = (mark) => LINE_KINDS.find(([, written]) => written === mark)[0];
 
-  // --- from discord's text to the page ---
   const MARKED = new RegExp([
     /(?<slash>\\[^\n])/,
     /`(?<code>[^`]+)`/,
@@ -100,7 +99,7 @@
     return element.textContent.replace(/\s+/g, ' ').trim();
   }
 
-  // --- from the page to discord's text ---
+  // the way back, from the page to discord's text
   const STYLES = {
     B: 'b',
     STRONG: 'b',

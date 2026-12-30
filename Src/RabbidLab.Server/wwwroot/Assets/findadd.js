@@ -1,104 +1,214 @@
-// Find and add: a box that drops down what matches as you type, to add things one at a time (a software group's packages). Click a match or press Enter and it is added, and the box
-// is empty and ready for the next. R.findadd.box(attr, hold) is the box; R.findadd.on(root, selector, o) makes the boxes under root work, with o: { items() → [{ id, icon, name, sub,
-// also (more to match, such as the publisher), off (why it can't be added, such as In the group) }], pick(item), none(q) }. One list is open at a time.
+// a box that lists what matches while you type, to add things one at a time
 (() => {
   const R = window.RabbidLab;
   const { esc, svg } = R;
-  const SHOW = 8; // matches listed before "more"
 
-  const drop = document.createElement('div');
-  drop.className = 'fadd-drop';
-  drop.id = 'fadd-drop';
-  drop.setAttribute('role', 'listbox');
-  drop.setAttribute('popover', 'manual');
-  document.body.append(drop);
-  let now = null; // what's open: { input, o, hits, hi }
+  const MOST_SHOWN = 8;
+  const NO_MATCH = 9;
 
-  // A name that starts with what was typed comes first, then one with a word that starts with it, then one that has it anywhere. What else it matches on counts less.
-  const rank = (text, q) => {
-    const t = String(text || '').toLowerCase();
-    return t.startsWith(q) ? 0 : t.split(/[\s.+_-]+/).some((w) => w.startsWith(q)) ? 1 : t.includes(q) ? 2 : 9;
-  };
-  const matches = (o, typed) => {
-    const q = typed.trim().toLowerCase();
-    return o.items().map((x) => ({ x, r: Math.min(rank(x.name, q), rank(x.also, q) + 3) })).filter((m) => m.r < 9)
-      .sort((a, b) => a.r - b.r || a.x.name.localeCompare(b.x.name)).map((m) => m.x);
-  };
-  const shut = () => {
-    if (now) now.input.setAttribute('aria-expanded', 'false');
-    now?.input.closest('.fadd')?.classList.remove('open');
-    now = null;
-    if (drop.matches(':popover-open')) drop.hidePopover();
-  };
-  const place = () => {
-    if (!now) return;
-    const r = now.input.closest('.fadd').getBoundingClientRect();
-    drop.style.top = `${r.bottom - 1}px`;
-    drop.style.left = `${r.left}px`;
-    drop.style.width = `${Math.max(r.width, 420)}px`;
-  };
-  const mark = () => drop.querySelectorAll('[data-fadd]').forEach((b) => b.classList.toggle('hi', Number(b.dataset.fadd) === now?.hi));
-  const show = (input, o) => {
-    const typed = input.value;
-    if (!typed.trim()) { shut(); return; }
-    const all = matches(o, typed);
-    const hits = all.slice(0, SHOW);
-    now = { input, o, hits, hi: hits.findIndex((x) => !x.off) };
-    drop.innerHTML = (hits.length ? hits.map((x, i) => `<button type="button" class="fadd-hit" role="option" data-fadd="${i}"${x.off ? ' disabled' : ''}>${svg(x.icon)}<b>${esc(x.name)}</b>`
-      + `<span>${esc(x.off || x.sub || '')}</span></button>`).join('') : `<p class="fadd-note">${esc(o.none(typed.trim()))}</p>`)
-      + (all.length > SHOW ? `<p class="fadd-note">${all.length - SHOW} more. Keep typing to narrow the list.</p>` : '');
-    mark();
-    const host = input.closest('dialog') || document.body; // over a window, only what is in it can be clicked
-    if (drop.parentNode !== host) host.append(drop);
+  const list = document.createElement('div');
+  list.className = 'fadd-drop';
+  list.id = 'fadd-drop';
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('popover', 'manual');
+  document.body.append(list);
+
+  let opened = null; // { input, options, hits, marked }
+
+  // --- what matches ---
+  // the start of the name first, then the start of a word, then anywhere
+  function rank(text, find) {
+    const name = String(text || '').toLowerCase();
+    if (name.startsWith(find)) {
+      return 0;
+    }
+    if (name.split(/[\s.+_-]+/).some((word) => word.startsWith(find))) {
+      return 1;
+    }
+    return name.includes(find) ? 2 : NO_MATCH;
+  }
+
+  function matching(items, typed) {
+    const find = typed.toLowerCase();
+    return items
+      .map((item) => ({ item, place: Math.min(rank(item.name, find), rank(item.also, find) + 3) }))
+      .filter((match) => match.place < NO_MATCH)
+      .sort((a, b) => a.place - b.place || a.item.name.localeCompare(b.item.name))
+      .map((match) => match.item);
+  }
+
+  // --- the list ---
+  function close() {
+    if (opened) {
+      opened.input.setAttribute('aria-expanded', 'false');
+      opened.input.closest('.fadd')?.classList.remove('open');
+      opened = null;
+      list.hidePopover();
+    }
+  }
+
+  function place() {
+    if (opened) {
+      const box = opened.input.closest('.fadd').getBoundingClientRect();
+      list.style.top = `${box.bottom - 1}px`;
+      list.style.left = `${box.left}px`;
+      list.style.width = `${Math.max(box.width, 420)}px`;
+    }
+  }
+
+  function mark(index) {
+    opened.marked = index;
+    for (const button of list.querySelectorAll('[data-fadd]')) {
+      button.classList.toggle('hi', Number(button.dataset.fadd) === index);
+    }
+  }
+
+  function hitHtml(item, index) {
+    return `
+      <button type="button" class="fadd-hit" role="option" data-fadd="${index}"${item.off ? ' disabled' : ''}>
+        ${svg(item.icon)}
+        <b>${esc(item.name)}</b>
+        <span>${esc(item.off || item.sub || '')}</span>
+      </button>`;
+  }
+
+  const note = (text) => `<p class="fadd-note">${esc(text)}</p>`;
+
+  function open(input, options) {
+    const typed = input.value.trim();
+    if (!typed) {
+      close();
+      return;
+    }
+
+    const found = matching(options.items(), typed);
+    const hits = found.slice(0, MOST_SHOWN);
+    const more = found.length - hits.length;
+    list.innerHTML = `
+      ${hits.map(hitHtml).join('') || note(options.none(typed))}
+      ${more ? note(`${more} more. Keep typing to narrow the list.`) : ''}`;
+
+    // nothing outside an open window can be clicked
+    const host = input.closest('dialog') || document.body;
+    if (list.parentNode !== host) {
+      host.append(list);
+    }
+
+    opened = { input, options, hits };
+    mark(hits.findIndex((item) => !item.off));
     input.setAttribute('aria-expanded', 'true');
     input.closest('.fadd').classList.add('open');
     place();
-    if (!drop.matches(':popover-open')) drop.showPopover();
-  };
-  const step = (d) => {
-    const n = now.hits.length;
-    for (let i = 1; i <= n; i += 1) {
-      const j = (now.hi + d * i + n * n) % n;
-      if (!now.hits[j].off) { now.hi = j; break; }
+    list.showPopover();
+  }
+
+  // the next one up or down that can be added
+  function step(by) {
+    const { hits, marked } = opened;
+    let index = marked;
+    for (let tries = 0; tries < hits.length; tries += 1) {
+      index = (index + by + hits.length) % hits.length;
+      if (!hits[index].off) {
+        mark(index);
+        return;
+      }
     }
-    mark();
-  };
-  const choose = (x) => {
-    if (!now || !x || x.off) return;
-    const { input, o } = now;
+  }
+
+  function choose(item) {
+    if (!item || item.off) {
+      return;
+    }
+    const { input, options } = opened;
     const root = input.closest('[data-fadd-root]');
-    const sel = input.dataset.faddSel;
-    shut();
-    o.pick(x);
-    // The page may have drawn the box again: the one there now is emptied and keeps the focus.
-    const box = root?.querySelector(sel) || input;
+    const selector = input.dataset.faddSel;
+    close();
+    options.pick(item);
+
+    // the page may have drawn the box again
+    const box = root?.querySelector(selector) || input;
     box.value = '';
     box.focus();
-  };
-  drop.addEventListener('pointerdown', (e) => e.preventDefault()); // the box keeps the focus
-  drop.addEventListener('click', (e) => { const b = e.target.closest('[data-fadd]'); if (b && !b.disabled) choose(now?.hits[Number(b.dataset.fadd)]); });
-  drop.addEventListener('pointermove', (e) => {
-    const b = e.target.closest('[data-fadd]');
-    if (b && !b.disabled && now && Number(b.dataset.fadd) !== now.hi) { now.hi = Number(b.dataset.fadd); mark(); }
+  }
+
+  const buttonOf = (event) => event.target.closest('[data-fadd]:not(:disabled)');
+
+  // the box keeps the focus
+  list.addEventListener('pointerdown', (event) => event.preventDefault());
+
+  list.addEventListener('click', (event) => {
+    const button = buttonOf(event);
+    if (button) {
+      choose(opened.hits[Number(button.dataset.fadd)]);
+    }
   });
+
+  list.addEventListener('pointermove', (event) => {
+    const button = buttonOf(event);
+    if (button) {
+      mark(Number(button.dataset.fadd));
+    }
+  });
+
   addEventListener('resize', place);
   addEventListener('scroll', place, true);
 
-  const box = (attr, hold) => `<label class="fadd">${svg('search')}<input ${attr} placeholder="${esc(hold)}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"`
-    + ` aria-controls="fadd-drop" aria-expanded="false" aria-label="${esc(hold)}"></label>`;
-  const on = (root, sel, o) => {
-    root.dataset.faddRoot = '';
-    const of = (e) => (e.target.matches?.(sel) ? e.target : null);
-    root.addEventListener('input', (e) => { const i = of(e); if (i) { i.dataset.faddSel = sel; show(i, o); } });
-    root.addEventListener('focusin', (e) => { const i = of(e); if (i?.value.trim()) { i.dataset.faddSel = sel; show(i, o); } });
-    root.addEventListener('focusout', (e) => { if (of(e) && now?.input === e.target) shut(); });
-    root.addEventListener('keydown', (e) => {
-      if (!of(e) || !now || now.input !== e.target) return;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); }
-      else if (e.key === 'Enter') { e.preventDefault(); choose(now.hits[now.hi]); }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); }
-    });
-  };
+  // --- the box ---
+  function box(attributes, placeholder) {
+    return `
+      <label class="fadd">
+        ${svg('search')}
+        <input ${attributes} placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off" spellcheck="false"
+          role="combobox" aria-autocomplete="list" aria-controls="fadd-drop" aria-expanded="false">
+      </label>`;
+  }
 
-  R.findadd = { box, on, shut };
+  function onKey(event) {
+    switch (event.key) {
+      case 'ArrowDown':
+        step(1);
+        break;
+      case 'ArrowUp':
+        step(-1);
+        break;
+      case 'Enter':
+        choose(opened.hits[opened.marked]);
+        break;
+      case 'Escape':
+        // the window it's in stays open
+        event.stopPropagation();
+        close();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  }
+
+  // makes the boxes under root work. options: { items, pick, none }, an item is { id, icon, name, sub, also, off }
+  function on(root, selector, options) {
+    root.dataset.faddRoot = '';
+
+    function openFor(event) {
+      if (event.target.matches(selector)) {
+        event.target.dataset.faddSel = selector;
+        open(event.target, options);
+      }
+    }
+
+    root.addEventListener('input', openFor);
+    root.addEventListener('focusin', openFor);
+    root.addEventListener('focusout', (event) => {
+      if (opened?.input === event.target) {
+        close();
+      }
+    });
+    root.addEventListener('keydown', (event) => {
+      if (opened?.input === event.target && event.target.matches(selector)) {
+        onKey(event);
+      }
+    });
+  }
+
+  R.findadd = { box, on, shut: close };
 })();

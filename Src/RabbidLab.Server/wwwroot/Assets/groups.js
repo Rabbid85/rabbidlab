@@ -127,7 +127,7 @@
       return `${where} ${computer.groupBy} put it there${reason}. By itself it would be in ${nameOf(computer.groupAuto)}.`;
     }
 
-    const rule = group.rule ? `: ${group.rule.charAt(0).toLowerCase()}${group.rule.slice(1)}` : '';
+    const rule = group.rule ? `: ${R.lowerFirst(group.rule)}` : '';
     return `${where} It got there by itself${rule}.`;
   }
 

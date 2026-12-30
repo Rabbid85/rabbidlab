@@ -260,9 +260,6 @@
     return r.id === 'user' ? 'Everyone' : String(data.people.filter(hasRole).length);
   }
 
-  // signwith.js calls the account p
-  const toAccount = ({ name, display, person }) => ({ name, display, p: person });
-
   // --- pieces of html ---
   function face({ kind, name, display }, look = '') {
     const inside = kind === 'user' ? esc(initials(display || name)) : svg(ICONS[kind]);
@@ -348,7 +345,6 @@
     domainPeople,
     localAccounts,
     peopleWith,
-    toAccount,
     face,
     roleMark,
     twoLines,

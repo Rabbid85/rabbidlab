@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const I = R.imaging;
-  const { $, esc, panel, toast, send, say, count, names, oops, options, BRAKE } = R;
+  const { $, panel, toast, send, say, count, names, oops, options, BRAKE } = R;
 
   const dialog = $('im-run-dialog');
   let setup = null;

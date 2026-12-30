@@ -1,7 +1,7 @@
 // Jobs: what a step can do, the choices on a job, and all of it in words
 (() => {
   const R = window.RabbidLab;
-  const { count, daysFromToday, lowerFirst } = R;
+  const { count, daysFromToday, shortDate, lowerFirst } = R;
 
   const KINDS = {
     script: { group: 'Scripts', icon: 'code', name: 'Run a script' },
@@ -173,7 +173,6 @@
     return R.clock(new Date(2000, 0, 1, hours, minutes));
   }
 
-  const shortDate = (date) => date.toLocaleDateString([], { month: 'short', day: 'numeric' });
   // noon, so the time zone can't push it to the day before
   const dateText = (day) => (day ? shortDate(new Date(`${day}T12:00`)) : '');
 

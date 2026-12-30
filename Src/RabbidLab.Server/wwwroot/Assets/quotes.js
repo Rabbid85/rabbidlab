@@ -1,4 +1,4 @@
-// Quotes on the sign-in card (Settings > Appearance > Sign-in page): a list per kind, and how one is picked. The lab's own quotes join whichever kind is selected; Only your own uses just those.
+// the quotes on the sign-in card, and which one shows
 (() => {
   const KINDS = {
     motivational: [
@@ -61,23 +61,34 @@
       ['Change one thing at a time.', 'Sysadmin wisdom'],
     ],
   };
-  // The quotes for a kind, plus the lab's own ([{ text, by }]). Only your own falls back to motivational if there are none.
-  const list = (kind, own = []) => {
-    const mine = own.filter((q) => q?.text).map((q) => [q.text, q.by || '']);
-    if (kind === 'own') return mine.length ? mine : KINDS.motivational;
-    const base = kind === 'mix' ? [...KINDS.motivational, ...KINDS.funny, ...KINDS.wisdom] : KINDS[kind] || KINDS.motivational;
-    return [...base, ...mine];
-  };
-  // Which one shows: by day of the year, or random (never the same twice in a row when there is a choice).
-  const pick = (quotes, mode, not = -1) => {
-    if (!quotes.length) return -1;
-    if (mode === 'day') {
-      const d = new Date();
-      return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000) % quotes.length;
+  KINDS.mix = [...KINDS.motivational, ...KINDS.funny, ...KINDS.wisdom];
+
+  // own is what the lab wrote itself, added to every kind
+  function list(kind, own) {
+    const ours = own.map(({ text, by }) => [text, by]);
+    if (kind === 'own' && ours.length) {
+      return ours;
     }
-    let i = Math.floor(Math.random() * quotes.length);
-    if (quotes.length > 1) while (i === not) i = Math.floor(Math.random() * quotes.length);
-    return i;
-  };
-  window.RabbidLabQuotes = { KINDS, list, pick };
+    return [...(KINDS[kind] || KINDS.motivational), ...ours];
+  }
+
+  function dayOfYear() {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((today - new Date(now.getFullYear(), 0, 0)) / 86400000);
+  }
+
+  // gives back its place in the list, -1 for none. Never the same one twice in a row
+  function pick(quotes, mode, current) {
+    if (!quotes.length) {
+      return -1;
+    }
+    if (mode === 'day') {
+      return dayOfYear() % quotes.length;
+    }
+    const others = quotes.map((_, index) => index).filter((index) => index !== current || quotes.length === 1);
+    return others[Math.floor(Math.random() * others.length)];
+  }
+
+  window.RabbidLabQuotes = { list, pick };
 })();

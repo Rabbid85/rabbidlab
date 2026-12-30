@@ -3,7 +3,7 @@
   const R = window.RabbidLab;
   const D = R.devices;
   const A = D.accounts;
-  const { esc, svg, has, panel, sure, get, chip, section, qa, none, day, count, muted, sameText, below } = R;
+  const { esc, svg, has, panel, sure, get, chip, section, fact, panelRow, qa, none, day, count, muted, sameText, below } = R;
 
   const ADMINISTRATORS_SID = 'S-1-5-32-544';
 
@@ -245,12 +245,8 @@
   }
 
   function groupHtml(name, canChange) {
-    return `
-      <div class="mrow">
-        <span class="pic small">${svg('users')}</span>
-        <div class="two"><b>${esc(name)}</b></div>
-        ${canChange ? A.iconButton(`data-acc-ungroup="${esc(name)}"`, 'x', 'Remove', `Remove from ${name}`) : ''}
-      </div>`;
+    const removeButton = A.iconButton(`data-acc-ungroup="${esc(name)}"`, 'x', 'Remove', `Remove from ${name}`);
+    return panelRow({ icon: 'users', name, right: canChange ? removeButton : '' });
   }
 
   function groupsHtml(computer, answer, account) {
@@ -283,10 +279,10 @@
       + localButtons(computer, account)
       + section('Account', `
         <div class="dw-facts">
-          ${A.factHtml('Full name', account.fullName)}
-          ${A.factHtml('Last sign-in', account.lastSignIn ? day(account.lastSignIn) : 'Never')}
-          ${A.factHtml('Password set', account.passwordSet ? day(account.passwordSet) : '')}
-          ${A.factHtml('Description', account.description)}
+          ${fact('Full name', esc(account.fullName))}
+          ${fact('Last sign-in', account.lastSignIn ? day(account.lastSignIn) : 'Never')}
+          ${fact('Password set', day(account.passwordSet))}
+          ${fact('Description', esc(account.description))}
         </div>`)
       + groupsHtml(computer, answer, account);
   }
@@ -295,15 +291,13 @@
     const user = A.people().find((person) => sameText(person.name, name));
     const places = (user?.on || []).filter((place) => place.computer.id !== computer.id);
 
-    const rows = places.map(({ computer: other, direct, via }) => `
-      <div class="mrow acc-row" data-acc-pc="${esc(other.id)}">
-        <span class="pic small">${svg(other.server ? 'server' : 'monitor')}</span>
-        <div class="two">
-          <b>${esc(other.computer)}</b>
-          <small>${esc(A.howText({ direct, via }))}</small>
-        </div>
-        ${svg('right', 'acc-go')}
-      </div>`);
+    const rows = places.map(({ computer: other, direct, via }) => panelRow({
+      icon: other.server ? 'server' : 'monitor',
+      name: other.computer,
+      about: A.howText({ direct, via }),
+      attributes: `data-acc-pc="${esc(other.id)}"`,
+      canOpen: true,
+    }));
     const empty = none(A.isRead() ? 'No other computers.' : 'Loading…');
     const list = rows.length ? `<div class="dw-list">${rows.join('')}</div>` : empty;
 
@@ -321,7 +315,7 @@
       how = `${A.howText(here)}.${direct ? '' : ' To change this, remove the user from the group in Active Directory.'}`;
     }
 
-    const adLink = `<a class="dw-qa" href="#ad/users">${svg('users')}<span>Open Active Directory</span></a>`;
+    const adLink = R.qaLink('href="#ad/users"', 'users', 'Open Active Directory');
     const removeButton = direct && A.canChange(computer.id)
       ? qa(`data-acc-remove="${esc(direct.sid)}"`, 'user-minus', 'Remove from Administrators')
       : '';

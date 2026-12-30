@@ -212,7 +212,7 @@
       case 'message':
         return `<input data-jb-f="${field}" value="${esc(step.pick || '')}" maxlength="250" placeholder="What everyone signed in sees" aria-label="Message">`;
       case 'bitlocker':
-        return '<span class="muted ell">Recovery key kept in Active Directory</span>';
+        return R.ell('Recovery key kept in Active Directory', 'muted');
       default:
         break;
     }
@@ -220,7 +220,7 @@
     const pick = PICKS[step.kind];
     return pick
       ? dropdown(field, pick.choices, step.pick || pick.choices[0][0], pick.label)
-      : `<span class="muted ell">${esc(J.KINDS[step.kind].about)}</span>`;
+      : R.ell(J.KINDS[step.kind].about, 'muted');
   }
 
   function stepRow(step, index, steps) {

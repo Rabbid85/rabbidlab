@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const O = R.overview;
-  const { esc, svg, has, get, clock, daysFromToday } = R;
+  const { esc, svg, has, get, clock, daysFromToday, shortDate } = R;
 
   const TONES = { ok: '', warning: 'warn' };
 
@@ -14,7 +14,7 @@
   });
 
   const toneOf = (entry) => TONES[entry.result] ?? 'bad';
-  const timeOf = (entry) => (daysFromToday(entry.at) === 0 ? clock(entry.at) : O.monthAndDay(entry.at));
+  const timeOf = (entry) => (daysFromToday(entry.at) === 0 ? clock(entry.at) : shortDate(entry.at));
 
   function entryLine(entry) {
     const [, icon] = R.activityKinds[R.activityKind(entry.area)];

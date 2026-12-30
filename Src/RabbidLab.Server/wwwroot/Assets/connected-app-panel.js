@@ -23,15 +23,12 @@
   function groupRow(app, group) {
     const from = group.rules.length ? `Given to members of ${listed(group.rules)}` : 'Not given by a rule';
     const canGive = A.canManage() && !group.rules.length;
-    return `
-      <div class="mrow">
-        <span class="pic small">${svg('users')}</span>
-        <div class="two">
-          <b>${esc(group.name)}</b>
-          <small>${esc(`${group.type} · ${A.accountCount(app, group.members.length)} · ${from}`)}</small>
-        </div>
-        ${canGive ? A.smallButton(`data-ap-give="${esc(group.id)}"`, 'link', 'Give by a rule') : ''}
-      </div>`;
+    return R.panelRow({
+      icon: 'users',
+      name: group.name,
+      about: `${group.type} · ${A.accountCount(app, group.members.length)} · ${from}`,
+      right: canGive ? A.smallButton(`data-ap-give="${esc(group.id)}"`, 'link', 'Give by a rule') : '',
+    });
   }
 
   function accessTab(app) {
@@ -84,15 +81,13 @@
       account.byHand ? 'Matched by hand' : '',
     ];
     const state = ACCOUNT_STATES[account.state];
-    return `
-      <div class="mrow${account.active ? '' : ' ap-off'}">
-        <span class="pic small">${svg(account.user ? 'user' : 'key')}</span>
-        <div class="two">
-          <b>${esc(isNamedTwice ? `${account.userName} (${ownName})` : ownName)}</b>
-          <small>${esc(details.filter(Boolean).join(' · '))}</small>
-        </div>
-        ${badge(state.text, state.tone)}${accountButton(account)}
-      </div>`;
+    return R.panelRow({
+      icon: account.user ? 'user' : 'key',
+      name: isNamedTwice ? `${account.userName} (${ownName})` : ownName,
+      about: details.filter(Boolean).join(' · '),
+      className: account.active ? '' : 'ap-off',
+      right: badge(state.text, state.tone) + accountButton(account),
+    });
   }
 
   function accountsTab(app) {

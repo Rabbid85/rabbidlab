@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const { count, sameText, toast } = R;
-  const { pages, lists, whereOf } = R.directory;
+  const { pages, lists } = R.directory;
   const { requests, run, who, notIn } = R.directoryChanges;
   const { displayName, groupType } = R.directoryParts;
 

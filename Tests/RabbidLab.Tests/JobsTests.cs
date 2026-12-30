@@ -230,7 +230,8 @@ public sealed class JobsTests : IDisposable
         var admin = await Admin();
         var (_, good) = await Computer("SHOP-1");
         var (bad, broken) = await Computer("SHOP-2");
-        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Clear temp", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = "02:00", retry = 1, run = true }));
+        var at = app.Clock.GetLocalNow().AddHours(12).ToString("HH:mm"); // its daily run must not come due in this test
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Clear temp", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at, retry = 1, run = true }));
 
         (await Report(good, Assert.Single(await Take(good)), 0)).EnsureSuccessStatusCode();
         (await Report(broken, Assert.Single(await Take(broken)), 1)).EnsureSuccessStatusCode();

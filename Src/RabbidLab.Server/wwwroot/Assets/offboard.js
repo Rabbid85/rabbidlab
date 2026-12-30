@@ -110,7 +110,7 @@
       return '<div data-skel="timeline:3"></div>';
     }
     if (!plan) {
-      return `<p class="muted dw-empty">${esc(name)} has no offboarding.</p>`;
+      return R.none(`${name} has no offboarding.`);
     }
     if (plan.error) {
       return `<p class="hint problem">${esc(plan.error)}</p>`;

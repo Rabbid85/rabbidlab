@@ -2,14 +2,14 @@
 (() => {
   const R = window.RabbidLab;
   const O = R.overview;
-  const { esc, svg, count, toast, oops, ell, clock, daysFromToday } = R;
+  const { esc, svg, count, toast, oops, ell, clock, daysFromToday, shortDate } = R;
 
   function whenWords(iso) {
     const days = daysFromToday(iso);
     if (days === 0) {
       return clock(iso);
     }
-    return `${days === -1 ? 'Yesterday' : O.monthAndDay(iso)}, ${clock(iso)}`;
+    return `${days === -1 ? 'Yesterday' : shortDate(iso)}, ${clock(iso)}`;
   }
 
   function nameCell(row) {

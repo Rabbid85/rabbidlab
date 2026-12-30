@@ -30,9 +30,9 @@
     toast('Could not copy to the clipboard.', 'Select the text and press Ctrl+C.', { tone: 'warn' });
   }
 
-  async function copyText(text, what) {
+  async function copyText(text, what, next = '') {
     if (await isCopied(text)) {
-      toast(`Copied ${what}.`);
+      toast(`Copied ${what}.`, next);
     } else {
       sayHow();
     }

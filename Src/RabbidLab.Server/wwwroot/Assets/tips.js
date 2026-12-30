@@ -1,69 +1,109 @@
-// Tooltips for every page. Give an element data-tip="A few words" and it shows in the console's own box (.tipbox in tips.css) on hover or focus. Any title is converted to data-tip on first hover.
+// the hints: data-tip="a few words" shows in a box of our own on hover or focus. A title becomes one
 (() => {
-  // A popover, so it is in the top layer above any dialog and positioned against the screen.
+  const EDGE = 8;
+
+  // a popover, so it's over any window that's open
   const box = document.createElement('div');
   box.className = 'tipbox';
   box.popover = 'manual';
   box.setAttribute('role', 'tooltip');
-  let tipFor = null;
+  document.body.append(box);
+
+  let hinted = null; // the element whose hint shows, or is about to
+  let pressed = null;
   let timer = null;
 
-  // The element with a hint at or above this one; a title becomes its data-tip here.
-  const tipOf = (el) => {
-    const t = el?.closest?.('[data-tip], [title]');
-    if (t?.hasAttribute('title')) {
-      const text = t.getAttribute('title');
-      t.removeAttribute('title');
-      if (text) {
-        t.dataset.tip = text;
-        if (!t.getAttribute('aria-label') && !t.textContent.trim()) t.setAttribute('aria-label', text);
-      }
+  function useTitle(element) {
+    const title = element.getAttribute('title');
+    element.removeAttribute('title');
+    if (!title) {
+      return;
     }
-    return t?.dataset.tip ? t : null;
-  };
-  const hide = () => {
-    clearTimeout(timer);
-    tipFor = null;
-    box.classList.remove('show');
-    if (box.matches(':popover-open')) box.hidePopover();
-  };
-  // A hint that only says what's already on screen stays hidden, unless that text is cut off.
-  const clipped = (t) => [t, ...t.querySelectorAll('*')].some((e) => e.scrollWidth > e.clientWidth + 1);
-  const repeats = (t) => (t.innerText ?? t.textContent ?? '').includes(t.dataset.tip.trim());
-  const show = (t) => {
-    if (repeats(t) && !clipped(t)) return;
-    // Shown again each time, so it goes above a window or menu opened since.
-    if (box.matches(':popover-open')) box.hidePopover();
-    box.showPopover();
-    box.textContent = t.dataset.tip;
-    const r = t.getBoundingClientRect();
-    const w = box.offsetWidth;
-    const h = box.offsetHeight;
-    const up = r.bottom + 8 + h > innerHeight - 8;
-    box.classList.toggle('up', up);
-    box.style.setProperty('left', `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`);
-    box.style.setProperty('top', `${up ? Math.max(8, r.top - h - 8) : r.bottom + 8}px`);
-    box.classList.add('show');
-  };
-  const later = (t, wait) => {
-    if (t === tipFor) return;
-    hide();
-    if (!t) return;
-    tipFor = t;
-    timer = setTimeout(() => { if (tipFor === t && t.isConnected) show(t); }, wait);
-  };
 
-  document.body.append(box);
-  // No tooltip while a button is held (a dragged column edge keeps passing under the pointer), and none for the element just pressed until the pointer leaves it.
-  let pressed = null;
-  document.addEventListener('pointerover', (e) => {
-    const t = tipOf(e.target);
-    if (e.buttons || (t && t === pressed)) { hide(); return; }
+    element.dataset.tip = title;
+    if (!element.getAttribute('aria-label') && !element.textContent.trim()) {
+      element.setAttribute('aria-label', title);
+    }
+  }
+
+  function hintedAt(target) {
+    const element = target.closest?.('[data-tip], [title]');
+    if (element?.hasAttribute('title')) {
+      useTitle(element);
+    }
+    return element?.dataset.tip ? element : null;
+  }
+
+  const isCut = (element) => element.scrollWidth > element.clientWidth + 1;
+
+  // the words are on screen already, and not cut off
+  function isRead(element) {
+    const words = element.innerText ?? element.textContent;
+    return words.includes(element.dataset.tip.trim()) && ![element, ...element.querySelectorAll('*')].some(isCut);
+  }
+
+  function hide() {
+    clearTimeout(timer);
+    hinted = null;
+    box.classList.remove('show');
+    if (box.matches(':popover-open')) {
+      box.hidePopover();
+    }
+  }
+
+  // under the element, or over it when there's no room
+  function place(element) {
+    const { left, top, bottom, width } = element.getBoundingClientRect();
+    const isUp = bottom + EDGE + box.offsetHeight > innerHeight - EDGE;
+    const middle = left + width / 2 - box.offsetWidth / 2;
+    const furthest = innerWidth - box.offsetWidth - EDGE;
+    box.classList.toggle('up', isUp);
+    box.style.left = `${Math.max(EDGE, Math.min(middle, furthest))}px`;
+    box.style.top = `${isUp ? Math.max(EDGE, top - box.offsetHeight - EDGE) : bottom + EDGE}px`;
+  }
+
+  function show(element) {
+    if (!element.isConnected || isRead(element)) {
+      return;
+    }
+    box.showPopover();
+    box.textContent = element.dataset.tip;
+    place(element);
+    box.classList.add('show');
+  }
+
+  function showFor(element) {
+    if (element === hinted) {
+      return;
+    }
+    hide();
+    if (element) {
+      hinted = element;
+      timer = setTimeout(show, 0, element);
+    }
+  }
+
+  document.addEventListener('pointerover', ({ target, buttons }) => {
+    const element = hintedAt(target);
+    // while something is dragged, and on a button that was just clicked, it would only be in the way
+    if (buttons || (element && element === pressed)) {
+      hide();
+      return;
+    }
     pressed = null;
-    later(t, 0);
+    showFor(element);
   });
-  document.addEventListener('pointerdown', (e) => { pressed = tipOf(e.target); }, true);
-  document.addEventListener('focusin', (e) => later(e.target.matches?.(':focus-visible') ? tipOf(e.target) : null, 0));
-  ['pointerdown', 'scroll', 'focusout', 'keydown'].forEach((ev) => document.addEventListener(ev, hide, true));
+
+  document.addEventListener('pointerdown', ({ target }) => {
+    pressed = hintedAt(target);
+  }, true);
+
+  document.addEventListener('focusin', ({ target }) => {
+    showFor(target.matches(':focus-visible') ? hintedAt(target) : null);
+  });
+
+  for (const event of ['pointerdown', 'scroll', 'focusout', 'keydown']) {
+    document.addEventListener(event, hide, true);
+  }
   window.addEventListener('blur', hide);
 })();

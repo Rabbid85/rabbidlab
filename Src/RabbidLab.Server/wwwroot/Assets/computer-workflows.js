@@ -63,15 +63,13 @@
 
   function jobRow(job) {
     const canOpen = job.name && (has('jobs.view') || has('jobs.manage'));
-    return `
-      <div class="mrow${canOpen ? ' acc-row' : ''}" data-wp-job="${esc(job.id)}">
-        <span class="pic small">${svg('history')}</span>
-        <div class="two">
-          <b>${esc(jobName(job))}</b>
-          <small>${esc(job.steps.join(' → '))}</small>
-        </div>
-        ${canOpen ? svg('right', 'acc-go') : ''}
-      </div>`;
+    return R.panelRow({
+      icon: 'history',
+      name: jobName(job),
+      about: job.steps.join(' → '),
+      attributes: `data-wp-job="${esc(job.id)}"`,
+      canOpen,
+    });
   }
 
   const jobList = (jobs) => `<div class="dw-list wf-jobs">${jobs.map(jobRow).join('')}</div>`;
