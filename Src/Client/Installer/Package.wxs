@@ -1,14 +1,15 @@
 <!--
   The Rabbid Lab client for one computer: RabbidLab-Client.exe in Program Files\Rabbid Lab Client, the RabbidLabClient
   service that joins the server and checks in, and the tray icon at every sign-in. Quiet with Group Policy and Intune:
-    msiexec /i RabbidLab-Client.msi /qn SERVER=https://rabbidlab.contoso.com:8420 FINGERPRINT=AB12...
+    msiexec /i RabbidLab-Client.msi /qn SERVER=https://rabbidlab.amw.com:8420 FINGERPRINT=AB12...
   Group Policy settings (the Rabbid Lab template) win over SERVER and FINGERPRINT. Run by hand with neither, the
   installer a server's console hands out connects to that server: its file name says which.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Rabbid Lab Client" Manufacturer="Rabbid" Version="$(Version)" UpgradeCode="C344F3AC-01E7-4D01-AB7E-C0BB0DF38689" Scope="perMachine" Compressed="yes">
-    <!-- The same version built again replaces the one installed. The old client is removed last, so a failed update
-         rolls back to it. Safe only while the Program component keeps its id: build.ps1 checks both. -->
+    <!-- The same version built again replaces the one installed, not a second entry beside it. The old client is
+         removed last, in the same transaction, so a failed update rolls back to it (until 1.1.447 it was removed first
+         and a failure left no client). Safe only while the Program component keeps its id: build.ps1 checks both. -->
     <MajorUpgrade Schedule="afterInstallExecute" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of the Rabbid Lab client is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="rabbidlab.ico" SourceFile="$(Icon)" />
@@ -76,8 +77,9 @@
       </RegistryKey>
     </Component>
 
-    <!-- Older deployment policies give QUIET=1. It is still written, and the client does not read it: only the
-         Rabbid Lab template's Group Policy setting hides the tray icon. -->
+    <!-- QUIET=1 was what the deploy GPO gave until 1.1.446, and it is still written when given. The client no longer
+         reads it: the tray icon always shows, unless the Rabbid Lab template's Group Policy setting hides it. This
+         goes when the installer is next reworked and tried on real computers. -->
     <Property Id="QUIET" Secure="yes" />
     <Component Id="QuietSetting" Directory="INSTALLFOLDER" Condition="QUIET" Permanent="yes" Bitness="always64">
       <RegistryValue Root="HKLM" Key="SOFTWARE\Rabbid Lab\Client" Name="Quiet" Type="integer" Value="1" KeyPath="yes" />
