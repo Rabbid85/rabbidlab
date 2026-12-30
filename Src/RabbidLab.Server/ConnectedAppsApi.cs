@@ -8,9 +8,11 @@ public sealed record AppPickForm(string? Account, string? User);
 
 public sealed record AppKeepForm(string? Rule, string? App, string? Group, string? Account);
 
-/// <summary>Connected apps API. Viewing needs View connected apps; connecting, rules, matching and applying need Manage connected apps, plus Confirm it's you for anything that changes an app or stores a secret.</summary>
+/// <summary>the Connected apps page. whatever changes an app or keeps a secret also asks who you are</summary>
 public static class ConnectedAppsApi
 {
+    private const string Area = "apps";
+
     public static void AddConnectedApps(this IServiceCollection services)
     {
         services.AddSingleton<AppHttp>();
@@ -21,183 +23,194 @@ public static class ConnectedAppsApi
         services.AddHostedService<ConnectedAppsWorker>();
     }
 
-    private static IResult Refused(AppProblem e) => Results.BadRequest(new { error = e.Message });
-
-    // Wrapper for changes: checks the permission, asks Confirm it's you when required, and returns an app's refusal as an error.
-    private static async Task<IResult> Changing(HttpContext context, bool confirm, Func<Task<IResult>> work)
-    {
-        if (Access.RefuseUnless(context, Permissions.AppsManage) is { } refused)
-        {
-            return refused;
-        }
-        if (confirm && context.RequestServices.GetRequiredService<Confirmations>().Refuse(context) is { } unconfirmed)
-        {
-            return unconfirmed;
-        }
-        try
-        {
-            return await work();
-        }
-        catch (AppProblem e)
-        {
-            return Refused(e);
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-        {
-            return Results.BadRequest(new { error = e is TaskCanceledException ? "The app did not answer in time." : $"The app could not be reached: {e.Message}" });
-        }
-    }
-
     public static void MapConnectedAppsApi(this WebApplication app)
     {
-        // Everything the page shows in one call: app kinds, each app with its account matches, the rules, and the plan.
-        app.MapGet("/api/apps", async (HttpContext context, ConnectedApps apps) =>
+        app.MapGet("/api/apps", View);
+        app.MapPost("/api/apps", Connect);
+        app.MapPost("/api/apps/{id}/sync", Sync);
+        app.MapPost("/api/apps/{id}/settings", SetMatching);
+        app.MapPost("/api/apps/{id}/pause", Pause);
+        app.MapPost("/api/apps/{id}/pick", Pick);
+        app.MapPost("/api/apps/{id}/delete", Remove);
+        app.MapPost("/api/apps/rules", SaveRule);
+        app.MapPost("/api/apps/rules/preview", PreviewRule);
+        app.MapPost("/api/apps/rules/{id}/delete", DeleteRule);
+        app.MapPost("/api/apps/keep", Keep);
+        app.MapPost("/api/apps/apply", Apply);
+    }
+
+    private static async Task<IResult> View(HttpContext context, ConnectedApps apps)
+    {
+        if (!Access.Can(context, Permissions.AppsView))
         {
-            if (!Access.Can(context, Permissions.AppsView))
-            {
-                return Access.NotAllowed();
-            }
-            var f = apps.Read();
-            var users = await apps.People(context.RequestAborted);
-            var plan = apps.Plan(f, users);
-            var names = users.ToDictionary(u => u.Username, u => u.Name, StringComparer.OrdinalIgnoreCase);
-            return Results.Ok(new
-            {
-                canManage = Access.Can(context, Permissions.AppsManage),
-                kinds = apps.Kinds.Select(k => new { kind = k.Kind, name = k.Name, about = k.About, account = k.Account, group = k.Group, canCreate = k.CanCreate, fields = k.Fields }),
-                apps = f.Apps.Select(a =>
-                {
-                    var kind = apps.Connector(a.Kind);
-                    var m = ConnectedApps.Match(a, users);
-                    string State(AppAccount x) => m.UserOf.ContainsKey(x.Id) ? "matched" : x.Pick == "-" ? "np" : Claimed(a, x, users, m) ? "torn" : "none";
-                    return new
-                    {
-                        id = a.Id, kind = a.Kind, kindName = kind?.Name ?? a.Kind, name = a.Name, settings = a.Settings, hasSecret = a.Secret is not null, match = a.Match, create = a.Create,
-                        canCreate = kind?.CanCreate == true, paused = a.Paused, lastSync = a.LastSync, problem = a.Problem, account = kind?.Account ?? "account", group = kind?.Group ?? "group",
-                        by = a.By, made = a.Made,
-                        accounts = a.Accounts.Select(x => new
-                        {
-                            id = x.Id, name = x.Name, email = x.Email, login = x.Login, active = x.Active, lastSignIn = x.LastSignIn, state = State(x), byHand = x.Pick is { Length: > 1 },
-                            user = m.UserOf.GetValueOrDefault(x.Id), userName = m.UserOf.TryGetValue(x.Id, out var u) ? names.GetValueOrDefault(u) : null,
-                        }),
-                        groups = a.Groups.Select(g => new { id = g.Id, name = g.Name, type = g.Type, members = g.Members, rules = f.Rules.Where(r => r.To.Any(t => t.App == a.Id && t.Group == g.Id)).Select(r => r.AdName) }),
-                        log = a.Log.Take(60),
-                    };
-                }),
-                rules = f.Rules.Select(r => new
-                {
-                    id = r.Id, ad = r.Ad, adName = r.AdName, mode = r.Mode, by = r.By, made = r.Made, people = users.Count(u => u.Enabled && u.Groups.Contains(r.Ad)),
-                    to = r.To.Select(t => new { app = t.App, group = t.Group }),
-                }),
-                plan,
-            });
+            return Access.NotAllowed();
+        }
+
+        var now = await apps.Look(context.RequestAborted);
+        return Results.Ok(ConnectedAppsView.Of(now, apps, Access.Can(context, Permissions.AppsManage)));
+    }
+
+    private static Task<IResult> Connect(ConnectedAppForm form, HttpContext context, ConnectedApps apps, ActivityLog log) =>
+        ChangeConfirmed(context, async () =>
+        {
+            var isNew = string.IsNullOrEmpty(form.Id);
+            var app = await apps.Connect(form, ActivityLog.Who(context), context.RequestAborted);
+            var accounts = PlainText.Count(app.Accounts.Count, "account", "accounts");
+            var groups = PlainText.Count(app.Groups.Count, "group", "groups");
+            log.Record(
+                context,
+                Area,
+                isNew ? "apps.connect" : "apps.edit",
+                $"{(isNew ? "Connected" : "Changed the connection to")} {app.Name}",
+                detail: $"{accounts} and {groups} read.");
+            return Results.Ok(new { id = app.Id });
         });
 
-        // Connect an app or change its connection: it is read once first, and only saved when that works.
-        app.MapPost("/api/apps", (ConnectedAppForm form, HttpContext context, ConnectedApps apps, ActivityLog log) => Changing(context, confirm: true, async () =>
-        {
-            var saved = await apps.Connect(form, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "apps", form.Id is { Length: > 0 } ? "apps.edit" : "apps.connect", $"{(form.Id is { Length: > 0 } ? "Changed the connection to" : "Connected")} {saved.Name}",
-                detail: $"{saved.Accounts.Count} accounts and {saved.Groups.Count} groups read.");
-            return Results.Ok(new { id = saved.Id });
-        }));
+    private static Task<IResult> Sync(string id, HttpContext context, ConnectedApps apps) => Change(context, async () =>
+    {
+        var ok = await apps.Sync(id, ActivityLog.Who(context), context.RequestAborted);
+        return apps.Read().Apps.Find(app => app.Id == id) is { } synced
+            ? Results.Ok(new { ok, problem = synced.Problem })
+            : Results.NotFound(new { error = "This app is no longer connected." });
+    });
 
-        app.MapPost("/api/apps/{id}/sync", (string id, HttpContext context, ConnectedApps apps) => Changing(context, confirm: false, async () =>
+    private static Task<IResult> SetMatching(string id, AppMatchForm form, HttpContext context, ConnectedApps apps, ActivityLog log) =>
+        Change(context, () =>
         {
-            var ok = await apps.Sync(id, ActivityLog.Who(context), context.RequestAborted);
-            var now = apps.Read().Apps.FirstOrDefault(a => a.Id == id);
-            return now is null ? Results.NotFound(new { error = "This app is no longer connected." }) : Results.Ok(new { ok, problem = now.Problem });
-        }));
-
-        app.MapPost("/api/apps/{id}/settings", (string id, AppMatchForm form, HttpContext context, ConnectedApps apps, ActivityLog log) => Changing(context, confirm: false, () =>
-        {
-            if (form.Match is not null && !ConnectedApps.Matches.Contains(form.Match))
+            if (form.Match is not null && !ConnectedApps.MatchWays.Contains(form.Match))
             {
                 throw new AppProblem("Select how accounts are matched.");
             }
-            var name = "";
-            apps.Set(id, a =>
+
+            var name = apps.SetMatching(id, form.Match, form.Create);
+            var detail = form.Create == true ? "Accounts are made." : "Accounts are not made.";
+            if (form.Match is not null)
             {
-                (a.Match, a.Create, name) = (form.Match ?? a.Match, form.Create ?? a.Create, a.Name);
-            });
-            log.Record(context, "apps", "apps.settings", $"Changed settings for {name}", detail: form.Match is { } m ? $"Accounts are matched by {m}." : form.Create == true ? "Accounts are made." : "Accounts are not made.");
-            return Task.FromResult(Results.Ok(new { }));
-        }));
-
-        app.MapPost("/api/apps/{id}/pause", (string id, OnForm form, HttpContext context, ConnectedApps apps, ActivityLog log) => Changing(context, confirm: false, () =>
-        {
-            var name = "";
-            apps.Set(id, a => (a.Paused, name) = (form.On, a.Name));
-            log.Record(context, "apps", "apps.pause", $"{(form.On ? "Paused" : "Resumed")} sync for {name}");
-            return Task.FromResult(Results.Ok(new { }));
-        }));
-
-        app.MapPost("/api/apps/{id}/pick", (string id, AppPickForm form, HttpContext context, ConnectedApps apps) => Changing(context, confirm: false, () =>
-        {
-            apps.Pick(id, form.Account ?? "", form.User, ActivityLog.Who(context));
-            return Task.FromResult(Results.Ok(new { }));
-        }));
-
-        app.MapPost("/api/apps/{id}/delete", (string id, HttpContext context, ConnectedApps apps, ActivityLog log) => Changing(context, confirm: true, () =>
-        {
-            var gone = apps.Read().Apps.FirstOrDefault(a => a.Id == id);
-            apps.Remove(id);
-            if (gone is not null)
-            {
-                log.Record(context, "apps", "apps.remove", $"Removed the connection to {gone.Name}", detail: "Nothing was changed in the app. Its saved secret was deleted.");
+                detail = $"Accounts are matched by {form.Match}.";
             }
-            return Task.FromResult(Results.Ok(new { }));
-        }));
 
-        // What a rule would do, before it is saved.
-        app.MapPost("/api/apps/rules/preview", (AccessRuleForm form, HttpContext context, ConnectedApps apps) => Changing(context, confirm: false, async () =>
-            Results.Ok(new { plan = await apps.Preview(form, context.RequestAborted) })));
+            log.Record(context, Area, "apps.settings", $"Changed settings for {name}", detail: detail);
+            return Done();
+        });
 
-        // Saves a rule; one that gives automatically gives what it owes straight away.
-        app.MapPost("/api/apps/rules", (AccessRuleForm form, HttpContext context, ConnectedApps apps, ActivityLog log) => Changing(context, confirm: true, async () =>
+    private static Task<IResult> Pause(string id, OnForm form, HttpContext context, ConnectedApps apps, ActivityLog log) =>
+        Change(context, () =>
         {
-            var by = ActivityLog.Who(context);
-            var rule = apps.SaveRule(form, by);
-            log.Record(context, "apps", "apps.rule", $"Saved the access rule for {rule.AdName}", detail: $"{rule.To.Count} groups and roles, given {(rule.Mode == "auto" ? "automatically" : "after approval")}.");
-            var (done, failed) = (0, 0);
-            if (rule.Mode == "auto")
-            {
-                var keys = (await apps.Plan(context.RequestAborted)).Where(i => i.Rule == rule.Id && i.Kind is "create" or "add").Select(i => i.Key).ToList();
-                (done, failed) = keys.Count > 0 ? await apps.Apply(keys, by, context.RequestAborted) : (0, 0);
-            }
-            return Results.Ok(new { id = rule.Id, done, failed });
-        }));
+            var name = apps.Pause(id, form.On);
+            log.Record(context, Area, "apps.pause", $"{(form.On ? "Paused" : "Resumed")} sync for {name}");
+            return Done();
+        });
 
-        app.MapPost("/api/apps/rules/{id}/delete", (string id, HttpContext context, ConnectedApps apps, ActivityLog log) => Changing(context, confirm: false, () =>
+    private static Task<IResult> Pick(string id, AppPickForm form, HttpContext context, ConnectedApps apps) => Change(context, () =>
+    {
+        apps.Pick(id, form.Account ?? "", form.User, ActivityLog.Who(context));
+        return Done();
+    });
+
+    private static Task<IResult> Remove(string id, HttpContext context, ConnectedApps apps, ActivityLog log) =>
+        ChangeConfirmed(context, () =>
+        {
+            if (apps.Remove(id) is { } gone)
+            {
+                const string Detail = "Nothing was changed in the app. Its saved secret was deleted.";
+                log.Record(context, Area, "apps.remove", $"Removed the connection to {gone.Name}", detail: Detail);
+            }
+
+            return Done();
+        });
+
+    private static Task<IResult> PreviewRule(AccessRuleForm form, HttpContext context, ConnectedApps apps) =>
+        Change(context, async () => Results.Ok(new { plan = await apps.Preview(form, context.RequestAborted) }));
+
+    // an automatic rule gives what it owes right away
+    private static Task<IResult> SaveRule(
+        AccessRuleForm form,
+        HttpContext context,
+        ConnectedApps apps,
+        ActivityLog log,
+        IHostApplicationLifetime server) => ChangeConfirmed(context, async () =>
+    {
+        var by = ActivityLog.Who(context);
+        var rule = apps.SaveRule(form, by);
+        var isAutomatic = rule.Mode == AccessRule.Automatic;
+        var gives = PlainText.Count(rule.To.Count, "group or role", "groups and roles");
+        var detail = $"{gives}, given {(isAutomatic ? "automatically" : "after approval")}.";
+        log.Record(context, Area, "apps.rule", $"Saved the access rule for {rule.AdName}", detail: detail);
+
+        var (done, failed) = (0, 0);
+        if (isAutomatic)
+        {
+            (done, failed) = await apps.ApplyRule(rule.Id, by, server.ApplicationStopping);
+        }
+
+        return Results.Ok(new { id = rule.Id, done, failed });
+    });
+
+    private static Task<IResult> DeleteRule(string id, HttpContext context, ConnectedApps apps, ActivityLog log) =>
+        Change(context, () =>
         {
             if (apps.DeleteRule(id) is { } gone)
             {
-                log.Record(context, "apps", "apps.rule.delete", $"Deleted the access rule for {gone.AdName}", detail: "Nobody lost access. The groups and roles no longer follow the Active Directory group.");
+                const string Detail = "Nobody lost access. The groups and roles no longer follow the Active Directory group.";
+                log.Record(context, Area, "apps.rule.delete", $"Deleted the access rule for {gone.AdName}", detail: Detail);
             }
-            return Task.FromResult(Results.Ok(new { }));
-        }));
 
-        app.MapPost("/api/apps/keep", (AppKeepForm form, HttpContext context, ConnectedApps apps) => Changing(context, confirm: false, () =>
-        {
-            apps.Keep(form.Rule ?? "", form.App ?? "", form.Group ?? "", form.Account ?? "");
-            return Task.FromResult(Results.Ok(new { }));
-        }));
+            return Done();
+        });
 
-        // Review changes, Apply: the items picked from the plan as it stands now.
-        app.MapPost("/api/apps/apply", (AppKeysForm form, HttpContext context, ConnectedApps apps, ActivityLog log) => Changing(context, confirm: true, async () =>
-        {
-            var keys = (form.Keys ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var (done, failed) = await apps.Apply(keys, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "apps", "apps.apply", $"Applied {done} {(done == 1 ? "change" : "changes")} in connected apps", failed > 0 ? "warning" : "ok", failed > 0 ? $"{failed} failed. Each app's Activity says why." : null);
-            return Results.Ok(new { done, failed });
-        }));
+    private static Task<IResult> Keep(AppKeepForm form, HttpContext context, ConnectedApps apps) => Change(context, () =>
+    {
+        apps.Keep(form.Rule ?? "", form.App ?? "", form.Group ?? "", form.Account ?? "");
+        return Done();
+    });
+
+    private static Task<IResult> Apply(
+        AppKeysForm form,
+        HttpContext context,
+        ConnectedApps apps,
+        ActivityLog log,
+        IHostApplicationLifetime server) => ChangeConfirmed(context, async () =>
+    {
+        // somebody who closes the page still wants the rest done
+        var (done, failed) = await apps.Apply(form.Keys ?? [], ActivityLog.Who(context), server.ApplicationStopping);
+        log.Record(
+            context,
+            Area,
+            "apps.apply",
+            $"Applied {PlainText.Count(done, "change", "changes")} in connected apps",
+            failed > 0 ? "warning" : "ok",
+            failed > 0 ? $"{failed} failed. Each app's Activity says why." : null);
+        return Results.Ok(new { done, failed });
+    });
+
+    private static Task<IResult> Done() => Task.FromResult(Results.Ok(new { }));
+
+    private static async Task<IResult> ChangeConfirmed(HttpContext context, Func<Task<IResult>> change)
+    {
+        // no access comes first, nobody should type a password for nothing
+        var refused = Access.RefuseUnless(context, Permissions.AppsManage)
+            ?? context.RequestServices.GetRequiredService<Confirmations>().Refuse(context);
+        return refused ?? await Try(change);
     }
 
-    // Whether another account claims the same user, which is why neither is matched.
-    private static bool Claimed(ConnectedApp app, AppAccount x, IReadOnlyList<AppUser> users, AppMatches m)
+    private static async Task<IResult> Change(HttpContext context, Func<Task<IResult>> change) =>
+        Access.RefuseUnless(context, Permissions.AppsManage) ?? await Try(change);
+
+    private static async Task<IResult> Try(Func<Task<IResult>> change)
     {
-        var key = (app.Match == "username" ? x.Login : x.Email).ToLowerInvariant();
-        var user = x.Pick is { Length: > 1 } p ? p : app.Match == "hand" || key.Length == 0 ? null : users.FirstOrDefault(u => (app.Match == "username" ? u.Username : u.Email).Equals(key, StringComparison.OrdinalIgnoreCase))?.Username;
-        return user is not null && m.Torn.Contains(user);
+        try
+        {
+            return await change();
+        }
+        catch (Exception problem) when (AppProblem.IsFault(problem))
+        {
+            var error = problem switch
+            {
+                AppProblem => problem.Message,
+                OperationCanceledException => "The app did not answer in time.",
+                _ => $"The app could not be reached: {problem.Message}",
+            };
+            return Results.BadRequest(new { error });
+        }
     }
 }

@@ -75,7 +75,7 @@ public sealed class ConnectedAppsTests : IDisposable
     {
         var id = await Connected();
         var kept = apps.Read().Apps.Single();
-        var match = ConnectedApps.Match(kept, await apps.People(None));
+        var match = new AppMatches(kept, await apps.People(None));
         var signedInWith = there.Secrets.Last();
         there.Fail = "The token was refused.";
         var refused = await Assert.ThrowsAsync<AppProblem>(() => apps.Connect(new ConnectedAppForm(null, "fake", "Another", new() { ["url"] = "https://x" }, "t", "email", true), "admin", None));
@@ -85,11 +85,11 @@ public sealed class ConnectedAppsTests : IDisposable
         Assert.NotEqual("the token", kept.Secret);
         Assert.DoesNotContain("the token", File.ReadAllText(Path.Combine(data, "connected-apps.json")));
         Assert.Equal("the token", signedInWith);
-        Assert.Equal("jreyes", match.UserOf["a1"]);
-        Assert.Equal("jsmith", match.UserOf["a2"]);
-        Assert.Contains("awiles", match.Torn); // two accounts claim Anthony: neither is his until one is picked
-        Assert.False(match.UserOf.ContainsKey("a3"));
-        Assert.False(match.UserOf.ContainsKey("admin"));
+        Assert.Equal("jreyes", match.UserOf("a1"));
+        Assert.Equal("jsmith", match.UserOf("a2"));
+        Assert.True(match.IsTorn("awiles")); // two accounts claim Anthony: neither is his until one is picked
+        Assert.Null(match.UserOf("a3"));
+        Assert.Null(match.UserOf("admin"));
         Assert.Equal("The token was refused.", refused.Message);
         Assert.Single(apps.Read().Apps); // one that can't be read isn't saved
     }
@@ -134,7 +134,7 @@ public sealed class ConnectedAppsTests : IDisposable
     {
         var id = await Connected();
         apps.SaveRule(new AccessRuleForm(null, Staff, "Lab Staff", [new() { App = id, Group = "g1" }], "auto"), "admin");
-        var owed = await apps.Apply([], "Rabbid Lab", None, onlyAuto: true);
+        var owed = await apps.ApplyAutomatic("Rabbid Lab", None);
         var still = there.Groups[0].Members.Contains("a2");
         var drift = (await Plan()).Single(i => i.Kind == "drift");
 
@@ -185,6 +185,133 @@ public sealed class ConnectedAppsTests : IDisposable
         Assert.True(third);
         Assert.Null(apps.Read().Apps.Single().Problem);
     }
+
+    [Fact]
+    public async Task What_may_stay_does_not_come_back_in_the_preview_of_its_rule()
+    {
+        var id = await Connected();
+        var form = new AccessRuleForm(null, Staff, "Lab Staff", [new() { App = id, Group = "g1" }], "hand");
+        var rule = apps.SaveRule(form, "admin");
+        apps.Keep(rule.Id, id, "g1", "a2");
+
+        var preview = await apps.Preview(form with { Id = rule.Id }, None);
+
+        Assert.DoesNotContain(preview, item => item.Kind == AccessPlan.Drift);
+        Assert.Contains(preview, item => item.Kind == AccessPlan.Add);
+    }
+
+    [Fact]
+    public async Task An_automatic_rule_does_not_wait_for_one_that_needs_approval()
+    {
+        var id = await Connected();
+        var form = new AccessRuleForm(null, Staff, "Lab Staff", [new() { App = id, Group = "g1" }], "hand");
+        apps.SaveRule(form, "admin");
+        ad.Rows.First(row => row.Values.TryGetValue("sAMAccountName", out var name) && (string) name[0] == "pat").Values["memberOf"] =
+            [Staff, $"CN=Lab Operators,{Lab}"];
+        apps.SaveRule(form with { Ad = $"CN=Lab Operators,{Lab}", AdName = "Operators", To = [new() { App = id, Group = "g2" }], Mode = "auto" }, "admin");
+        await apps.People(None, fresh: true);
+
+        var (done, failed) = await apps.ApplyAutomatic("Rabbid Lab", None);
+
+        Assert.Equal((2, 0), (done, failed));
+        Assert.Equal(["create pat", "add g2 new-pat"], there.Calls);
+        Assert.Contains(await Plan(), item => item is { User: "pat", Group: "g1", Auto: false, Account: "new-pat" });
+    }
+
+    [Fact]
+    public async Task An_AD_group_never_ends_up_with_two_rules()
+    {
+        var id = await Connected();
+        var first = apps.SaveRule(new AccessRuleForm(null, Staff, "Lab Staff", [new() { App = id, Group = "g1" }], "hand"), "admin");
+        var other = new AccessRuleForm(null, $"CN=Lab Operators,{Lab}", "Operators", [new() { App = id, Group = "g2" }], "hand");
+        var second = apps.SaveRule(other, "admin");
+
+        apps.SaveRule(other with { Id = second.Id, Ad = Staff.ToUpperInvariant() }, "admin");
+
+        var rule = Assert.Single(apps.Read().Rules);
+        Assert.Equal(second.Id, rule.Id);
+        Assert.NotEqual(first.Id, rule.Id);
+    }
+
+    [Fact]
+    public async Task An_app_somebody_removed_is_not_brought_back_by_an_edit()
+    {
+        var id = await Connected();
+        there.Before = () => apps.Remove(id);
+        var form = new ConnectedAppForm(id, null, "Help desk", new() { ["url"] = "https://helpdesk.amw.com" }, null, "email", true);
+
+        var edit = await Assert.ThrowsAsync<AppProblem>(() => apps.Connect(form, "admin", None));
+        var pause = Assert.Throws<AppProblem>(() => apps.Pause(id, true));
+
+        Assert.Equal("This app is no longer connected.", edit.Message);
+        Assert.Equal(edit.Message, pause.Message);
+        Assert.Empty(apps.Read().Apps);
+    }
+
+    [Fact]
+    public async Task A_page_that_closes_during_a_sync_does_not_make_the_app_fail()
+    {
+        var id = await Connected();
+        using var browser = new CancellationTokenSource();
+        there.Before = () =>
+        {
+            browser.Cancel();
+            browser.Token.ThrowIfCancellationRequested();
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => apps.Sync(id, "admin", browser.Token));
+
+        Assert.Null(apps.Read().Apps.Single().Problem);
+        Assert.DoesNotContain(log.Recent(), entry => entry.Action == "apps.sync.failed");
+    }
+
+    [Fact]
+    public async Task What_was_there_already_is_not_reported_when_AD_was_down_at_the_start()
+    {
+        var id = await Connected();
+        apps.SaveRule(new AccessRuleForm(null, Staff, "Lab Staff", [new() { App = id, Group = "g1" }], "hand"), "admin");
+        var again = new ConnectedApps(app.Services.GetRequiredService<DataFolder>(), app.Services.GetRequiredService<SettingsStore>(), [there], tools, app.Clock, log);
+        using var worker = new ConnectedAppsWorker(again, log, app.Clock, NullLogger<ConnectedAppsWorker>.Instance);
+        List<ActivityEntry> Reported() => [.. log.Recent().Where(entry => entry.Action == "apps.hand")];
+
+        ad.Fail = _ => new DirectoryProblem("The domain controller did not answer.");
+        await worker.Tick(None);
+        ad.Fail = null;
+        await worker.Tick(None);
+        Assert.Empty(Reported());
+
+        there.Groups[0].Members.Add("a1");
+        ad.Rows.First(row => row.Values.TryGetValue("sAMAccountName", out var name) && (string) name[0] == "jreyes").Values["memberOf"] = [];
+        await worker.Tick(None);
+        await worker.Tick(None);
+
+        Assert.Equal("Jordan Reyes has Editors in Help desk without a rule", Assert.Single(Reported()).Title);
+    }
+
+    [Fact]
+    public async Task An_app_that_lists_the_same_account_twice_still_shows()
+    {
+        there.Accounts.Add(Account("a1", "jreyes@amw.com"));
+        there.Groups.Add(new AppGroup { Id = "g1", Name = "Editors" });
+
+        await Connected();
+
+        var now = await apps.Look(None);
+        Assert.Equal(5, now.File.Apps.Single().Accounts.Count);
+        Assert.Equal("jreyes", now.Matches.Values.Single().UserOf("a1"));
+    }
+
+    [Fact]
+    public async Task Two_accounts_of_one_person_both_say_whose_they_are()
+    {
+        await Connected();
+
+        var matches = (await apps.Look(None)).Matches.Values.Single();
+
+        Assert.Equal(["awiles", "awiles"], new[] { "a3", "a4" }.Select(matches.ClaimOf));
+        Assert.Null(matches.UserOf("a3"));
+        Assert.Null(matches.ClaimOf("admin"));
+    }
 }
 
 /// <summary>An app kept in memory: it reads back what it holds, makes each change it's asked for, and notes it.</summary>
@@ -194,6 +321,9 @@ public sealed class FakeApp : IAppConnector
     public List<AppGroup> Groups { get; } = [];
     public List<string> Calls { get; } = [];
     public List<string?> Secrets { get; } = [];
+
+    /// <summary>runs before every call</summary>
+    public Action? Before { get; set; }
 
     /// <summary>What every call fails with, or null.</summary>
     public string? Fail { get; set; }
@@ -211,6 +341,7 @@ public sealed class FakeApp : IAppConnector
     private void Check(AppLink link)
     {
         Secrets.Add(link.Secret);
+        Before?.Invoke();
         if (Fail is { } why)
         {
             throw new AppProblem(why);

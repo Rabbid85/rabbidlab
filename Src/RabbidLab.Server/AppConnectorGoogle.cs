@@ -1,18 +1,18 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace RabbidLab.Server;
 
-/// <summary>Google Workspace via the Admin SDK Directory API: users, groups, members. Authenticates as a service account with domain-wide delegation (its JSON key is the secret), impersonating a domain admin.</summary>
+/// <summary>Google Workspace over the Admin SDK, signed in as a service account that acts as an admin of the domain</summary>
 public sealed class GoogleConnector(AppHttp http, TimeProvider clock) : IAppConnector
 {
     private const string Api = "https://admin.googleapis.com/admin/directory/v1";
-    private const string TokenUrl = "https://oauth2.googleapis.com/token";
-    private const string Scopes = "https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.group";
+    private const int PageSize = 200;
+    private const int Most = 50_000;
+    private const int AtOnce = 5;
 
-    private readonly Dictionary<string, (string Token, DateTime Until)> tokens = [];
+    private readonly GoogleSignIn signIn = new(http, clock);
 
     public string Kind => "google";
     public string Name => "Google Workspace";
@@ -34,98 +34,27 @@ public sealed class GoogleConnector(AppHttp http, TimeProvider clock) : IAppConn
         {
             return "Enter the domain and the email address of an admin to act as.";
         }
-        try
-        {
-            var key = JsonNode.Parse(link.Secret ?? "");
-            return key?["client_email"] is null || key["private_key"] is null ? "Paste the service account key: the JSON file from Google Cloud, with client_email and private_key." : null;
-        }
-        catch (JsonException)
+
+        if (AppHttp.Parse(link.Secret ?? "") is not { } key)
         {
             return "The service account key is not JSON. Paste the contents of the key file.";
         }
-    }
 
-    // Access token for the admin from a JWT signed with the service account key. Cached until just before it expires.
-    private async Task<string> Token(AppLink link, CancellationToken stop)
-    {
-        var now = clock.GetUtcNow();
-        var who = $"{link["admin"]}|{link.Secret!.GetHashCode()}";
-        lock (tokens)
-        {
-            if (tokens.TryGetValue(who, out var kept) && kept.Until > now.UtcDateTime)
-            {
-                return kept.Token;
-            }
-        }
-        var key = JsonNode.Parse(link.Secret!)!;
-        static string B64(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        var head = B64(Encoding.UTF8.GetBytes("""{"alg":"RS256","typ":"JWT"}"""));
-        var claims = B64(JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
-        {
-            ["iss"] = key["client_email"]!.ToString(), ["sub"] = link["admin"], ["scope"] = Scopes, ["aud"] = TokenUrl,
-            ["iat"] = now.ToUnixTimeSeconds(), ["exp"] = now.AddMinutes(55).ToUnixTimeSeconds(),
-        }));
-        using var rsa = RSA.Create();
-        try
-        {
-            rsa.ImportFromPem(key["private_key"]!.ToString());
-        }
-        catch (ArgumentException)
-        {
-            throw new AppProblem("The private key in the service account key could not be read.");
-        }
-        var jwt = $"{head}.{claims}.{B64(rsa.SignData(Encoding.ASCII.GetBytes($"{head}.{claims}"), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))}";
-        using var request = new HttpRequestMessage(HttpMethod.Post, TokenUrl)
-        {
-            Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "urn:ietf:params:oauth:grant-type:jwt-bearer", ["assertion"] = jwt }),
-        };
-        using var response = await http.Client.SendAsync(request, stop);
-        var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(stop));
-        if (!response.IsSuccessStatusCode || answer?["access_token"]?.ToString() is not { Length: > 0 } token)
-        {
-            throw new AppProblem($"Google refused the sign-in: {answer?["error_description"] ?? answer?["error"] ?? response.ReasonPhrase}. Check domain-wide delegation for the service account, and its scopes.");
-        }
-        lock (tokens)
-        {
-            tokens[who] = (token, now.UtcDateTime.AddMinutes(50));
-        }
-        return token;
-    }
-
-    private async Task<List<JsonNode>> All(AppLink link, string url, string list, CancellationToken stop)
-    {
-        var all = new List<JsonNode>();
-        string? next = null;
-        do
-        {
-            var page = await http.Send(HttpMethod.Get, $"{url}{(url.Contains('?') ? '&' : '?')}maxResults=200{(next is null ? "" : $"&pageToken={Uri.EscapeDataString(next)}")}", await Token(link, stop), null, stop);
-            all.AddRange(page?[list]?.AsArray().OfType<JsonNode>() ?? []);
-            next = page?["nextPageToken"]?.ToString();
-        }
-        while (next is { Length: > 0 } && all.Count < 50_000);
-        return all;
+        var isKey = key.Value("client_email").Length > 0 && key.Value("private_key").Length > 0;
+        return isKey ? null : "Paste the service account key: the JSON file from Google Cloud, with client_email and private_key.";
     }
 
     public async Task<AppSnapshot> Read(AppLink link, CancellationToken stop)
     {
         var domain = Uri.EscapeDataString(link["domain"]);
-        var users = (await All(link, $"{Api}/users?domain={domain}&orderBy=email", "users", stop)).Select(u => new AppAccount
-        {
-            Id = u["id"]!.ToString(),
-            Email = u["primaryEmail"]?.ToString() ?? "",
-            Login = (u["primaryEmail"]?.ToString() ?? "").Split('@')[0],
-            Name = u["name"]?["fullName"]?.ToString() ?? u["primaryEmail"]?.ToString() ?? "",
-            Active = u["suspended"]?.GetValue<bool>() != true,
-            LastSignIn = DateTime.TryParse(u["lastLoginTime"]?.ToString(), out var at) && at.Year > 1971 ? at.ToUniversalTime() : null,
-        }).ToList();
-        var groups = new List<AppGroup>();
-        foreach (var g in await All(link, $"{Api}/groups?domain={domain}", "groups", stop))
-        {
-            var id = g["id"]!.ToString();
-            var members = await All(link, $"{Api}/groups/{Uri.EscapeDataString(id)}/members", "members", stop);
-            groups.Add(new AppGroup { Id = id, Name = g["email"]?.ToString() ?? g["name"]?.ToString() ?? id, Members = [.. members.Where(m => m["type"]?.ToString() == "USER").Select(m => m["id"]!.ToString())] });
-        }
-        return new AppSnapshot(users, groups);
+        var users = await ReadAll(link, $"users?domain={domain}&orderBy=email&", "users", stop);
+        var found = await ReadAll(link, $"groups?domain={domain}&", "groups", stop);
+
+        // one call per group, so a few at a time or a big domain takes minutes
+        var groups = new AppGroup[found.Count];
+        var options = new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = stop };
+        await Parallel.ForAsync(0, found.Count, options, async (index, token) => groups[index] = await ReadGroup(link, found[index], token));
+        return new AppSnapshot([.. users.Select(ToAccount)], [.. groups]);
     }
 
     public async Task<string> Create(AppLink link, AppPerson who, CancellationToken stop)
@@ -134,23 +63,89 @@ public sealed class GoogleConnector(AppHttp http, TimeProvider clock) : IAppConn
         {
             throw new AppProblem($"{who.Name} has no email address in {link["domain"]} to make the user with.");
         }
-        // A password nobody is told: they set their own through Google's account recovery, or sign in with SSO.
-        var made = await http.Send(HttpMethod.Post, $"{Api}/users", await Token(link, stop), new JsonObject
+
+        var user = new JsonObject
         {
             ["primaryEmail"] = who.Email,
-            ["name"] = new JsonObject { ["givenName"] = who.First.Length > 0 ? who.First : who.Name, ["familyName"] = who.Last.Length > 0 ? who.Last : who.Name },
+            ["name"] = new JsonObject
+            {
+                ["givenName"] = AppJson.FirstOf(who.First, who.Name),
+                ["familyName"] = AppJson.FirstOf(who.Last, who.Name),
+            },
+            // nobody gets told this one, they set their own over google's account recovery
             ["password"] = Passwords.Make(32),
             ["changePasswordAtNextLogin"] = true,
-        }, stop);
-        return made?["id"]?.ToString() ?? throw new AppProblem("Google made the user but did not say its id.");
+        };
+        var made = await Send(link, HttpMethod.Post, "users", user, stop);
+        var id = made.Value("id");
+        return id.Length > 0 ? id : throw new AppProblem("Google made the user but did not say its id.");
     }
 
-    public async Task AddMember(AppLink link, AppGroup group, AppAccount account, CancellationToken stop) =>
-        await http.Send(HttpMethod.Post, $"{Api}/groups/{Uri.EscapeDataString(group.Id)}/members", await Token(link, stop), new JsonObject { ["id"] = account.Id, ["role"] = "MEMBER" }, stop);
+    public Task AddMember(AppLink link, AppGroup group, AppAccount account, CancellationToken stop) =>
+        Send(link, HttpMethod.Post, Members(group.Id), new JsonObject { ["id"] = account.Id, ["role"] = "MEMBER" }, stop);
 
-    public async Task RemoveMember(AppLink link, AppGroup group, AppAccount account, CancellationToken stop) =>
-        await http.Send(HttpMethod.Delete, $"{Api}/groups/{Uri.EscapeDataString(group.Id)}/members/{Uri.EscapeDataString(account.Id)}", await Token(link, stop), null, stop);
+    public Task RemoveMember(AppLink link, AppGroup group, AppAccount account, CancellationToken stop) =>
+        Send(link, HttpMethod.Delete, $"{Members(group.Id)}/{Uri.EscapeDataString(account.Id)}", null, stop);
 
-    public async Task Disable(AppLink link, AppAccount account, CancellationToken stop) =>
-        await http.Send(HttpMethod.Put, $"{Api}/users/{Uri.EscapeDataString(account.Id)}", await Token(link, stop), new JsonObject { ["suspended"] = true }, stop);
+    public Task Disable(AppLink link, AppAccount account, CancellationToken stop) =>
+        Send(link, HttpMethod.Put, $"users/{Uri.EscapeDataString(account.Id)}", new JsonObject { ["suspended"] = true }, stop);
+
+    private static string Members(string group) => $"groups/{Uri.EscapeDataString(group)}/members";
+
+    private async Task<JsonElement> Send(AppLink link, HttpMethod method, string path, JsonObject? body, CancellationToken stop)
+    {
+        var token = await signIn.Token(link, stop);
+        return await http.Send(AppHttp.Request(method, $"{Api}/{path}", token, body), stop);
+    }
+
+    // path ends in ? or &, the page goes after it
+    private async Task<List<JsonElement>> ReadAll(AppLink link, string path, string list, CancellationToken stop)
+    {
+        var all = new List<JsonElement>();
+        var next = "";
+        do
+        {
+            var from = next.Length > 0 ? $"&pageToken={Uri.EscapeDataString(next)}" : "";
+            var page = await Send(link, HttpMethod.Get, $"{path}maxResults={PageSize}{from}", null, stop);
+            all.AddRange(page.Items(list));
+            next = page.Value("nextPageToken");
+        }
+        while (next.Length > 0 && all.Count < Most);
+
+        return all.FindAll(item => item.Value("id").Length > 0);
+    }
+
+    private async Task<AppGroup> ReadGroup(AppLink link, JsonElement group, CancellationToken stop)
+    {
+        var id = group.Value("id");
+        var members = await ReadAll(link, $"{Members(id)}?", "members", stop);
+        return new AppGroup
+        {
+            Id = id,
+            Name = AppJson.FirstOf(group.Value("email"), group.Value("name"), id),
+            // a group can have other groups in it, those are not people
+            Members = [.. members.Where(member => member.Value("type") == "USER").Select(member => member.Value("id"))],
+        };
+    }
+
+    private static AppAccount ToAccount(JsonElement user)
+    {
+        var email = user.Value("primaryEmail");
+        return new AppAccount
+        {
+            Id = user.Value("id"),
+            Email = email,
+            Login = email.Split('@')[0],
+            Name = AppJson.FirstOf(user.Value("name", "fullName"), email),
+            Active = !user.IsTrue("suspended"),
+            LastSignIn = LastSignIn(user.Value("lastLoginTime")),
+        };
+    }
+
+    // google says 1970 for someone who never signed in
+    private static DateTime? LastSignIn(string text)
+    {
+        var isTime = DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var time);
+        return isTime && time.Year > 1971 ? time : null;
+    }
 }

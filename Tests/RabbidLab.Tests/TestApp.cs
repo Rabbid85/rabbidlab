@@ -96,6 +96,9 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     /// <summary>Stands in for Microsoft's and Google's sign-in (company sign-in), so no test reaches either.</summary>
     public FakeCompany Company { get; } = new();
 
+    /// <summary>the connected apps: a SCIM help desk and a Google Workspace in memory</summary>
+    public FakeAppWeb AppWeb { get; } = new();
+
     /// <summary>When set, the real tools behind the domain pages (DirectoryTools) read this stand-in for Active Directory.</summary>
     public FakeLdap? Ldap { get; init; }
 
@@ -169,6 +172,8 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
             // Nor Microsoft: the cloud pages talk to a pretend tenant.
             services.RemoveAll<CloudHttp>();
             services.AddSingleton(new CloudHttp(Microsoft));
+            services.RemoveAll<AppHttp>();
+            services.AddSingleton(new AppHttp(AppWeb));
             services.RemoveAll<CompanyHttp>();
             services.AddSingleton(new CompanyHttp(Company));
             foreach (var worker in services.Where(d => d.ImplementationType == typeof(NetworkWatch)).ToList())
@@ -683,7 +688,11 @@ public sealed class FakeDirectoryTools : IDirectoryTools
     /// <summary>What was set in Settings, Active Directory, by its kind.</summary>
     public Dictionary<string, string> Settings { get; } = [];
 
-    public Task SetNewPlace(string kind, string dn, CancellationToken stop) => Task.FromResult(Settings[kind] = dn);
+    /// <summary>throw this instead of setting an OU, like when no domain controller answers</summary>
+    public Exception? PlaceProblem { get; set; }
+
+    public Task SetNewPlace(string kind, string dn, CancellationToken stop) =>
+        PlaceProblem is null ? Task.FromResult(Settings[kind] = dn) : Task.FromException(PlaceProblem);
 
     public Task SetNewUserGroups(IReadOnlyList<string> groups, CancellationToken stop) => Task.FromResult(Settings["groups every new user joins"] = string.Join(";", groups));
 

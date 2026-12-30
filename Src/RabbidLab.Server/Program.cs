@@ -111,11 +111,11 @@ builder.Services.AddSingleton<IHereClient, HereClient>();
 // Microsoft 365, Entra ID, Exchange and Azure through Rabbid Lab's app registration (MicrosoftCloud.cs, CloudApi.cs).
 builder.Services.AddSingleton(_ => new CloudHttp());
 builder.Services.AddSingleton<MicrosoftCloud>();
-// Connected apps: their connectors, the access rules and the sync (ConnectedApps.cs).
+// connected apps: the connectors, the access rules and the sync
 builder.Services.AddConnectedApps();
 // Bots: Discord bots that post, answer commands and look after members (Bots.cs).
 builder.Services.AddBots();
-// Company templates: what one kind of company gets, exported to a file (CompanyTemplates.cs, TemplateFiles.cs).
+// company templates: what one kind of company gets, and the file it goes in
 builder.Services.AddCompanyTemplates();
 builder.Services.AddSingleton<Inventories>();
 builder.Services.AddSingleton<IWakeSender, WakeSender>();

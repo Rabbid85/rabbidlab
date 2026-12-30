@@ -1,5 +1,22 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.661', [
+    'The code of Connected apps and Company templates is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
+    'An Active Directory group has one access rule. It could end up with two.',
+    'Give access keeps the approval setting of a group that already has a rule, and forgets what the group before it had when you pick another one.',
+    'An automatic rule no longer waits for an account that another rule wants approved.',
+    'Closing the page while changes are applied or an app syncs no longer stops them.',
+    'A strange answer from one app no longer stops the sync of the others. An app that lists something twice no longer breaks the page.',
+    'Apps that send their accounts in small pages no longer lose some of them.',
+    'Editing an app that somebody removed no longer brings it back.',
+    'Working out access changes is 30 times faster with thousands of people.',
+    'Google Workspace groups are read five at a time, and a damaged Google key gives a clear message.',
+    'Access that was already there is no longer reported when Active Directory was down at the start.',
+    'Pausing or removing several apps goes on when one fails.',
+    'A setting that cannot be saved during an import is named, and the others are still saved.',
+    'A template file with missing values is refused instead of giving a server error.',
+    'An import that you cancelled stays cancelled, and the Import button no longer stays at Importing.',
+  ]],
   ['1.1.660', [
     'The code of Bots is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
     'A bot no longer slows down in a busy Discord server.',
@@ -2489,6 +2506,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.661': ['2026-12-29', 'fix', 'Access rules keep working when you close the page', 'apps661.jpg'],
   '1.1.660': ['2026-12-29', 'fix', 'Bots say why they stopped, and keep up in busy servers', 'bots660.jpg'],
   '1.1.659': ['2026-12-29', 'fix', 'Roles and people stays up to date while you edit', 'roles659.jpg'],
   '1.1.658': ['2026-12-29', 'fix', 'Captures carry on after a dropped connection', 'imaging658.jpg'],

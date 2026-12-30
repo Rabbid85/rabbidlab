@@ -1,73 +1,15 @@
-using System.Text.Json;
-using System.Text.RegularExpressions;
-
 namespace RabbidLab.Server;
 
-/// <summary>A company template: the jobs, workflows, scripts, software and the rest that one kind of company gets. It keeps what was picked by key; what those need is worked out when it is shown or exported.</summary>
-public sealed class CompanyTemplate
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string? About { get; set; }
-
-    /// <summary>What was picked, as kind:id (TemplateThing.Key).</summary>
-    public List<string> Picks { get; set; } = [];
-    public string? By { get; set; }
-    public DateTime Changed { get; set; }
-}
-
-public sealed class CompanyTemplatesFile
-{
-    public List<CompanyTemplate> Templates { get; set; } = [];
-}
-
-public sealed record CompanyTemplateForm(string? Id, string? Name, string? About, List<string>? Picks);
-
-/// <summary>Something a template can hold. Uses: the keys of what it does not work without. Asks: what the next company fills in for it (TemplateFiles.Asks).</summary>
-public sealed record TemplateThing(string Key, string Kind, string Name, IReadOnlyList<string> Lines, IReadOnlyList<string> Uses, IReadOnlyList<string> Asks, string? By, DateTime? Changed);
-
-/// <summary>Where an answer goes: the thing it is for, the step of a job, the value of that step, and what it was called here.</summary>
-public sealed record TemplatePlace(string Of, int? Step = null, string? Value = null, string? Name = null);
-
-public sealed record TemplateQuestion(string Key, string Label, List<TemplatePlace> For);
-
-/// <summary>A package's file: path (the installer), files (one copied beside it) or detect (its detection script). Entry is where it is in the zip; null when installers were left out.</summary>
-public sealed record TemplateInstaller(string Package, string For, string Name, string? Entry);
-
-/// <summary>setup.json in an exported file. It names no person, no computer and nothing of the domain: those are Asks.</summary>
-public sealed class TemplateContents
-{
-    public int Format { get; set; } = 1;
-    public string Version { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string? About { get; set; }
-    public DateTime Made { get; set; }
-    public List<Job> Jobs { get; set; } = [];
-    public List<PersonJob> PersonJobs { get; set; } = [];
-    public List<Workflow> Workflows { get; set; } = [];
-    public List<PersonFlow> PersonWorkflows { get; set; } = [];
-    public List<DeviceScript> Scripts { get; set; } = [];
-    public List<DeviceApp> Packages { get; set; } = [];
-    public List<SoftwareGroup> SoftwareGroups { get; set; } = [];
-    public List<SetupBlock> Blocks { get; set; } = [];
-    public List<Setup> Setups { get; set; } = [];
-    public List<DevicePolicy> Policies { get; set; } = [];
-    public List<DeviceGroup> Groups { get; set; } = [];
-
-    /// <summary>The policy each group in the file uses, by the group's id.</summary>
-    public Dictionary<string, string> GroupPolicies { get; set; } = [];
-    public List<Role> Roles { get; set; } = [];
-    public List<AlertType> AlertTypes { get; set; } = [];
-    public List<TemplateQuestion> Asks { get; set; } = [];
-    public List<TemplateInstaller> Installers { get; set; } = [];
-}
-
-/// <summary>The company templates, kept in templates.json.</summary>
+/// <summary>the company templates of this server</summary>
 public sealed class CompanyTemplates(DataFolder folder, TimeProvider clock)
 {
-    public const int Most = 50;
-    public const int MaxName = 80;
-    public const int MaxAbout = 200;
+    public const int LongestName = 80;
+    private const int LongestAbout = 200;
+    private const int Most = 50;
+    private static readonly string TooMany = $"You can have up to {Most} templates.";
+
+    /// <summary>the answer for a template somebody deleted in the meantime</summary>
+    public const string Gone = "That template no longer exists.";
 
     private readonly JsonFile<CompanyTemplatesFile> file = folder.Json<CompanyTemplatesFile>("templates.json", JsonStyle.Indented);
 
@@ -75,54 +17,54 @@ public sealed class CompanyTemplates(DataFolder folder, TimeProvider clock)
     {
         lock (file.Gate)
         {
-            return [.. file.Read().Templates.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)];
+            return [.. file.Read().Templates.OrderBy(template => template.Name, StringComparer.OrdinalIgnoreCase)];
         }
     }
 
-    public CompanyTemplate? Find(string? id) => All().FirstOrDefault(t => t.Id == id);
+    public CompanyTemplate? Find(string? id) => All().FirstOrDefault(template => template.Id == id);
 
-    /// <summary>Adds a template, or changes the one with this id. known: the keys there are now; a pick that is not one of them is left out.</summary>
+    /// <summary>adds one, or changes the one with this id. known is what exists right now, other picks are left out</summary>
     public (CompanyTemplate? Template, string? Problem) Save(CompanyTemplateForm form, IReadOnlySet<string> known, string by)
     {
         var name = form.Name?.Trim() ?? "";
-        if (name.Length is 0 or > MaxName || name.Any(char.IsControl))
-        {
-            return (null, name.Length == 0 ? "Name is required." : $"Names can be up to {MaxName} characters.");
-        }
-        var about = string.Concat((form.About ?? "").Where(c => !char.IsControl(c))).Trim();
-        if (about.Length > MaxAbout)
-        {
-            return (null, $"The description can be up to {MaxAbout} characters.");
-        }
+        var about = PlainText.Line(form.About, int.MaxValue);
         List<string> picks = [.. (form.Picks ?? []).Where(known.Contains).Distinct()];
-        if (picks.Count == 0)
+        if (Problem(name, about, picks) is { } problem)
         {
-            return (null, "Select at least one item for the template.");
+            return (null, problem);
         }
+
         lock (file.Gate)
         {
-            var f = file.Read();
-            if (f.Templates.Any(t => t.Id != form.Id && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+            var saved = file.Read();
+            if (saved.Templates.Exists(other => other.Id != form.Id && IsNamed(other, name)))
             {
                 return (null, $"A template named {name} already exists.");
             }
-            var template = f.Templates.FirstOrDefault(t => t.Id == form.Id);
+
+            var template = saved.Templates.Find(other => other.Id == form.Id);
             if (template is null)
             {
                 if (!string.IsNullOrEmpty(form.Id))
                 {
-                    return (null, "That template no longer exists.");
+                    return (null, Gone);
                 }
-                if (f.Templates.Count >= Most)
+
+                if (saved.Templates.Count >= Most)
                 {
-                    return (null, $"You can have up to {Most} templates.");
+                    return (null, TooMany);
                 }
+
                 template = new CompanyTemplate { Id = Ids.New() };
-                f.Templates.Add(template);
+                saved.Templates.Add(template);
             }
-            (template.Name, template.About, template.Picks) = (name, about.Length == 0 ? null : about, picks);
-            (template.By, template.Changed) = (by, clock.GetUtcNow().UtcDateTime);
-            file.Save(f);
+
+            template.Name = name;
+            template.About = about;
+            template.Picks = picks;
+            template.By = by;
+            template.Changed = clock.GetUtcNow().UtcDateTime;
+            file.Save(saved);
             return (template, null);
         }
     }
@@ -131,105 +73,83 @@ public sealed class CompanyTemplates(DataFolder folder, TimeProvider clock)
     {
         lock (file.Gate)
         {
-            var f = file.Read();
-            if (f.Templates.FirstOrDefault(t => t.Id == id) is not { } from)
+            var saved = file.Read();
+            if (saved.Templates.Find(template => template.Id == id) is not { } original)
             {
-                return (null, "That template no longer exists.");
+                return (null, Gone);
             }
-            if (f.Templates.Count >= Most)
+
+            if (saved.Templates.Count >= Most)
             {
-                return (null, $"You can have up to {Most} templates.");
+                return (null, TooMany);
             }
-            var start = from.Name.Length > MaxName - 9 ? from.Name[..(MaxName - 9)].Trim() : from.Name;
-            var name = $"{start} copy";
-            for (var n = 2; f.Templates.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)); n++)
+
+            var copy = new CompanyTemplate
             {
-                name = $"{start} copy {n}";
-            }
-            var made = new CompanyTemplate { Id = Ids.New(), Name = name, About = from.About, Picks = [.. from.Picks], By = by, Changed = clock.GetUtcNow().UtcDateTime };
-            f.Templates.Add(made);
-            file.Save(f);
-            return (made, null);
+                Id = Ids.New(),
+                Name = CopyName(original.Name, saved.Templates),
+                About = original.About,
+                Picks = [.. original.Picks],
+                By = by,
+                Changed = clock.GetUtcNow().UtcDateTime,
+            };
+            saved.Templates.Add(copy);
+            file.Save(saved);
+            return (copy, null);
         }
     }
 
+    /// <summary>gives back what was deleted, null when it was gone already</summary>
     public CompanyTemplate? Delete(string id)
     {
         lock (file.Gate)
         {
-            var f = file.Read();
-            if (f.Templates.FirstOrDefault(t => t.Id == id) is not { } gone)
+            var saved = file.Read();
+            var template = saved.Templates.Find(other => other.Id == id);
+            if (template is not null)
             {
-                return null;
+                saved.Templates.Remove(template);
+                file.Save(saved);
             }
-            f.Templates.Remove(gone);
-            file.Save(f);
-            return gone;
+
+            return template;
         }
     }
 
-}
-
-/// <summary>The installers of packages, on their file shares, read by the server as its own account.</summary>
-public partial class InstallerShare
-{
-    // C$, ADMIN$ and IPC$: a package that names one could export this server's own files.
-    [GeneratedRegex(@"^\\\\[^\\]+\\([A-Za-z]|ADMIN|IPC)\$(\\|$)", RegexOptions.IgnoreCase)]
-    private static partial Regex Administrative();
-
-    /// <summary>A file's size, or why it can't be read.</summary>
-    public (long Size, string? Problem) Look(string path)
+    private static string? Problem(string name, string? about, List<string> picks)
     {
-        if (Administrative().IsMatch(path))
+        if (name.Length == 0)
         {
-            return (0, $"{path} is on an administrative share. Move the installer to a file share.");
+            return "Name is required.";
         }
-        try
+
+        if (name.Length > LongestName || name.Any(char.IsControl))
         {
-            return (SizeOf(path), null);
+            return $"Names can be up to {LongestName} characters.";
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+
+        if (about?.Length > LongestAbout)
         {
-            return (0, $"The server could not read {path}. It reads it as {Environment.UserDomainName}\\{Environment.MachineName}$.");
+            return $"The description can be up to {LongestAbout} characters.";
         }
+
+        return picks.Count == 0 ? "Select at least one item for the template." : null;
     }
 
-    /// <summary>Why installers can't be copied to this folder, or null.</summary>
-    public string? FolderProblem(string path)
+    private static bool IsNamed(CompanyTemplate template, string name) =>
+        string.Equals(template.Name, name, StringComparison.OrdinalIgnoreCase);
+
+    // "Small office copy", then "Small office copy 2", with room left for the number
+    private static string CopyName(string name, List<CompanyTemplate> others)
     {
-        var parts = path.TrimEnd('\\').Split('\\');
-        return !path.StartsWith(@"\\", StringComparison.Ordinal) || parts.Length < 4 || path.Length > 180 || !parts.Skip(2).All(Folders.IsName) ? @"Enter the share for the installers as a path, such as \\FS01\Software."
-            : Administrative().IsMatch(path) ? "Installers cannot go on an administrative share. Enter a file share." : null;
-    }
-
-    public virtual bool Has(string path) => File.Exists(path);
-
-    /// <summary>Writes a file that is not there yet, under its own name only once all of it is there.</summary>
-    public virtual async Task Put(string path, Func<Stream, Task> write)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var part = path + ".part";
-        try
+        const int Room = 9;
+        var start = name.Length > LongestName - Room ? name[..(LongestName - Room)].Trim() : name;
+        var copy = $"{start} copy";
+        for (var number = 2; others.Exists(other => IsNamed(other, copy)); number++)
         {
-            await using (var to = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.Asynchronous))
-            {
-                await write(to);
-            }
-            File.Move(part, path);
+            copy = $"{start} copy {number}";
         }
-        catch
-        {
-            File.Delete(part);
-            throw;
-        }
-    }
 
-    // Opened, not only looked up: the folder can list a file the server may not read.
-    protected virtual long SizeOf(string path)
-    {
-        using var file = Open(path);
-        return file.Length;
+        return copy;
     }
-
-    public virtual Stream Open(string path) => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
 }

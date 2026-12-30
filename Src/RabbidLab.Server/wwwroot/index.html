@@ -59,7 +59,7 @@
 <link rel="stylesheet" href="Assets/swgroups.css">
 <link rel="stylesheet" href="Assets/imaging.css">
 <link rel="stylesheet" href="Assets/automation.css">
-<link rel="stylesheet" href="Assets/apps.css">
+<link rel="stylesheet" href="Assets/connected-apps.css">
 <link rel="stylesheet" href="Assets/chattext.css">
 <link rel="stylesheet" href="Assets/bots.css">
 <link rel="stylesheet" href="Assets/bot-editor.css">
@@ -197,7 +197,13 @@
 <script src="Assets/queue.js" defer></script>
 <script src="Assets/queue-panel.js" defer></script>
 <script src="Assets/workflows.js" defer></script>
-<script src="Assets/apps.js" defer></script>
+<script src="Assets/connected-apps.js" defer></script>
+<script src="Assets/connected-app-panel.js" defer></script>
+<script src="Assets/access-rule-panel.js" defer></script>
+<script src="Assets/connected-apps-page.js" defer></script>
+<script src="Assets/connect-app-window.js" defer></script>
+<script src="Assets/give-access-window.js" defer></script>
+<script src="Assets/review-access-window.js" defer></script>
 <script src="Assets/chattext.js" defer></script>
 <script src="Assets/bots.js" defer></script>
 <script src="Assets/bot-list.js" defer></script>
@@ -214,7 +220,15 @@
 <script src="Assets/bot-add.js" defer></script>
 <script src="Assets/bot-page.js" defer></script>
 <script src="Assets/company-templates.js" defer></script>
+<script src="Assets/company-template-list.js" defer></script>
+<script src="Assets/company-template-edit.js" defer></script>
+<script src="Assets/company-template-export.js" defer></script>
+<script src="Assets/company-template-page.js" defer></script>
 <script src="Assets/template-import.js" defer></script>
+<script src="Assets/template-import-choose.js" defer></script>
+<script src="Assets/template-import-compare.js" defer></script>
+<script src="Assets/template-import-answers.js" defer></script>
+<script src="Assets/template-import-page.js" defer></script>
 <script src="Assets/channels.js" defer></script>
 <script src="Assets/channel-form.js" defer></script>
 <script src="Assets/channels-page.js" defer></script>
@@ -941,7 +955,7 @@
       </section>
     </section>
 
-    <!-- Company templates: what each kind of company gets, exported to a file (company-templates.js). -->
+    <!-- Company templates: what each kind of company gets, exported to a file (company-template-*.js). -->
     <section class="sub ct-sub" data-sub="templates" data-title="Company templates" hidden>
       <div id="ct-list">
         <header class="sub-head"><h2>Company templates</h2><p>One for each kind of company you look after, with the jobs, scripts, software and roles it gets. Export one to a file, and import it at the next company.</p></header>
@@ -954,7 +968,7 @@
         <p class="hint problem" id="ct-problem" hidden></p>
       </div>
       <div class="jb-edit ct-edit" id="ct-edit" hidden></div>
-      <!-- Import: a file next to what is here (template-import.js). -->
+      <!-- Import: a file next to what is here (template-import*.js). -->
       <div class="jb-edit ti-page" id="ti-page" hidden></div>
     </section>
     <section class="sub" data-sub="alerts" data-title="Alert rules" hidden>
@@ -1900,8 +1914,8 @@
     <div class="jb-edit" id="sp-edit" hidden></div>
   </section>
 
-  <!-- Connected apps: the apps, and the access rules that give AD group members groups and roles in them (apps.js). -->
-  <section class="page home apps-page" id="page-apps" data-page="apps" data-title="Connected apps" hidden>
+  <!-- Connected apps: the apps, and the access rules that give AD group members groups and roles in them (connected-apps*.js). -->
+  <section class="page home" id="page-apps" data-page="apps" data-title="Connected apps" hidden>
     <header class="ptop" id="ap-top">
       <h1>Connected apps</h1>
       <div class="ptop-nums">
@@ -2398,7 +2412,7 @@
     <button type="button" class="primary" id="bt-tok-go">Replace</button>
   </div>
 </dialog>
-<!-- Connected apps: connect an app or change its connection, give access with a rule, and review pending changes (apps.js). -->
+<!-- Connected apps: connect an app or change its connection, give access with a rule, and review pending changes (connect-app-window.js, give-access-window.js, review-access-window.js). -->
 <dialog class="dialog ap-dialog" id="ap-connect" aria-labelledby="ap-connect-title">
   <h2 id="ap-connect-title">Connect an app</h2>
   <p class="dialog-lead" id="ap-connect-lead"></p>

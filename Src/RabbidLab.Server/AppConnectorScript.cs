@@ -1,23 +1,29 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
 /// <summary>
-/// Any app, through PowerShell scripts of your own, for apps with no connector yet (an ERP, a database, a line-of-business
-/// app). The scripts live in a folder under Connectors in the data folder, which only administrators of this server can
-/// write to: the console can pick a folder there by name, never upload or change a script. They run as the service.
-///   Read.ps1                                      prints { "accounts": [{ id, name, email, login, active }], "groups": [{ id, name, type, members: [account id] }] }
-///   New-Account.ps1 -Username -Name -Email -First -Last   prints the new account's id
-///   Add-Member.ps1 / Remove-Member.ps1 -Group -Account
-///   Disable-Account.ps1 -Account
-/// The secret, when one is set, is in $env:RABBIDLAB_SECRET. A script that fails exits with a code other than 0.
+/// any app at all, over PowerShell scripts an admin puts in a folder under Connectors in the data folder.
+/// the console only picks a folder by name, it never uploads or changes a script, because these run as the service.
+///   Read.ps1              prints { "accounts": [{ id, name, email, login, active }], "groups": [{ id, name, type, members: [account id] }] }
+///   New-Account.ps1       -Username -Name -Email -First -Last, prints the id of the new account
+///   Add-Member.ps1        -Group -Account
+///   Remove-Member.ps1     -Group -Account
+///   Disable-Account.ps1   -Account
+/// the secret is in $env:RABBIDLAB_SECRET, and an exit code other than 0 means it failed
 /// </summary>
 public sealed partial class ScriptConnector(DataFolder folder) : IAppConnector
 {
+    private const string ReadScript = "Read.ps1";
+    private const string CreateScript = "New-Account.ps1";
+    private const string NotExpected = "Read.ps1 did not print the JSON expected: an object with accounts and groups.";
+    private const int LongestReason = 300;
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
+    private static readonly string PowerShell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
 
     public string Kind => "script";
     public string Name => "PowerShell scripts";
@@ -32,47 +38,85 @@ public sealed partial class ScriptConnector(DataFolder folder) : IAppConnector
         new("secret", "Secret for the scripts (optional)", "Given to the scripts as $env:RABBIDLAB_SECRET", Secret: true),
     ];
 
+    public string? Bad(AppLink link)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return "Script connectors run Windows PowerShell, which this server does not have.";
+        }
+
+        if (!FolderName().IsMatch(link["folder"]))
+        {
+            return "Enter the folder's name: letters, numbers, spaces, - and _ only.";
+        }
+
+        var scripts = ScriptsOf(link);
+        return File.Exists(Path.Combine(scripts, ReadScript))
+            ? null
+            : $"There is no Read.ps1 in {scripts}. An administrator of this server puts the scripts there.";
+    }
+
+    public async Task<AppSnapshot> Read(AppLink link, CancellationToken stop)
+    {
+        var printed = AppHttp.Parse(await Run(link, ReadScript, stop));
+        if (printed is not { ValueKind: JsonValueKind.Object } answer)
+        {
+            throw new AppProblem(NotExpected);
+        }
+
+        return new AppSnapshot(
+            [.. ListIn(answer, "accounts").Where(account => account.Value("id").Length > 0).Select(ToAccount)],
+            [.. ListIn(answer, "groups").Where(group => group.Value("id").Length > 0).Select(ToGroup)]);
+    }
+
+    public async Task<string> Create(AppLink link, AppPerson who, CancellationToken stop)
+    {
+        var printed = await Run(
+            link,
+            CreateScript,
+            stop,
+            ("Username", who.Username),
+            ("Name", who.Name),
+            ("Email", who.Email),
+            ("First", who.First),
+            ("Last", who.Last));
+
+        // the id is the last line, scripts like to chat before it
+        var id = printed.Split('\n')[^1].Trim();
+        return id.Length > 0 ? id : throw new AppProblem("New-Account.ps1 did not print the new account's id.");
+    }
+
+    public Task AddMember(AppLink link, AppGroup group, AppAccount account, CancellationToken stop) =>
+        Run(link, "Add-Member.ps1", stop, ("Group", group.Id), ("Account", account.Id));
+
+    public Task RemoveMember(AppLink link, AppGroup group, AppAccount account, CancellationToken stop) =>
+        Run(link, "Remove-Member.ps1", stop, ("Group", group.Id), ("Account", account.Id));
+
+    public Task Disable(AppLink link, AppAccount account, CancellationToken stop) =>
+        Run(link, "Disable-Account.ps1", stop, ("Account", account.Id));
+
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$")]
     private static partial Regex FolderName();
 
-    /// <summary>Where connectors' scripts go.</summary>
-    public string Root => Path.Combine(folder.Path, "Connectors");
+    [DllImport("kernel32.dll")]
+    private static extern uint GetOEMCP();
 
-    private string Where(AppLink link) => Path.Combine(Root, link["folder"]);
-
-    public string? Bad(AppLink link) =>
-        !OperatingSystem.IsWindows() ? "Script connectors run Windows PowerShell, which this server does not have."
-        : !FolderName().IsMatch(link["folder"]) ? "Enter the folder's name: letters, numbers, spaces, - and _ only."
-        : !File.Exists(Path.Combine(Where(link), "Read.ps1")) ? $"There is no Read.ps1 in {Where(link)}. An administrator of this server puts the scripts there."
-        : null;
+    private string ScriptsOf(AppLink link) => Path.Combine(folder.Path, "Connectors", link["folder"]);
 
     private async Task<string> Run(AppLink link, string script, CancellationToken stop, params (string Name, string Value)[] arguments)
     {
-        var path = Path.Combine(Where(link), script);
         if (Bad(link) is { } bad)
         {
             throw new AppProblem(bad);
         }
+
+        var path = Path.Combine(ScriptsOf(link), script);
         if (!File.Exists(path))
         {
             throw new AppProblem($"The connector has no {script}.");
         }
-        var start = new ProcessStartInfo("powershell.exe") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Where(link) };
-        foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path })
-        {
-            start.ArgumentList.Add(a);
-        }
-        // Each value its own argument, so nothing in a name can become part of the command.
-        foreach (var (name, value) in arguments)
-        {
-            start.ArgumentList.Add($"-{name}");
-            start.ArgumentList.Add(value);
-        }
-        if (link.Secret is { Length: > 0 } secret)
-        {
-            start.Environment["RABBIDLAB_SECRET"] = secret;
-        }
-        using var process = Process.Start(start) ?? throw new AppProblem("PowerShell could not be started.");
+
+        using var process = Process.Start(StartOf(link, path, arguments)) ?? throw new AppProblem("PowerShell could not be started.");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(Limit);
         try
@@ -82,50 +126,84 @@ public sealed partial class ScriptConnector(DataFolder folder) : IAppConnector
             await process.WaitForExitAsync(limit.Token);
             if (process.ExitCode != 0)
             {
-                var said = (await error).Trim() is { Length: > 0 } e ? e : (await output).Trim();
-                throw new AppProblem($"{script} failed (exit code {process.ExitCode}){(said.Length > 0 ? $": {said[..Math.Min(said.Length, 300)]}" : ".")}");
+                var reason = AppJson.FirstOf((await error).Trim(), (await output).Trim());
+                var why = reason.Length > 0 ? $": {reason[..Math.Min(reason.Length, LongestReason)]}" : ".";
+                throw new AppProblem($"{script} failed (exit code {process.ExitCode}){why}");
             }
+
             return (await output).Trim();
         }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
+            stop.ThrowIfCancellationRequested();
             throw new AppProblem($"{script} did not finish in {Limit.TotalMinutes:0} minutes and was stopped.");
         }
     }
 
-    public async Task<AppSnapshot> Read(AppLink link, CancellationToken stop)
+    private static ProcessStartInfo StartOf(AppLink link, string path, (string Name, string Value)[] arguments)
     {
-        var text = await Run(link, "Read.ps1", stop);
-        try
+        // a service has no console, and without this every accent comes back as junk
+        var encoding = CodePagesEncodingProvider.Instance.GetEncoding((int) GetOEMCP()) ?? Encoding.UTF8;
+        var start = new ProcessStartInfo(PowerShell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path])
         {
-            var j = JsonNode.Parse(text) ?? throw new JsonException();
-            static string S(JsonNode? n) => n?.ToString() ?? "";
-            var accounts = (j["accounts"]?.AsArray() ?? []).OfType<JsonNode>().Where(a => S(a["id"]).Length > 0).Select(a => new AppAccount
-            {
-                Id = S(a["id"]), Name = S(a["name"]) is { Length: > 0 } n ? n : S(a["id"]), Email = S(a["email"]), Login = S(a["login"]) is { Length: > 0 } l ? l : S(a["id"]),
-                Active = a["active"] is null || a["active"]!.GetValueKind() != JsonValueKind.False,
-            }).ToList();
-            var groups = (j["groups"]?.AsArray() ?? []).OfType<JsonNode>().Where(g => S(g["id"]).Length > 0).Select(g => new AppGroup
-            {
-                Id = S(g["id"]), Name = S(g["name"]) is { Length: > 0 } n ? n : S(g["id"]), Type = S(g["type"]) is { Length: > 0 } t ? t : "Group",
-                Members = [.. (g["members"]?.AsArray() ?? []).Select(S).Where(m => m.Length > 0)],
-            }).ToList();
-            return new AppSnapshot(accounts, groups);
-        }
-        catch (Exception e) when (e is JsonException or InvalidOperationException)
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = encoding,
+            StandardErrorEncoding = encoding,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(path),
+        };
+
+        // each value is an argument of its own, so nothing in a name can turn into part of the command
+        foreach (var (name, value) in arguments)
         {
-            throw new AppProblem("Read.ps1 did not print the JSON expected: an object with accounts and groups.");
+            start.ArgumentList.Add($"-{name}");
+            start.ArgumentList.Add(value);
         }
+
+        if (!string.IsNullOrEmpty(link.Secret))
+        {
+            start.Environment["RABBIDLAB_SECRET"] = link.Secret;
+        }
+
+        return start;
     }
 
-    public async Task<string> Create(AppLink link, AppPerson who, CancellationToken stop) =>
-        await Run(link, "New-Account.ps1", stop, ("Username", who.Username), ("Name", who.Name), ("Email", who.Email), ("First", who.First), ("Last", who.Last)) is { Length: > 0 } id
-            ? id.Split('\n')[^1].Trim() : throw new AppProblem("New-Account.ps1 did not print the new account's id.");
+    // ConvertTo-Json turns a list of one into the thing itself, better to complain than to lose it
+    private static IEnumerable<JsonElement> ListIn(JsonElement element, string name)
+    {
+        if (element.At(name) is { ValueKind: not (JsonValueKind.Array or JsonValueKind.Null) })
+        {
+            throw new AppProblem(NotExpected);
+        }
 
-    public Task AddMember(AppLink link, AppGroup group, AppAccount account, CancellationToken stop) => Run(link, "Add-Member.ps1", stop, ("Group", group.Id), ("Account", account.Id));
+        return element.Items(name);
+    }
 
-    public Task RemoveMember(AppLink link, AppGroup group, AppAccount account, CancellationToken stop) => Run(link, "Remove-Member.ps1", stop, ("Group", group.Id), ("Account", account.Id));
+    private static AppAccount ToAccount(JsonElement account)
+    {
+        var id = account.Value("id");
+        return new AppAccount
+        {
+            Id = id,
+            Name = AppJson.FirstOf(account.Value("name"), id),
+            Email = account.Value("email"),
+            Login = AppJson.FirstOf(account.Value("login"), id),
+            Active = !account.IsFalse("active"),
+        };
+    }
 
-    public Task Disable(AppLink link, AppAccount account, CancellationToken stop) => Run(link, "Disable-Account.ps1", stop, ("Account", account.Id));
+    private static AppGroup ToGroup(JsonElement group)
+    {
+        var id = group.Value("id");
+        return new AppGroup
+        {
+            Id = id,
+            Name = AppJson.FirstOf(group.Value("name"), id),
+            Type = AppJson.FirstOf(group.Value("type"), "Group"),
+            Members = [.. ListIn(group, "members").Select(member => member.Value()).Where(member => member.Length > 0)],
+        };
+    }
 }

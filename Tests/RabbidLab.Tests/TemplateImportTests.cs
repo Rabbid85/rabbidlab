@@ -323,6 +323,49 @@ public sealed class TemplateImportTests : IDisposable
     }
 
     [Fact]
+    public async Task Missing_values_in_a_file_somebody_changed_are_no_server_error()
+    {
+        var file = await Export(first, await Company(), "Small office");
+        var admin = await second.SignedIn();
+        foreach (var value in new[] { "package", "for", "name" })
+        {
+            var changed = Changed(file, setup => setup["installers"]![0]!.AsObject().Remove(value));
+            Assert.Equal("This is not a file that Company templates exported.", await Refused(await Send(admin, changed)));
+        }
+
+        // a question nobody can place is just not asked
+        var id = await Open(admin, Changed(file, setup =>
+        {
+            var questions = setup["asks"]!.AsArray();
+            questions.First(question => (string?)question!["key"] == "ranges")!.AsObject().Remove("key");
+            questions.First(question => (string?)question!["key"] == "moveou")!.AsObject().Remove("for");
+            questions.First(question => (string?)question!["key"] == "scope")!["for"]![0]!.AsObject().Remove("of");
+        }));
+        Assert.Equal(new[] { "archive", "choices", "share" }, Asked(await View(admin, id)));
+    }
+
+    [Fact]
+    public async Task A_setting_that_cannot_be_saved_is_named_and_the_others_are_still_set()
+    {
+        List<PersonStep> steps = [new() { Kind = "disable" }, new() { Kind = "move" }, new() { Kind = "archive" }];
+        var admin = await first.SignedIn();
+        var (job, wrong) = Of<PersonJobs>(first).SaveJob(new PersonJobForm(null, "Close and archive", null, [], steps), "admin");
+        Assert.Null(wrong);
+        var file = await Export(first, admin, "Small office", installers: false, $"pjob:{job!.Id}");
+
+        admin = await second.SignedIn();
+        await second.Tools.Connect(new SetupForm("amw.com", "svc", "domain pass", Existing: true, null, null, null), "admin", CancellationToken.None);
+        second.Tools.PlaceProblem = new DirectoryProblem("No domain controller answered.");
+        var id = await Open(admin, file);
+        var picks = Keys(await View(admin, id), "Close and archive");
+        var view = await Import(admin, id, picks, new() { ["leavers"] = ["OU=Left,DC=amw,DC=com"], ["archive"] = [@"\\FS01\Archive$"] });
+        Assert.Equal("done", State(view, "Close and archive"));
+        var problem = Assert.Single(view.GetProperty("problems").EnumerateArray());
+        Assert.Equal("OU for offboarded users was not saved. No domain controller answered.", problem.GetString());
+        Assert.Equal(@"\\FS01\Archive$", second.Tools.Settings["archive"]);
+    }
+
+    [Fact]
     public async Task Only_administrators_import_and_they_verify_their_identity()
     {
         var file = await Export(first, await Company(), "Small office");

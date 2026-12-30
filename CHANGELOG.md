@@ -2,6 +2,24 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.661 (2026-12-29)
+
+- The code of Connected apps and Company templates is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.
+- An Active Directory group has one access rule. It could end up with two.
+- Give access keeps the approval setting of a group that already has a rule, and forgets what the group before it had when you pick another one.
+- An automatic rule no longer waits for an account that another rule wants approved.
+- Closing the page while changes are applied or an app syncs no longer stops them.
+- A strange answer from one app no longer stops the sync of the others. An app that lists something twice no longer breaks the page.
+- Apps that send their accounts in small pages no longer lose some of them.
+- Editing an app that somebody removed no longer brings it back.
+- Working out access changes is 30 times faster with thousands of people.
+- Google Workspace groups are read five at a time, and a damaged Google key gives a clear message.
+- Access that was already there is no longer reported when Active Directory was down at the start.
+- Pausing or removing several apps goes on when one fails.
+- A setting that cannot be saved during an import is named, and the others are still saved.
+- A template file with missing values is refused instead of giving a server error.
+- An import that you cancelled stays cancelled, and the Import button no longer stays at Importing.
+
 ## 1.1.660 (2026-12-29)
 
 - The code of Bots is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.

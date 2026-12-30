@@ -6,13 +6,13 @@ namespace RabbidLab.Server;
 public interface IRunsOn
 {
     // both null is every computer, both empty is none
-    List<string>? Groups { get; }
-    List<string>? Clients { get; }
+    List<string>? Groups { get; set; }
+    List<string>? Clients { get; set; }
 
     /// <summary>of those, only the ones this is true for</summary>
-    string If { get; }
+    string If { get; set; }
 
-    string? IfText { get; }
+    string? IfText { get; set; }
 }
 
 /// <summary>the conditions a job can have</summary>
