@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 
@@ -46,8 +45,9 @@ public sealed class BotSlackTests : BotsTestBase
         var id = await AddSlackBot();
         var hello = new { channel = "C1", title = "Hi", text = "Hello" };
         var written = await Done($"/{id}/posts", hello);
-        var post = written.GetProperty("id").GetString();
+        var post = written.Text("id");
         Assert.Equal("15.01", post);
+
         App.BotWeb.Slack["chat.delete"] = """{"ok":false,"error":"message_not_found"}""";
         await Done($"/{id}/posts/{post}/delete");
         Assert.Empty(Store.Get(id).Posts);
@@ -62,8 +62,10 @@ public sealed class BotSlackTests : BotsTestBase
     {
         var id = await AddSlackBot(new() { [Bots.Trapped] = "C1", [Bots.Broken] = "C1" });
         Assert.Equal([Bots.Broken], Store.Get(id).Tell.Keys);
+
         await Done($"/{id}/tell", new { @event = Bots.Own, channel = "C1" });
         Assert.Equal([Bots.Edited, Bots.Broken], Store.Get(id).Tell.Keys.Order());
+
         await Refused("Only a Discord bot", $"/{id}/tell", new { @event = Bots.Own, channel = Bots.NewChannel });
     }
 

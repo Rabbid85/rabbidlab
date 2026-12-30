@@ -1,6 +1,5 @@
 using System.Net;
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 
@@ -45,6 +44,7 @@ public sealed class BotTeamsTests : BotsTestBase
         await Done($"/{id}/hooks/delete", new { name = "IT" });
         Assert.Equal("Office", Assert.Single(Store.Line(id).Channels()).Name);
         Assert.Empty(Store.Get(id).Tell);
+
         await Refused("Add a channel", $"/{id}/hooks/delete", new { name = "Office" });
         await Refused("no token", $"/{id}/token", new { token = "x" });
     }

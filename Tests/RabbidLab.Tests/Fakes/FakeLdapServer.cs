@@ -19,6 +19,7 @@ public sealed class FakeLdapServer : IDisposable
     private static readonly Asn1Tag SearchRequest = new(TagClass.Application, 3, true);
     private static readonly Asn1Tag SearchEntry = new(TagClass.Application, 4, true);
     private static readonly Asn1Tag SearchDone = new(TagClass.Application, 5, true);
+    private static readonly Asn1Tag AbandonRequest = new(TagClass.Application, 16);
     private static readonly Asn1Tag Controls = new(TagClass.ContextSpecific, 0, true);
 
     private readonly TcpListener listener = new(IPAddress.Loopback, 0);
@@ -102,6 +103,12 @@ public sealed class FakeLdapServer : IDisposable
         if (kind.HasSameClassAndValue(BindRequest))
         {
             return Message(id, BindResponse, writer => WriteResult(writer, Success));
+        }
+
+        if (kind.HasSameClassAndValue(AbandonRequest))
+        {
+            // gets no answer, and the library can send one for a search that is over
+            return [];
         }
 
         return kind.HasSameClassAndValue(SearchRequest) ? Search(id, message) : null;

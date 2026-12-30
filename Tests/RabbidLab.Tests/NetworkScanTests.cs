@@ -6,7 +6,7 @@ using RabbidLab.Server;
 namespace RabbidLab.Tests;
 
 /// <summary>scans that keep what they find, and the checks between them</summary>
-public sealed class NetworkScanTests : IDisposable
+public sealed class NetworkScanTests : AppTests
 {
     private const string Lab = "10.10.1.0/24";
     private const string GatewayMac = "74:AC:B9:1E:22:01";
@@ -16,20 +16,9 @@ public sealed class NetworkScanTests : IDisposable
     private static readonly FakeNetProbe.Host Gateway = new(true, 1, 64, [22, 53, 443], GatewayMac, null, null, null);
     private static readonly FakeNetProbe.Host Printer = new(true, 3, 64, [9100, 631], PrinterMac, null, null, "HP LaserJet Pro M404");
 
-    private readonly string data = Directory.CreateTempSubdirectory("rabbidlab-net-").FullName;
-    private readonly TestApp app;
+    private FakeNetProbe Net => App.Net;
 
-    public NetworkScanTests() => app = new TestApp(data);
-
-    public void Dispose()
-    {
-        app.Dispose();
-        Directory.Delete(data, recursive: true);
-    }
-
-    private FakeNetProbe Net => app.Net;
-
-    private NetworkScan Scan => app.Services.GetRequiredService<NetworkScan>();
+    private NetworkScan Scan => App.Services.GetRequiredService<NetworkScan>();
 
     [Fact]
     public async Task A_scan_keeps_what_it_finds_marks_new_devices_and_what_went_quiet()
@@ -44,21 +33,21 @@ public sealed class NetworkScanTests : IDisposable
         Net.Hosts.Remove("10.10.1.50");
         await Scan.RunNow(Lab);
 
-        var devices = Scan.Devices().ToDictionary(d => d.GetProperty("ip").GetString()!);
+        var devices = Scan.Devices().ToDictionary(d => d.Text("ip"));
         Assert.Equal(["10.10.1.1", "10.10.1.10", "10.10.1.50", "10.10.1.60"], devices.Keys);
-        Assert.Equal("router", devices["10.10.1.1"].GetProperty("kind").GetString());
-        Assert.Equal("Ubiquiti", devices["10.10.1.1"].GetProperty("vendor").GetString());
-        Assert.Equal(Lab, devices["10.10.1.1"].GetProperty("range").GetString());
+        Assert.Equal("router", devices["10.10.1.1"].Text("kind"));
+        Assert.Equal("Ubiquiti", devices["10.10.1.1"].Text("vendor"));
+        Assert.Equal(Lab, devices["10.10.1.1"].Text("range"));
         Assert.Equal(JsonValueKind.Null, devices["10.10.1.1"].GetProperty("page").ValueKind); // not asked
-        Assert.Equal("server", devices["10.10.1.10"].GetProperty("kind").GetString());
-        Assert.Equal("dc01", devices["10.10.1.10"].GetProperty("name").GetString());
-        Assert.Equal("pc", devices["10.10.1.50"].GetProperty("kind").GetString());
+        Assert.Equal("server", devices["10.10.1.10"].Text("kind"));
+        Assert.Equal("dc01", devices["10.10.1.10"].Text("name"));
+        Assert.Equal("pc", devices["10.10.1.50"].Text("kind"));
         Assert.False(devices["10.10.1.50"].IsOnline());
-        Assert.False(devices["10.10.1.10"].GetProperty("isNew").GetBoolean()); // the first scan marks nothing
-        Assert.True(devices["10.10.1.60"].GetProperty("isNew").GetBoolean());
-        Assert.Equal("printer", devices["10.10.1.60"].GetProperty("kind").GetString());
+        Assert.False(devices["10.10.1.10"].Is("isNew")); // the first scan marks nothing
+        Assert.True(devices["10.10.1.60"].Is("isNew"));
+        Assert.Equal("printer", devices["10.10.1.60"].Text("kind"));
 
-        var joined = app.Services.GetRequiredService<ActivityLog>().Recent().Where(entry => entry.Action == "network.new").ToList();
+        var joined = App.Services.GetRequiredService<ActivityLog>().Recent().Where(entry => entry.Action == "network.new").ToList();
         Assert.Contains("10.10.1.60", Assert.Single(joined).Title);
         Assert.Equal("net.new", AlertFacts.FromActivity(joined[0])?.Event);
     }
@@ -76,20 +65,25 @@ public sealed class NetworkScanTests : IDisposable
         var device = Scan.Device(LaptopMac);
         Assert.True(timer.Elapsed < TimeSpan.FromSeconds(15), $"the scan took {timer.Elapsed}");
         Assert.True(device.IsOnline());
-        Assert.Equal("pc", device.GetProperty("kind").GetString()); // still what the last scan learned
-        Assert.Equal("pc20", device.GetProperty("name").GetString());
+        Assert.Equal("pc", device.Text("kind")); // still what the last scan learned
+        Assert.Equal("pc20", device.Text("name"));
     }
 
     [Fact]
     public async Task Addresses_take_their_turn_in_order_at_a_steady_pace()
     {
-        Net.Pace = TimeSpan.FromMilliseconds(20);
+        // the first scan is slower than the ones after it
+        await Scan.RunNow("10.10.1.0/29");
+        Net.Pinged.Clear();
+        Net.Pace = TimeSpan.FromMilliseconds(40);
+        var started = Stopwatch.GetTimestamp();
 
         await Scan.RunNow("10.10.1.0/29");
 
         Assert.Equal(["10.10.1.1", "10.10.1.2", "10.10.1.3", "10.10.1.4", "10.10.1.5", "10.10.1.6"], Net.Pinged.Select(p => p.Ip));
-        // five paces are 100 ms, and a turn may start 4 ms early
-        Assert.True(Stopwatch.GetElapsedTime(Net.Pinged[0].At, Net.Pinged[^1].At) >= TimeSpan.FromMilliseconds(80));
+
+        // five paces less the 4 ms a turn may be early, a busy PC only makes it later
+        Assert.True(Stopwatch.GetElapsedTime(started, Net.Pinged[^1].At) >= TimeSpan.FromMilliseconds(196));
     }
 
     [Fact]
@@ -120,10 +114,10 @@ public sealed class NetworkScanTests : IDisposable
         var deep = Scan.Device(mac);
 
         Assert.Equal(JsonValueKind.Null, plain.GetProperty("page").ValueKind);
-        Assert.Equal("Synology DiskStation & more", deep.GetProperty("page").GetString());
-        Assert.Equal(certificate, deep.GetProperty("certificate").GetString());
-        Assert.Equal("SSH-2.0-OpenSSH_8.2p1", deep.GetProperty("ssh").GetString());
-        Assert.Equal("Synology NAS", deep.GetProperty("product").GetString());
+        Assert.Equal("Synology DiskStation & more", deep.Text("page"));
+        Assert.Equal(certificate, deep.Text("certificate"));
+        Assert.Equal("SSH-2.0-OpenSSH_8.2p1", deep.Text("ssh"));
+        Assert.Equal("Synology NAS", deep.Text("product"));
     }
 
     [Fact]
@@ -135,18 +129,20 @@ public sealed class NetworkScanTests : IDisposable
         Scan.Ended += () => countAtEnd = Scan.LastFound;
 
         Assert.True(Scan.Start("admin", NetworkScanSteps.RangeOf(Lab)));
+
         // the gateway answers, and the 96 after it are as many as go at once
-        for (var i = 0; i < 300 && Scan.Page().GetProperty("ranges")[0].GetProperty("at").GetInt32() < 97; i++)
+        for (var i = 0; i < 300 && Scan.Page().GetProperty("ranges")[0].Number("at") < 97; i++)
         {
             await Task.Delay(10);
         }
+
         var held = Scan.Page();
 
         var range = held.GetProperty("ranges")[0];
-        Assert.Equal(97, range.GetProperty("at").GetInt32());
-        Assert.Equal(1, range.GetProperty("done").GetInt32());
-        Assert.Equal(["10.10.1.1"], held.GetProperty("scan").GetProperty("up").EnumerateArray().Select(a => a.GetString()));
-        Assert.Equal(1, held.GetProperty("scan").GetProperty("found").GetInt32());
+        Assert.Equal(97, range.Number("at"));
+        Assert.Equal(1, range.Number("done"));
+        Assert.Equal(["10.10.1.1"], held.GetProperty("scan").Items("up").Select(a => a.GetString()));
+        Assert.Equal(1, held.GetProperty("scan").Number("found"));
         Assert.False(Scan.Start("admin", NetworkScanSteps.RangeOf("10.10.2.0/24")));
 
         Net.Hold.SetResult();
@@ -154,6 +150,7 @@ public sealed class NetworkScanTests : IDisposable
         {
             await Task.Delay(10);
         }
+
         Assert.False(Scan.Busy);
         Assert.Equal(1, countAtEnd);
     }
@@ -182,7 +179,7 @@ public sealed class NetworkScanTests : IDisposable
         // no ping and no ARP, only https
         Net.Hosts["10.10.1.70"] = new(false, null, null, [443], null, null, "KIOSK", null);
         await Scan.RunNow(Lab);
-        var id = Scan.Devices().Single().GetProperty("id").GetString()!;
+        var id = Scan.Devices().Single().Text("id");
 
         await Scan.Rescan([id], CancellationToken.None);
         var stillThere = Scan.Devices().Single();
@@ -190,7 +187,7 @@ public sealed class NetworkScanTests : IDisposable
         await Scan.Rescan([id], CancellationToken.None);
 
         Assert.True(stillThere.IsOnline());
-        Assert.Equal(443, Assert.Single(stillThere.GetProperty("ports").EnumerateArray()).GetInt32());
+        Assert.Equal(443, Assert.Single(stillThere.Items("ports")).GetInt32());
         Assert.False(Scan.Devices().Single().IsOnline());
     }
 
@@ -205,7 +202,7 @@ public sealed class NetworkScanTests : IDisposable
         var afterScan = Scan.Device(LaptopMac);
         await Scan.Check([Lab], CancellationToken.None);
         var afterCheck = Scan.Device(LaptopMac);
-        await Scan.Rescan([afterCheck.GetProperty("id").GetString()!], CancellationToken.None);
+        await Scan.Rescan([afterCheck.Text("id")], CancellationToken.None);
 
         Assert.False(afterScan.IsOnline());
         Assert.False(afterCheck.IsOnline());
@@ -225,14 +222,14 @@ public sealed class NetworkScanTests : IDisposable
         await Scan.RunNow(Lab);
 
         var device = Assert.Single(Scan.Devices());
-        Assert.Equal("10.10.1.61", device.GetProperty("ip").GetString());
-        Assert.False(device.GetProperty("isNew").GetBoolean());
+        Assert.Equal("10.10.1.61", device.Text("ip"));
+        Assert.False(device.Is("isNew"));
     }
 
     [Fact]
     public void Devices_from_an_old_file_move_onto_their_ranges_cidr()
     {
-        var path = Path.Combine(data, "network.json");
+        var path = Path.Combine(Data, "network.json");
         File.WriteAllText(path, """
             { "ranges": [ { "id": "r1", "name": "This network", "cidr": "10.10.1.0/24" } ], "schedule": "day", "seeded": true,
               "devices": [ { "id": "d1", "ip": "10.10.1.7", "range": "r1", "kind": "pc", "online": true } ] }
@@ -240,7 +237,7 @@ public sealed class NetworkScanTests : IDisposable
 
         var device = Assert.Single(Scan.Devices());
 
-        Assert.Equal(Lab, device.GetProperty("range").GetString());
+        Assert.Equal(Lab, device.Text("range"));
         Assert.DoesNotContain("\"ranges\": [", File.ReadAllText(path));
     }
 
@@ -251,7 +248,7 @@ public sealed class NetworkScanTests : IDisposable
         await Scan.RunNow(Lab);
         Net.Hosts["10.10.1.60"] = Printer;
         await Scan.RunNow(Lab);
-        Assert.Contains(Scan.Devices(), d => d.GetProperty("isNew").GetBoolean());
+        Assert.Contains(Scan.Devices(), d => d.Is("isNew"));
         Assert.Equal(JsonValueKind.String, Scan.Page().GetProperty("ranges")[0].GetProperty("last").ValueKind);
 
         Assert.Equal(2, Scan.Reset());
@@ -260,8 +257,9 @@ public sealed class NetworkScanTests : IDisposable
         Assert.Empty(Scan.Devices());
         Assert.Equal(JsonValueKind.Null, page.GetProperty("lastScan").ValueKind);
         Assert.Equal(JsonValueKind.Null, page.GetProperty("ranges")[0].GetProperty("last").ValueKind);
+
         await Scan.RunNow(Lab);
         Assert.Equal(2, Scan.Devices().Count);
-        Assert.DoesNotContain(Scan.Devices(), d => d.GetProperty("isNew").GetBoolean());
+        Assert.DoesNotContain(Scan.Devices(), d => d.Is("isNew"));
     }
 }

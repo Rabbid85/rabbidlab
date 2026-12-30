@@ -53,6 +53,7 @@ public sealed class WatchFilesTests : IDisposable
             file.Write(Encoding.Unicode.GetBytes("Second `MarkerTwo` wide"));
             file.Write(new byte[4096]);
         }
+
         var need = new FileNeed { Hash = true, Texts = ["markertwo", "nothing like this", "watched::markerone-here"], TextsKey = "1" };
 
         var facts = WatchFiles.Of(path, need);
@@ -118,6 +119,7 @@ public sealed class WatchFilesTests : IDisposable
             Assert.Null(busy.Hash);
             Assert.True(new WatchedFile("busy.exe", path, need).IsClosedToUs);
         }
+
         var free = WatchFiles.Of(path, need)!;
 
         Assert.Contains("where.exe", free.Names);
@@ -137,6 +139,7 @@ public sealed class WatchFilesTests : IDisposable
         {
             Assert.False(WatchFiles.Of(path, need)!.HasSigner);
         }
+
         var facts = WatchFiles.Of(path, need)!;
 
         Assert.True(facts.HasSigner);

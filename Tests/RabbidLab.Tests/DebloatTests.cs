@@ -76,9 +76,11 @@ public sealed class DebloatTests : IDisposable
         SetService("BcastDVRUserService_1a2b", start: 3, type: 0xE0);
         SetService("DiagTrack", start: 2, type: 0x10);
         SetService("WSAIFabricSvc", start: 2, type: 0x20);
+
         // these two were off before, undo leaves them off
         SetService("MapsBroker", start: 4, type: 0x10);
         Set("Tasks", (Consolidator, 1), (Proxy, 0));
+
         // somebody's own setting, undo puts it back
         Set(Policies + "Edge", ("BackgroundModeEnabled", 1));
 
@@ -104,6 +106,7 @@ public sealed class DebloatTests : IDisposable
         Assert.Equal([1, 0], TasksNow());
         Assert.Contains("started DiagTrack", undo.Output);
         Assert.DoesNotContain("started BcastDVRUserService", undo.Output);
+
         using var saved = Registry.CurrentUser.OpenSubKey($@"{practice}\{SavedState}");
         Assert.Null(saved);
         Assert.Contains("Nothing to undo", (await Run(Undo)).Output);
@@ -249,6 +252,7 @@ public sealed class DebloatTests : IDisposable
         var output = await powershell.StandardOutput.ReadToEndAsync();
         await powershell.WaitForExitAsync();
         Assert.Equal("", (await errors).Trim());
+
         return (powershell.ExitCode, output);
     }
 }

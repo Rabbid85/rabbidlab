@@ -1,9 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 
@@ -16,7 +14,7 @@ public sealed class BotsTests : BotsTestBase
         await Refused("did not accept", "/check", new { platform = "discord", token = "wrong" });
         await Refused("not in a server yet", "", new { token = FakeBotPlatform.Homeless });
         var found = await Done("/check", new { platform = "discord", token = $" {FakeBotPlatform.Good} " });
-        Assert.Equal(2, found.GetProperty("servers").GetArrayLength());
+        Assert.Equal(2, found.Items("servers").Count);
 
         // a channel of another server and an event that does not exist are left out
         var id = await AddBot(new Dictionary<string, string>
@@ -43,12 +41,12 @@ public sealed class BotsTests : BotsTestBase
         var first = await AddBot();
         var check = new { platform = "discord", token = FakeBotPlatform.Homeless };
         var before = await Done("/check", check);
-        Assert.Equal(0, before.GetProperty("servers").GetArrayLength());
-        Assert.StartsWith("https://", before.GetProperty("invite").GetString());
+        Assert.Empty(before.Items("servers"));
+        Assert.StartsWith("https://", before.Text("invite"));
 
         App.BotPlatform.Joined = true;
         var after = await Done("/check", check);
-        Assert.Equal("Contoso", after.GetProperty("servers")[0].GetProperty("name").GetString());
+        Assert.Equal("Contoso", after.GetProperty("servers")[0].Text("name"));
 
         var second = await AddBotFrom(new { token = FakeBotPlatform.Homeless, server = "1" });
         Assert.Equal([("LabBot", "1"), ("NewBot", "1")], Store.All().Select(bot => (bot.Name, bot.Server)).Order());
@@ -85,12 +83,14 @@ public sealed class BotsTests : BotsTestBase
         await Done($"/{id}/power", new { on = false });
         Assert.Equal("off", await StateOf(id));
         Assert.True(Line.Closed);
+
         await Refused("stopped", $"/{id}/channels", new { name = "news" });
         await Store.ConnectAll(default);
         Assert.Single(App.BotPlatform.Opened);
 
         await Done($"/{id}/power", new { on = true });
         Assert.Equal("online", await StateOf(id));
+
         await Done($"/{id}/restart");
         Assert.Equal(3, App.BotPlatform.Opened.Count);
         Assert.Equal("online", await StateOf(id));
@@ -103,8 +103,9 @@ public sealed class BotsTests : BotsTestBase
         App.BotPlatform.Refuses = refused;
         var id = await AddBot();
         var seen = await Read($"/{id}");
-        Assert.Equal("failed", seen.GetProperty("state").GetString());
-        Assert.Equal(refused, seen.GetProperty("problem").GetString());
+        Assert.Equal("failed", seen.Text("state"));
+        Assert.Equal(refused, seen.Text("problem"));
+
         await Store.ConnectAll(default);
         Assert.Single(App.BotPlatform.Opened);
 
@@ -122,6 +123,7 @@ public sealed class BotsTests : BotsTestBase
         var second = await AddBotFrom(new { token = FakeBotPlatform.Homeless, server = "1" });
         await Refused("already in the list", $"/{second}/token", new { token = FakeBotPlatform.Good });
         Assert.Equal("NewBot", Store.Get(second).Name);
+
         await Done($"/{second}/token", new { token = FakeBotPlatform.Homeless });
     }
 
@@ -133,7 +135,7 @@ public sealed class BotsTests : BotsTestBase
         await Refused("Write the text", posts, new { channel = "10", title = "Hi", text = " " });
 
         var written = await Done(posts, new { channel = "10", title = "Hi", text = "Hello" });
-        var post = written.GetProperty("id").GetString()!;
+        var post = written.Text("id");
         await Done(posts, new { post, channel = "11", title = "Hi", text = "Hello again" });
         Assert.Equal("Hello again", Assert.Single(Store.Get(id).Posts).Text);
 
@@ -182,6 +184,7 @@ public sealed class BotsTests : BotsTestBase
 
         Assert.Equal("LabBot", Assert.Single(Store.All()).Name);
         Assert.True(Line.Online);
+
         await BotCommandLine.Take(folder, Store, activity, default);
         Assert.Single(Store.All());
     }
@@ -189,6 +192,6 @@ public sealed class BotsTests : BotsTestBase
     private async Task<string> StateOf(string id)
     {
         var bot = await Read($"/{id}");
-        return bot.GetProperty("state").GetString()!;
+        return bot.Text("state");
     }
 }

@@ -153,12 +153,12 @@ public sealed class NetworkPartsTests
     {
         var table = new byte[4 + 4 * 24];
         table[0] = 9; // says more than there is
-        AddRow(table, 0, [0x74, 0xAC, 0xB9, 0x1E, 0x22, 0x01], [192, 168, 2, 1], 3);
-        AddRow(table, 1, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], [192, 168, 2, 255], 4);
-        AddRow(table, 2, [0x74, 0xAC, 0xB9, 0x1E, 0x22, 0x02], [192, 168, 2, 2], 2); // no longer valid
-        AddRow(table, 3, [0, 0, 0, 0, 0, 0], [192, 168, 2, 3], 3);
+        AddRow(table, 0, [0x74, 0xAC, 0xB9, 0x1E, 0x22, 0x01], [192, 0, 2, 1], 3);
+        AddRow(table, 1, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], [192, 0, 2, 255], 4);
+        AddRow(table, 2, [0x74, 0xAC, 0xB9, 0x1E, 0x22, 0x02], [192, 0, 2, 2], 2); // no longer valid
+        AddRow(table, 3, [0, 0, 0, 0, 0, 0], [192, 0, 2, 3], 3);
 
-        Assert.Equal(new Dictionary<string, string> { ["192.168.2.1"] = "74:AC:B9:1E:22:01" }, ArpTable.Read(table));
+        Assert.Equal(new Dictionary<string, string> { ["192.0.2.1"] = "74:AC:B9:1E:22:01" }, ArpTable.Read(table));
         Assert.Empty(ArpTable.Read([]));
     }
 
@@ -180,15 +180,15 @@ public sealed class NetworkPartsTests
         var networks = ServerNetworks.Find(
         [
             Card("WireGuard Office", "10.8.0.6", 24),
-            Card("Ethernet", "192.168.2.10", 24),
+            Card("Ethernet", "192.0.2.10", 24),
             Card("Ethernet", "fe80::1", 64),
             Card("Ethernet 2", "169.254.7.7", 16),
-            Card("Ethernet 3", "192.168.2.11", 24),
+            Card("Ethernet 3", "192.0.2.11", 24),
             Card("Lab", "10.20.30.40", 16),
             Card("Dial-up", "10.9.0.2", 32, NetworkInterfaceType.Ppp),
         ]);
 
-        Assert.Equal(["10.8.0.0/24", "192.168.2.0/24", "10.20.30.0/24"], networks.Select(net => net.Cidr));
+        Assert.Equal(["10.8.0.0/24", "192.0.2.0/24", "10.20.30.0/24"], networks.Select(net => net.Cidr));
         Assert.Equal(["WireGuard Office", "This network", "Network 2"], networks.Select(net => net.Name));
         Assert.Equal([true, false, false], networks.Select(net => net.Vpn));
         Assert.StartsWith("VPN connection on ", networks[0].From);
@@ -211,6 +211,7 @@ public sealed class NetworkPartsTests
             await client.GetStream().WriteAsync("SSH-2.0-OpenSSH_9.6\r\nmore"u8.ToArray());
             Assert.Equal("SSH-2.0-OpenSSH_9.6", await banner);
         }
+
         listener.Stop();
         var afterClosing = await probe.Tcp(IPAddress.Loopback, port, CancellationToken.None);
 

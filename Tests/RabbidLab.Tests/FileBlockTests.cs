@@ -4,7 +4,6 @@ using RabbidLab.Client;
 
 namespace RabbidLab.Tests;
 
-/// <summary>blocking the file of a watched program, and unblocking it again</summary>
 public sealed class FileBlockTests : IDisposable
 {
     private readonly string folder = Path.Combine(AppContext.BaseDirectory, "fileblock-" + Guid.NewGuid().ToString("N"));
@@ -41,7 +40,11 @@ public sealed class FileBlockTests : IDisposable
     // /H is a second name for a file, /J a folder that leads to another one
     private static void MakeLink(string kind, string link, string target)
     {
-        var how = new ProcessStartInfo("cmd.exe", $"/c mklink {kind} \"{link}\" \"{target}\"") { UseShellExecute = false, CreateNoWindow = true };
+        var how = new ProcessStartInfo("cmd.exe", $"/c mklink {kind} \"{link}\" \"{target}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
         using var made = Process.Start(how)!;
         made.WaitForExit();
     }
@@ -86,6 +89,7 @@ public sealed class FileBlockTests : IDisposable
         Assert.True(File.Exists(Path.Combine(link, "tool.exe")));
 
         Assert.False(FileBlock.Block(Path.Combine(link, "tool.exe")));
+
         Directory.Delete(link);
     }
 

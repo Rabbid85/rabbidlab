@@ -1,10 +1,9 @@
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 
-// the sign-in page's warning when no domain controller answers
-public class NoControllerTests
+/// <summary>the sign-in page's warning when no domain controller answers</summary>
+public sealed class NoControllerTests
 {
     private static readonly ControllerSearch NoRoute = new("contoso.com", "SERVER1", Vpn: null, Found: 2, Unresolved: null);
 

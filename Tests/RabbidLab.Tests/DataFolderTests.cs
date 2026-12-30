@@ -1,36 +1,21 @@
-using System.Security.AccessControl;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The data folder and its files: saved atomically, read from the backup when corrupt, and closed to other accounts.</summary>
-public sealed class DataFolderTests : IDisposable
+public sealed class DataFolderTests : FolderTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-data-" + Guid.NewGuid().ToString("N"));
 
-    public DataFolderTests() => Directory.CreateDirectory(data);
-
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Left for the temp folder's own cleanup.
-        }
-    }
+    public DataFolderTests() => Directory.CreateDirectory(Data);
 
     public sealed class Thing
     {
         public string Name { get; set; } = "";
     }
 
-    private string Path_(string name) => Path.Combine(data, name);
+    private string Path_(string name) => Path.Combine(Data, name);
 
     private JsonFile<Thing> File_(bool watch = false) => new(Path_("thing.json"), Json, null, watch);
 
@@ -39,6 +24,7 @@ public sealed class DataFolderTests : IDisposable
     {
         var file = File_();
         Assert.Equal("", file.Read().Name); // nothing there yet: a new one
+
         file.Save(new Thing { Name = "first" });
         file.Save(new Thing { Name = "second" });
 
@@ -61,6 +47,7 @@ public sealed class DataFolderTests : IDisposable
         var again = File_();
         Assert.Equal("first", again.Read().Name);
         Assert.False(again.Broken);
+
         // The broken file never becomes the backup copy.
         again.Save(new Thing { Name = "third" });
         Assert.Equal("third", File_().Read().Name);
@@ -87,6 +74,7 @@ public sealed class DataFolderTests : IDisposable
         var file = File_();
         Assert.Equal("", file.Read().Name);
         Assert.True(file.Broken);
+
         file.Save(new Thing { Name = "mended" });
 
         Assert.False(file.Broken);
@@ -115,23 +103,25 @@ public sealed class DataFolderTests : IDisposable
         {
             return;
         }
+
         // Made the way any folder is: with whatever the folder above lets in.
         File.WriteAllText(Path_("accounts.json"), "{}");
-        Assert.False(new DirectoryInfo(data).GetAccessControl().AreAccessRulesProtected);
+        Assert.False(new DirectoryInfo(Data).GetAccessControl().AreAccessRulesProtected);
 
-        using var app = new TestApp(data);
+        using var app = new TestApp(Data);
         var folder = app.Services.GetRequiredService<DataFolder>();
 
         var rules = new DirectoryInfo(folder.Path).GetAccessControl();
         Assert.True(rules.AreAccessRulesProtected); // nothing comes down from the folder above any more
         Assert.Equal("{}", File.ReadAllText(Path_("accounts.json"))); // and Rabbid Lab itself still gets in
+
         File.WriteAllText(Path_("new.txt"), "x");
     }
 
     [Fact]
     public void A_full_activity_log_is_set_aside_and_the_newest_entries_are_still_read()
     {
-        using var app = new TestApp(data);
+        using var app = new TestApp(Data);
         var log = app.Services.GetRequiredService<ActivityLog>();
         log.RotateAt = 4000; // about 28 entries
 
@@ -139,17 +129,20 @@ public sealed class DataFolderTests : IDisposable
         {
             log.Record("admin", null, "test", "test.entry", $"Entry {i}", "ok");
         }
+
         var recent = log.Recent(25);
 
         Assert.True(File.Exists(Path_("activity.1.jsonl")));
         Assert.True(new FileInfo(Path_("activity.jsonl")).Length < 4400);
-        Assert.Equal(Enumerable.Range(0, 25).Select(i => $"Entry {100 - i}"), recent.Select(e => e.Title)); // newest first, across both files
+
+        // newest first, across both files
+        Assert.Equal(Enumerable.Range(0, 25).Select(i => $"Entry {100 - i}"), recent.Select(e => e.Title));
     }
 
     [Fact]
     public void The_set_aside_activity_log_is_only_left_out_when_it_ended_before_the_days_asked_for()
     {
-        using var app = new TestApp(data);
+        using var app = new TestApp(Data);
         var log = app.Services.GetRequiredService<ActivityLog>();
         log.RotateAt = 1;
         log.Record("admin", null, "test", "test.entry", "Old", "ok");

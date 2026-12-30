@@ -7,7 +7,6 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-/// <summary>the update engine alone, with a fake release source and a fake host</summary>
 public sealed class UpdateEngineTests : IDisposable
 {
     private readonly string folder = Path.Combine(Path.GetTempPath(), "rabbidlab-engine-" + Guid.NewGuid().ToString("N"));
@@ -51,7 +50,10 @@ public sealed class UpdateEngineTests : IDisposable
     private void Offer(string version, byte[] installer, string product = "Rabbid Lab")
     {
         var sha = Convert.ToHexStringLower(SHA256.HashData(installer));
-        var signature = Convert.ToBase64String(release.SignData(Release.Message(version, sha, installer.Length, product), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        var signature = Convert.ToBase64String(release.SignData(
+            Release.Message(version, sha, installer.Length, product),
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1));
         source.Offer = new UpdateOffer(version, installer.Length, sha, "https://source.test/" + version, signature);
         source.Installer = installer;
     }
@@ -120,6 +122,7 @@ public sealed class UpdateEngineTests : IDisposable
         var engine = Engine(o => o.Announce = TimeSpan.FromSeconds(2));
 
         var trying = engine.TryNow(CancellationToken.None);
+
         // a page that waits for the next step is let go at each one
         while (true)
         {
@@ -128,12 +131,14 @@ public sealed class UpdateEngineTests : IDisposable
             {
                 break;
             }
+
             await next.WaitAsync(TimeSpan.FromSeconds(10));
         }
 
         // the installer has not been started yet, so every page can still ask
         Assert.Empty(runner.Runs);
         Assert.NotNull(engine.InstallingFor);
+
         var state = await trying;
         Assert.Equal(UpdateStatus.Installing, state.Status);
         Assert.Single(runner.Runs);
@@ -148,8 +153,10 @@ public sealed class UpdateEngineTests : IDisposable
         var done = new TaskCompletionSource<UpdateState>();
         Engine().InstallNow(done.SetResult);
         Assert.Equal(UpdateStatus.Installing, (await done.Task.WaitAsync(TimeSpan.FromSeconds(10))).Status);
+
         // Setup could not replace a file and started the old version again
-        File.AppendAllText(Path.Combine(folder, "Updates", "update-3.2.0.log"),
+        File.AppendAllText(
+            Path.Combine(folder, "Updates", "update-3.2.0.log"),
             "FAILED: System.IO.IOException: The process cannot access the file 'C:\\Program Files\\Rabbid Lab\\clrjit.dll' because it is being used by another process.\r\n   at System.IO.__Error.WinIOError()\r\nStarted the service again.\r\n");
 
         // it says what went wrong instead of just offering it again
@@ -157,7 +164,9 @@ public sealed class UpdateEngineTests : IDisposable
         back.InUse();
         var state = await back.TryNow(CancellationToken.None);
         Assert.Equal(UpdateStatus.Failed, state.Status);
-        Assert.Equal("Could not install version 3.2.0. The process cannot access the file 'C:\\Program Files\\Rabbid Lab\\clrjit.dll' because it is being used by another process. Click Install now to try again.", state.Message);
+        Assert.Equal(
+            "Could not install version 3.2.0. The process cannot access the file 'C:\\Program Files\\Rabbid Lab\\clrjit.dll' because it is being used by another process. Click Install now to try again.",
+            state.Message);
         Assert.Single(runner.Runs);
 
         var again = new TaskCompletionSource<UpdateState>();
@@ -190,6 +199,7 @@ public sealed class UpdateEngineTests : IDisposable
         var state = await Engine(other: runs).TryNow(CancellationToken.None);
 
         Assert.Equal(UpdateStatus.Installing, state.Status);
+
         if (OperatingSystem.IsWindows())
         {
             Assert.True(runs.Refused); // Windows holds the file for the engine until the installer has started
@@ -201,7 +211,16 @@ public sealed class UpdateEngineTests : IDisposable
     {
         var updates = Path.Combine(folder, "Updates");
         Directory.CreateDirectory(updates);
-        string[] kept = ["RabbidLab-Setup-3.1.0.exe", "update-3.1.0.log", "RabbidLab-Setup-3.1.4.exe", "RabbidLab-Setup-3.2.0.exe", "update-3.2.0.log", "last-try.txt", "notes.txt"];
+        string[] kept =
+        [
+            "RabbidLab-Setup-3.1.0.exe",
+            "update-3.1.0.log",
+            "RabbidLab-Setup-3.1.4.exe",
+            "RabbidLab-Setup-3.2.0.exe",
+            "update-3.2.0.log",
+            "last-try.txt",
+            "notes.txt",
+        ];
         string[] gone = ["RabbidLab-Setup-3.0.0.exe", "update-3.0.0.log", "RabbidLab-Setup-2.9.0.exe", "RabbidLab-Setup-3.3.0.exe.part"];
         foreach (var name in kept.Concat(gone))
         {
@@ -214,7 +233,6 @@ public sealed class UpdateEngineTests : IDisposable
         Assert.Equal(kept.Order(), Directory.GetFiles(updates).Select(Path.GetFileName).Order());
     }
 
-    /// <summary>tries to put another file in the installer's place</summary>
     private sealed class Swapper : IInstallerRunner
     {
         public bool Refused { get; private set; }
@@ -252,6 +270,7 @@ public sealed class UpdateEngineTests : IDisposable
 
         Assert.Equal(UpdateStatus.Installing, state.Status);
         Assert.Equal("3.1.4", state.Version); // the host's version, never the engine library's own
+
         var run = Assert.Single(runner.Runs);
         Assert.Equal(Path.Combine(folder, "Updates", "RabbidLab-Setup-3.2.0.exe"), run.Installer);
         Assert.Equal(installer, File.ReadAllBytes(run.Installer));
@@ -381,6 +400,7 @@ public sealed class UpdateEngineTests : IDisposable
 
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopped);
+
         source.Stall = false;
         var state = await Engine().TryNow(CancellationToken.None);
 
@@ -430,8 +450,10 @@ public sealed class UpdateEngineTests : IDisposable
         Assert.Equal(UpdateStatus.Failed, state.Status);
         Assert.Equal($"Could not install version 3.2.0. {why} Rabbid Lab will try again later.", state.Message);
         Assert.Equal(new UpdateAttempt("3.2.0", why), Assert.Single(host.Attempts)); // not recorded as installed
+
         // Setup never ran, so the engine writes it
         Assert.Contains($"FAILED: {why}", File.ReadAllText(Path.Combine(folder, "Updates", "update-3.2.0.log")));
+
         // not tried again yet, and still saying why, after a restart too
         var later = await engine.TryNow(CancellationToken.None);
         Assert.Equal(UpdateStatus.Failed, later.Status);
@@ -447,14 +469,18 @@ public sealed class UpdateEngineTests : IDisposable
         var updates = Path.Combine(folder, "Updates");
         Directory.CreateDirectory(updates);
         File.WriteAllText(Path.Combine(updates, "last-try.txt"), "3.2.0");
-        File.WriteAllText(Path.Combine(updates, "update-3.2.0.log"), "2026-10-28 14:01:00  --- Rabbid Lab 3.2.0 setup\r\n"
-            + "2026-10-28 14:01:09  FAILED: System.InvalidOperationException: The Rabbid Lab service started but is not responding on port 8444.\r\n"
-            + "   at RabbidLab.Setup.Engine.StartService()\r\n");
+        File.WriteAllText(
+            Path.Combine(updates, "update-3.2.0.log"),
+            "2026-10-28 14:01:00  --- Rabbid Lab 3.2.0 setup\r\n"
+                + "2026-10-28 14:01:09  FAILED: System.InvalidOperationException: The Rabbid Lab service started but is not responding on port 8444.\r\n"
+                + "   at RabbidLab.Setup.Engine.StartService()\r\n");
 
         var state = await Engine().TryNow(CancellationToken.None); // started again, as the old version
 
         Assert.Equal(UpdateStatus.Failed, state.Status);
-        Assert.Equal("Could not install version 3.2.0. The Rabbid Lab service started but is not responding on port 8444. Rabbid Lab will try again later.", state.Message);
+        Assert.Equal(
+            "Could not install version 3.2.0. The Rabbid Lab service started but is not responding on port 8444. Rabbid Lab will try again later.",
+            state.Message);
         Assert.Empty(runner.Runs);
     }
 
@@ -481,7 +507,9 @@ public sealed class UpdateEngineTests : IDisposable
         {
             root = root.Parent;
         }
+
         Assert.NotNull(root);
+
         var project = File.ReadAllText(Path.Combine(root.FullName, "Src", "RabbidLab.Server", "RabbidLab.Server.csproj"));
         var version = Regex.Match(project, "<Version>(.+?)</Version>").Groups[1].Value;
         Assert.Equal(version, Product.Version);
@@ -520,27 +548,28 @@ public sealed class UpdateEngineTests : IDisposable
             await read(body, cancel);
         }
 
-        /// <summary>hands over pieces as GitHub does, otherwise only the whole file</summary>
         public bool Pieces { get; set; }
 
-        /// <summary>where the piece starts whose first try never sends a byte</summary>
         public long? StuckAt { get; set; }
 
-        /// <summary>every download ends with it</summary>
         public Exception? Broken { get; set; }
 
-        /// <summary>how often each piece fails before it comes down</summary>
         public int Outages { get; set; }
 
-        /// <summary>the pieces asked for, by where each starts</summary>
         public List<long> Asked { get; } = [];
 
-        public async Task<bool> FetchPiece(UpdateOffer offer, long from, long to, Func<Stream, CancellationToken, Task> read, CancellationToken cancel)
+        public async Task<bool> FetchPiece(
+            UpdateOffer offer,
+            long from,
+            long to,
+            Func<Stream, CancellationToken, Task> read,
+            CancellationToken cancel)
         {
             if (!Pieces)
             {
                 return false;
             }
+
             bool stuck;
             bool isOut;
             lock (Asked)
@@ -578,7 +607,6 @@ public sealed class UpdateEngineTests : IDisposable
         public void Record(UpdateAttempt attempt) => Attempts.Add(attempt);
     }
 
-    /// <summary>a download that never sends another byte</summary>
     private sealed class StalledStream : Stream
     {
         public override bool CanRead => true;

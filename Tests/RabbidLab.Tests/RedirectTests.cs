@@ -5,7 +5,6 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The port 80 redirect only listens where nothing else does, so a taken port never stops Rabbid Lab.</summary>
 public sealed class RedirectTests
 {
     private static Redirect.Plan? Plan(int port)
@@ -54,15 +53,18 @@ public sealed class RedirectTests
             probe.Bind(new IPEndPoint(IPAddress.Any, 0));
             port = ((IPEndPoint) probe.LocalEndPoint!).Port;
         }
+
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["Redirect:Port"] = port.ToString();
         builder.Configuration["Kestrel:Endpoints:Console:Url"] = "http://127.0.0.1:0";
         var plan = builder.AddRedirectPort();
+
         // The port is held from here on: nothing else can take it before the server listens on it.
         using (var other = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp) { DualMode = true })
         {
             Assert.Throws<SocketException>(() => other.Bind(new IPEndPoint(IPAddress.IPv6Any, port)));
         }
+
         builder.ListenHereOnly();
         await using var app = builder.Build();
         app.UseRedirectPort(plan);
@@ -73,22 +75,37 @@ public sealed class RedirectTests
 
         Assert.Equal(HttpStatusCode.Redirect, sent.StatusCode);
         Assert.Equal("http://127.0.0.1:0/links?x=1", sent.Headers.Location?.OriginalString);
+
         await app.StopAsync();
     }
 
     [Fact]
     public void A_shared_port_80_asks_only_for_the_consoles_own_names()
     {
-        var names = Redirect.OwnNames("HelpDesk", ["lab", "lab.spg.zone", "helpdesk", "AZU01-VM-GEN-01", "azu01-vm-gen-01.spg.zone", "172.16.30.7", "localhost", "bad name"],
-            "AZU01-VM-GEN-01", "spg.zone");
+        var names = Redirect.OwnNames(
+            "HelpDesk",
+            [
+                "lab",
+                "lab.contoso.com",
+                "helpdesk",
+                "SRV01-VM-GEN-01",
+                "srv01-vm-gen-01.contoso.com",
+                "172.16.30.7",
+                "localhost",
+                "bad name",
+            ],
+            "SRV01-VM-GEN-01",
+            "contoso.com");
 
-        Assert.Equal(["helpdesk", "helpdesk.spg.zone", "lab", "lab.spg.zone"], names);
+        Assert.Equal(["helpdesk", "helpdesk.contoso.com", "lab", "lab.contoso.com"], names);
     }
 
     [Fact]
     public void The_redirect_keeps_the_name_and_drops_a_default_port()
     {
-        Assert.Equal("https://helpdesk:8420/links?x=1", Redirect.Target(new Redirect.Plan(80, "https", 8420, true), "helpdesk", "/links?x=1"));
+        Assert.Equal(
+            "https://helpdesk:8420/links?x=1",
+            Redirect.Target(new Redirect.Plan(80, "https", 8420, true), "helpdesk", "/links?x=1"));
         Assert.Equal("https://helpdesk/", Redirect.Target(new Redirect.Plan(80, "https", 443, true), "helpdesk", "/"));
     }
 }

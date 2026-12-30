@@ -1,8 +1,5 @@
 using System.Diagnostics;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 using RabbidLab.Shared;
@@ -10,67 +7,14 @@ using RabbidLab.Shared;
 namespace RabbidLab.Tests;
 
 /// <summary>scripts that ask for something: what goes into the text, what is refused, and what a run does when one fails</summary>
-public sealed class ScriptOptionsTests : IDisposable
+public sealed class ScriptOptionsTests : AppTests
 {
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-scriptopts-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
-
-    public ScriptOptionsTests()
-    {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-    }
-
-    public void Dispose()
-    {
-        app.Dispose();
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // the temp folder is cleaned up anyway
-        }
-    }
-
-    private DeviceScript Script(string id) => app.Services.GetRequiredService<DeviceScripts>().Find("builtin-" + id)!;
+    private DeviceScript Script(string id) => App.Services.GetRequiredService<DeviceScripts>().Find("builtin-" + id)!;
 
     private string? Problem(string id, params (string Key, string[] Values)[] chosen) => ScriptOptions.Problem(Script(id), Chosen(chosen));
 
     private static Dictionary<string, List<string>> Chosen(params (string Key, string[] Values)[] chosen) =>
         chosen.ToDictionary(option => option.Key, option => option.Values.ToList());
-
-    private static async Task<JsonElement> Json(HttpResponseMessage response)
-    {
-        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
-    }
-
-    private static async Task Post(HttpClient person, string url, object body)
-    {
-        var response = await person.PostAsJsonAsync(url, body);
-        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-    }
-
-    private async Task<HttpClient> Admin()
-    {
-        var admin = await app.SignedIn();
-        await Post(admin, "/api/clients/settings", new { approve = false });
-        await TestApp.Confirm(admin, "correct horse");
-        return admin;
-    }
-
-    private async Task<(string Id, HttpClient Client)> Computer(string computer)
-    {
-        var form = new { computer, os = "Windows 11 Pro", version = "1.1.568" };
-        var joined = await Json(await app.CreateClient().PostAsJsonAsync("/api/clients/join", form));
-        var id = joined.GetProperty("id").GetString()!;
-        var client = app.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "RabbidLab-Client", $"{id}:{joined.GetProperty("secret").GetString()}");
-        return (id, client);
-    }
 
     // --- what goes into the script ---
     [Fact]
@@ -150,7 +94,7 @@ public sealed class ScriptOptionsTests : IDisposable
             }
             'read {0}' -f $n
             """;
-        var folder = Directory.CreateDirectory(Path.Combine(data, "parse")).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(Data, "parse")).FullName;
         var scripts = BuiltInScripts.All.Where(script => script.Language == DeviceScripts.PowerShell).ToList();
         foreach (var script in scripts)
         {
@@ -202,46 +146,47 @@ public sealed class ScriptOptionsTests : IDisposable
     [Fact]
     public async Task The_services_of_the_computers_a_script_runs_on_are_listed_with_where_they_are_stopped()
     {
-        var admin = await Admin();
-        var (shop, shopClient) = await Computer("SHOP-PC");
-        var (help, helpClient) = await Computer("HELP-PC");
-        await Computer("OFF-PC");
-        var commands = app.Services.GetRequiredService<ClientCommands>();
+        var admin = await App.Admin();
+        var (shop, shopClient) = await App.Join("SHOP-PC");
+        var (help, helpClient) = await App.Join("HELP-PC");
+        await App.Join("OFF-PC");
+        var commands = App.Services.GetRequiredService<ClientCommands>();
         var answers = Task.WhenAll(AnswerServices(shopClient, "Running"), AnswerServices(helpClient, "Stopped"));
         for (var tries = 0; tries < 500 && !(commands.Listening(shop) && commands.Listening(help)); tries++)
         {
             await Task.Delay(10);
         }
 
-        var list = await Json(await admin.PostAsJsonAsync("/api/devices/services", new { groups = new[] { DeviceGroups.Workstations } }));
+        var list = await admin.PostAsJsonAsync("/api/devices/services", new { groups = new[] { DeviceGroups.Workstations } }).Json();
         await answers;
 
-        Assert.Equal(2, list.GetProperty("heard").GetInt32());
-        Assert.Equal(3, list.GetProperty("of").GetInt32());
+        Assert.Equal(2, list.Number("heard"));
+        Assert.Equal(3, list.Number("of"));
+
         // not the one of a person, and not the client's own
-        var spooler = Assert.Single(list.GetProperty("services").EnumerateArray());
-        Assert.Equal("Spooler", spooler.GetProperty("name").GetString());
-        Assert.Equal(2, spooler.GetProperty("on").GetInt32());
-        Assert.Equal(1, spooler.GetProperty("stopped").GetInt32());
-        Assert.Equal("HELP-PC", spooler.GetProperty("computer").GetString());
-        Assert.True(spooler.GetProperty("down").GetBoolean());
+        var spooler = Assert.Single(list.Items("services"));
+        Assert.Equal("Spooler", spooler.Text("name"));
+        Assert.Equal(2, spooler.Number("on"));
+        Assert.Equal(1, spooler.Number("stopped"));
+        Assert.Equal("HELP-PC", spooler.Text("computer"));
+        Assert.True(spooler.Is("down"));
     }
 
     [Fact]
     public async Task With_nobody_to_ask_the_usual_services_are_listed()
     {
-        var admin = await Admin();
+        var admin = await App.Admin();
 
-        var list = await Json(await admin.PostAsJsonAsync("/api/devices/services", new { clients = new[] { "gone" } }));
+        var list = await admin.PostAsJsonAsync("/api/devices/services", new { clients = new[] { "gone" } }).Json();
 
-        Assert.Equal(0, list.GetProperty("heard").GetInt32());
-        Assert.Contains(list.GetProperty("services").EnumerateArray(), service => service.GetProperty("name").GetString() == "Spooler");
+        Assert.Equal(0, list.Number("heard"));
+        Assert.Contains(list.Items("services"), service => service.Text("name") == "Spooler");
     }
 
     private static async Task AnswerServices(HttpClient client, string spooler)
     {
-        var order = await Json(await client.PostAsync("/api/clients/next", null));
-        Assert.Equal(AccountOrder.Services, order.GetProperty("action").GetString());
+        var order = await client.PostAsync("/api/clients/next", null).Json();
+        Assert.Equal(AccountOrder.Services, order.Text("action"));
 
         string[][] rows =
         [
@@ -249,13 +194,13 @@ public sealed class ScriptOptionsTests : IDisposable
             ["Clipboard", "cbdhsvc_4f2a1", "Running", "Manual", "1"],
             ["Rabbid Lab Client", "RabbidLabClient", "Running", "Automatic", "1"],
         ];
-        await Post(client, "/api/clients/done", new
+        await client.PostAsJsonAsync("/api/clients/done", new
         {
-            id = order.GetProperty("id").GetString(),
+            id = order.Text("id"),
             ok = true,
             columns = new[] { "display", "name", "status", "start", "canStop" },
             rows,
-        });
+        }).Ok();
     }
 
     // --- in a job ---
@@ -264,8 +209,8 @@ public sealed class ScriptOptionsTests : IDisposable
     [InlineData("stop", false)]
     public async Task A_run_sends_each_script_with_its_options_and_says_whether_the_rest_run_after_a_failure(string fails, bool goesOn)
     {
-        var admin = await Admin();
-        var (_, client) = await Computer("SHOP-PC");
+        var admin = await App.Admin();
+        var (_, client) = await App.Join("SHOP-PC");
         object[] steps =
         [
             new { kind = "script", pick = "builtin-restart-service", set = Chosen(("action", ["Restart"]), ("services", ["BITS"])) },
@@ -273,46 +218,46 @@ public sealed class ScriptOptionsTests : IDisposable
         ];
         var groups = new[] { DeviceGroups.Workstations };
         var form = new { name = "Fix it", steps, groups, when = "now", run = true, fails };
-        var saved = await Json(await admin.PostAsJsonAsync("/api/jobs", form));
+        var saved = await admin.PostAsJsonAsync("/api/jobs", form).Json();
 
-        var taken = await Json(await client.PostAsync("/api/clients/jobs/take", null));
-        var work = Assert.Single(taken.GetProperty("jobs").EnumerateArray());
-        var sent = work.GetProperty("steps").EnumerateArray().ToList();
+        var taken = await client.PostAsync("/api/clients/jobs/take", null).Json();
+        var work = Assert.Single(taken.Items("jobs"));
+        var sent = work.Items("steps");
         Assert.Equal(2, sent.Count);
-        Assert.StartsWith("$action = 'Restart'\r\n$services = @('BITS')\r\n", sent[0].GetProperty("text").GetString());
+        Assert.StartsWith("$action = 'Restart'\r\n$services = @('BITS')\r\n", sent[0].Text("text"));
         Assert.Equal(goesOn, sent[0].TryGetProperty("goOn", out var goOn) && goOn.GetBoolean());
 
         int[] exits = goesOn ? [1, 0] : [1];
         var report = new
         {
-            id = work.GetProperty("id").GetString(),
+            id = work.Text("id"),
             steps = exits.Select(exit => new { exit, output = "", seconds = 1 }),
         };
-        await Post(client, "/api/clients/jobs/done", report);
-        app.Services.GetRequiredService<JobRunner>().Tick();
+        await client.PostAsJsonAsync("/api/clients/jobs/done", report).Ok();
+        App.Services.GetRequiredService<JobRunner>().Tick();
 
-        var runs = await admin.GetFromJsonAsync<JsonElement>($"/api/jobs/{saved.GetProperty("id").GetString()}/runs");
+        var runs = await admin.GetJson($"/api/jobs/{saved.Text("id")}/runs");
         var run = Assert.Single(runs.EnumerateArray());
-        var states = run.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("state").GetString());
-        Assert.NotEqual("done", run.GetProperty("brief").GetProperty("state").GetString());
+        var states = run.Items("steps").Select(step => step.Text("state"));
+        Assert.NotEqual("done", run.GetProperty("brief").Text("state"));
         Assert.Equal(["failed", goesOn ? "done" : "skipped"], states);
 
-        var jobs = await admin.GetFromJsonAsync<JsonElement>("/api/jobs");
-        var job = Assert.Single(jobs.GetProperty("jobs").EnumerateArray());
-        Assert.Equal(fails, job.GetProperty("fails").GetString());
+        var jobs = await admin.GetJson("/api/jobs");
+        var job = Assert.Single(jobs.Items("jobs"));
+        Assert.Equal(fails, job.Text("fails"));
         Assert.Equal("BITS", job.GetProperty("steps")[0].GetProperty("set").GetProperty("services")[0].GetString());
     }
 
     [Fact]
     public async Task A_job_with_an_option_left_empty_is_not_saved()
     {
-        var admin = await Admin();
+        var admin = await App.Admin();
         var chosen = Chosen(("action", ["Restart"]), ("services", []));
         object[] steps = [new { kind = "script", pick = "builtin-restart-service", set = chosen }];
 
         var response = await admin.PostAsJsonAsync("/api/jobs", new { name = "Fix it", steps, when = "day", at = "02:00" });
 
-        var answer = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("Restart, start or stop services: select at least one service.", answer.GetProperty("error").GetString());
+        var answer = await response.Refusal();
+        Assert.Equal("Restart, start or stop services: select at least one service.", answer.Text("error"));
     }
 }

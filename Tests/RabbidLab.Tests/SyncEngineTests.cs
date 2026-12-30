@@ -6,13 +6,10 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>a sync from start to end, over pretend domain controllers that each have their own copy of AD</summary>
-public sealed class SyncEngineTests : IDisposable
+public sealed class SyncEngineTests : AppTests
 {
-    private const string Lab = "OU=Lab,DC=amw,DC=com";
+    private const string Lab = "OU=Lab,DC=contoso,DC=com";
     private static readonly CancellationToken None = CancellationToken.None;
-
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-sync-" + Guid.NewGuid().ToString("N"));
     private readonly Dictionary<string, FakeLdap> dcs = new(StringComparer.OrdinalIgnoreCase)
     {
         ["DC1"] = new FakeLdap(),
@@ -20,16 +17,13 @@ public sealed class SyncEngineTests : IDisposable
         ["DC3"] = new FakeLdap(),
     };
     private readonly FakeReplicator replicator;
-    private readonly TestApp app;
     private readonly DirectoryTools tools;
     private readonly SyncEngine sync;
     private readonly ActivityLog log;
 
     public SyncEngineTests()
     {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-        var services = app.Services;
+        var services = App.Services;
         foreach (var ad in dcs.Values)
         {
             ad.Rows.RemoveAll(row => row.Dn.StartsWith("CN=DC9,", StringComparison.Ordinal));
@@ -50,8 +44,9 @@ public sealed class SyncEngineTests : IDisposable
             services.GetRequiredService<DataFolder>(),
             services.GetRequiredService<SettingsStore>(),
             services.GetRequiredService<Accounts>(),
-            app.Finder,
-            (domain, host, username, password, stop) => dcs.GetValueOrDefault(host, dcs["DC1"]).Open(domain, host, username, password, stop));
+            App.Finder,
+            (domain, host, username, password, stop) =>
+                dcs.GetValueOrDefault(host, dcs["DC1"]).Open(domain, host, username, password, stop));
         sync = new SyncEngine(
             tools,
             replicator,
@@ -62,18 +57,10 @@ public sealed class SyncEngineTests : IDisposable
             NullLogger<SyncEngine>.Instance);
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         tools.Dispose();
-        app.Dispose();
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // windows gets to it
-        }
+        base.Dispose();
     }
 
     [Fact]
@@ -116,8 +103,10 @@ public sealed class SyncEngineTests : IDisposable
         await SetUp();
         AddPerson("DC1", "Avery Brooks");
         await View();
-        dcs["DC1"].Fail = what => what.Contains("objectCategory=computer", StringComparison.Ordinal) ? new InvalidDataException("No idea what happened.") : null;
+        dcs["DC1"].Fail = what =>
+            what.Contains("objectCategory=computer", StringComparison.Ordinal) ? new InvalidDataException("No idea what happened.") : null;
         Assert.Null(sync.Start("dcs", false, "admin", null));
+
         await WaitForLog();
         dcs["DC1"].Fail = null;
 
@@ -141,6 +130,7 @@ public sealed class SyncEngineTests : IDisposable
         var view = await View();
 
         Assert.Equal(("Unreachable", "No answer in 30 seconds."), (Dc(view, "DC2").Text("label"), Dc(view, "DC2").Text("error")));
+
         var places = Assert.Single(view.Items("changes")).At("places")!.Value;
         Assert.Equal(("origin", "unknown", "pending"), (places.Text("DC1"), places.Text("DC2"), places.Text("DC3")));
     }
@@ -157,7 +147,8 @@ public sealed class SyncEngineTests : IDisposable
         var after = await Run("dcs");
 
         Assert.Equal(520, after.Number("copied"));
-        var file = JsonElement.Parse(File.ReadAllText(Path.Combine(data, "sync.json")));
+
+        var file = JsonElement.Parse(File.ReadAllText(Path.Combine(Data, "sync.json")));
         Assert.Equal(500, file.Items("feed").Count());
     }
 
@@ -192,28 +183,31 @@ public sealed class SyncEngineTests : IDisposable
     }
 
     private Task<string?> SetUp() =>
-        tools.Connect(new SetupForm("amw.com", "svc-existing", "right", Existing: true, null, null, Lab), "admin", None);
+        tools.Connect(new SetupForm("contoso.com", "svc-existing", "right", Existing: true, null, null, Lab), "admin", None);
 
     private void AddPerson(string dc, string name)
     {
         var at = DateTime.UtcNow.AddMinutes(-5).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-        dcs[dc].Add(
-            $"CN={name},{Lab}",
-            ("objectClass", "user"),
-            ("objectCategory", "person"),
-            ("cn", name),
-            ("displayName", name),
-            ("objectGUID", Guid.NewGuid().ToByteArray()),
-            ("title", "Analyst"),
-            ("msDS-ReplAttributeMetaData",
-                "<DS_REPL_ATTR_META_DATA><pszAttributeName>title</pszAttributeName><dwVersion>2</dwVersion>"
-                + $"<ftimeLastOriginatingChange>{at}</ftimeLastOriginatingChange>"
-                + $"<pszLastOriginatingDsaDN>CN=NTDS Settings,CN={dc},CN=Servers,CN=Lab</pszLastOriginatingDsaDN></DS_REPL_ATTR_META_DATA>"));
+        dcs[dc]
+            .Add($"CN={name},{Lab}",
+                ("objectClass", "user"),
+                ("objectCategory", "person"),
+                ("cn", name),
+                ("displayName", name),
+                ("objectGUID", Guid.NewGuid().ToByteArray()),
+                ("title", "Analyst"),
+                (
+                    "msDS-ReplAttributeMetaData",
+                    "<DS_REPL_ATTR_META_DATA><pszAttributeName>title</pszAttributeName><dwVersion>2</dwVersion>"
+                        + $"<ftimeLastOriginatingChange>{at}</ftimeLastOriginatingChange>"
+                        + $"<pszLastOriginatingDsaDN>CN=NTDS Settings,CN={dc},CN=Servers,CN=Lab</pszLastOriginatingDsaDN>"
+                        + $"</DS_REPL_ATTR_META_DATA>"));
     }
 
     private async Task<JsonElement> Run(string what)
     {
         Assert.Null(sync.Start(what, false, "admin", null));
+
         await WaitForLog();
         return await View();
     }
@@ -242,7 +236,7 @@ public sealed class SyncEngineTests : IDisposable
 
         private sealed class Replica(FakeReplicator replicator, string host) : IReplicaDc
         {
-            public IReadOnlyList<string> Partitions => ["DC=amw,DC=com"];
+            public IReadOnlyList<string> Partitions => ["DC=contoso,DC=com"];
 
             public IReadOnlyList<string> From(string partition) =>
                 replicator.Broken.TryGetValue(host, out var why) ? throw why : [.. replicator.Dcs.Keys.Where(name => name != host)];

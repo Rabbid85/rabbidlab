@@ -3,31 +3,13 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>the jobs engine on its own, no web server in between</summary>
-public sealed class DeviceJobsTests : IDisposable
+public sealed class DeviceJobsTests : AppTests
 {
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-jobs-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
     private readonly DeviceJobs jobs;
 
     public DeviceJobsTests()
     {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-        jobs = app.Services.GetRequiredService<DeviceJobs>();
-    }
-
-    public void Dispose()
-    {
-        app.Dispose();
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // temp folder, Windows gets to it
-        }
+        jobs = App.Services.GetRequiredService<DeviceJobs>();
     }
 
     [Fact]
@@ -80,8 +62,9 @@ public sealed class DeviceJobsTests : IDisposable
 
     private static RabbidLab.Server.Client Computer(string id) => new() { Id = id, Computer = id.ToUpperInvariant() };
 
-    private DeviceJob Add(string client) =>
-        jobs.Add(new NewDeviceJob("admin", DeviceJobs.Script, "Test", [new JobStep { Title = "Test" }], TimeSpan.FromHours(1)), [Computer(client)]);
+    private DeviceJob Add(string client) => jobs.Add(
+        new NewDeviceJob("admin", DeviceJobs.Script, "Test", [new JobStep { Title = "Test" }], TimeSpan.FromHours(1)),
+        [Computer(client)]);
 
     private void Finish(string client, DeviceJob job)
     {

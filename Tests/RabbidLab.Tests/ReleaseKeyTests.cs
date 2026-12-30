@@ -5,28 +5,17 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-/// <summary>the release key and what a signature covers</summary>
 public sealed class ReleaseKeyTests
 {
-    /// <summary>the repository's own folder</summary>
-    public static string Root()
-    {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Installer", "Setup", "SetupUpdate.cs")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
-        return root.FullName;
-    }
+    public static string Root() => Repo.Root;
 
     [Fact]
     public void Setup_and_the_update_engine_trust_the_same_release_key()
     {
-        var source = File.ReadAllText(Path.Combine(Root(), "Installer", "Setup", "SetupUpdate.cs"));
+        var source = Repo.Read("Installer", "Setup", "SetupUpdate.cs");
         var xml = Regex.Match(source, "<RSAKeyValue>.*?</RSAKeyValue>").Value;
         Assert.NotEmpty(xml);
+
         using var setup = RSA.Create();
         setup.FromXmlString(xml);
         using var engine = RSA.Create();
@@ -44,7 +33,8 @@ public sealed class ReleaseKeyTests
     public void Only_a_signature_made_with_the_release_key_verifies()
     {
         using var other = RSA.Create(2048);
-        var signature = Convert.ToBase64String(other.SignData(Release.Message("1.2.3", "ab12", 42), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        var signature = Convert.ToBase64String(
+            other.SignData(Release.Message("1.2.3", "ab12", 42), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
         Assert.True(Release.Verify(other.ExportSubjectPublicKeyInfoPem(), "1.2.3", "ab12", 42, signature));
         Assert.False(Release.Verify(Release.ReleaseKey, "1.2.3", "ab12", 42, signature));
         Assert.False(Release.Verify(Release.ReleaseKey, "1.2.3", "ab12", 42, null));

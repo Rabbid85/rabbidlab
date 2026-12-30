@@ -3,26 +3,17 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-public sealed class DomainSettingsTests : IDisposable
+public sealed class DomainSettingsTests : AppTests
 {
-    private const string Domain = "DC=amw,DC=com";
-
-    private readonly string data = Directory.CreateTempSubdirectory("rabbidlab-tests-").FullName;
+    private const string Domain = "DC=contoso,DC=com";
     private readonly FakeLdap ad = new();
-    private readonly TestApp app;
 
-    public DomainSettingsTests() => app = new TestApp(data) { Ldap = ad };
-
-    public void Dispose()
-    {
-        app.Dispose();
-        Directory.Delete(data, recursive: true);
-    }
+    public DomainSettingsTests() => App.Ldap = ad.Open;
 
     private async Task<DirectoryTools> Connect()
     {
-        var tools = app.Services.GetRequiredService<DirectoryTools>();
-        var form = new SetupForm("amw.com", "svc-existing", "right", Existing: true, null, null, Domain);
+        var tools = App.Services.GetRequiredService<DirectoryTools>();
+        var form = new SetupForm("contoso.com", "svc-existing", "right", Existing: true, null, null, Domain);
         await tools.Connect(form, "admin", CancellationToken.None);
         return tools;
     }

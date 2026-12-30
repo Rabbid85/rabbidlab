@@ -10,7 +10,7 @@ public sealed class ScanStepsTests
     [Fact]
     public void A_label_says_what_is_scanned()
     {
-        var server = Target("192.168.2.0/24", "This server");
+        var server = Target("192.0.2.0/24", "This server");
         var atlanta = Target("10.10.1.0/24", "HQ-ATL");
         var typed = Target("10.99.0.0/24");
 

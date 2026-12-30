@@ -33,10 +33,12 @@ public sealed class FakeNetProbe : INetProbe
             Pinged.Add((ip.ToString(), System.Diagnostics.Stopwatch.GetTimestamp()));
             Waits.Add(wait);
         }
+
         if (Hold is { } hold && Of(ip) is null)
         {
             await hold.Task;
         }
+
         return Of(ip) is { Pings: true } h ? (true, h.Ms, h.Ttl) : (false, (int?) null, (int?) null);
     }
 

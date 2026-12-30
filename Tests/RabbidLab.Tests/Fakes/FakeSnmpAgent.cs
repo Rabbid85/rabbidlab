@@ -6,7 +6,6 @@ using Lextm.SharpSnmpLib.Security;
 
 namespace RabbidLab.Tests;
 
-/// <summary>A fake SNMP v2c agent on localhost: answers GETs for the values it was given, to the right community only.</summary>
 internal sealed class FakeSnmpAgent : IDisposable
 {
     private readonly UdpClient udp = new(new IPEndPoint(IPAddress.Loopback, 0));
@@ -28,13 +27,18 @@ internal sealed class FakeSnmpAgent : IDisposable
                 {
                     return;
                 }
+
                 var asked = MessageFactory.ParseMessages(got.Buffer, new UserRegistry())[0];
                 if (asked.Community().ToString() != community)
                 {
                     continue; // a wrong community gets no answer, as on a real device
                 }
-                var answer = asked.Pdu().Variables.Select(v => new Variable(v.Id, values.TryGetValue(v.Id.ToString(), out var data) ? data : new NoSuchObject())).ToList();
-                var reply = new ResponseMessage(asked.RequestId(), VersionCode.V2, new OctetString(community), ErrorCode.NoError, 0, answer).ToBytes();
+
+                var answer = asked.Pdu().Variables
+                    .Select(v => new Variable(v.Id, values.TryGetValue(v.Id.ToString(), out var data) ? data : new NoSuchObject()))
+                    .ToList();
+                var reply = new ResponseMessage(asked.RequestId(), VersionCode.V2, new OctetString(community), ErrorCode.NoError, 0, answer)
+                    .ToBytes();
                 await udp.SendAsync(reply, got.RemoteEndPoint);
             }
         });

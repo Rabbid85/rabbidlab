@@ -1,6 +1,4 @@
-using System.Net.Http.Json;
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 
@@ -32,6 +30,7 @@ public sealed class BotTrapTests : BotsTestBase
         // the message every day and the name every week, neither before its time
         await Store.ChangeTraps();
         Assert.Equal(["trap new ban named"], Line.Did);
+
         Store.Change(id, bot => bot.Trap.Words.Since = bot.Trap.Words.Since.AddDays(-1));
         await Store.ChangeTraps();
         await Store.ChangeTraps();
@@ -73,6 +72,7 @@ public sealed class BotTrapTests : BotsTestBase
         await PutTrapIn(id, "new", "ban", 24);
         await Refused("Select what to change", $"/{id}/trap/change", new { what = "color" });
         Assert.Equal(["trap new ban named"], Line.Did);
+
         await Done($"/{id}/trap/change", new { what = "name" });
         Assert.Equal("trap 13 ban named", Line.Did[1]);
     }
@@ -125,6 +125,7 @@ public sealed class BotTrapTests : BotsTestBase
 
         await Done($"/{id}/trap/words", Words(null, null, isOwn: false));
         Assert.Equal(mine.Title, Store.Get(id).Trap.Title);
+
         await Done($"/{id}/trap/change", new { what = "words" });
         Assert.NotEqual(mine.Text, Store.Get(id).Trap.Text);
         Assert.DoesNotContain("banned", Store.Get(id).Trap.Text);
@@ -145,7 +146,7 @@ public sealed class BotTrapTests : BotsTestBase
     {
         var id = await AddBot();
         var members = await Read($"/{id}/members");
-        Assert.Equal("Officers", members.GetProperty("roles")[0].GetProperty("name").GetString());
+        Assert.Equal("Officers", members.GetProperty("roles")[0].Text("name"));
 
         var everyone = new { id = "everyone", name = "Everyone", role = true };
         var officers = new { id = "70", name = "Officers", role = true };

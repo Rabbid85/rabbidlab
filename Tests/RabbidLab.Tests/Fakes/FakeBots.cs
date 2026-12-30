@@ -3,14 +3,12 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>a pretend Discord with two servers, and what the bots were asked to do in them</summary>
 public sealed class FakeBotPlatform : IBotPlatform
 {
     public const string Good = "good-token";
 
     public const string Homeless = "new-bot-token-as-long-as-a-real-one-from-discord";
 
-    /// <summary>whether the new bot was added to Contoso in Discord</summary>
     public bool Joined { get; set; }
 
     public string Id => Bots.Discord;
@@ -21,7 +19,6 @@ public sealed class FakeBotPlatform : IBotPlatform
 
     public List<FakeBotLine> Opened { get; } = [];
 
-    /// <summary>why the token is refused when the bot signs in, null when it works</summary>
     public string? Refuses { get; set; }
 
     public FakeBotLine Line => Opened[^1];
@@ -51,7 +48,6 @@ public sealed class FakeBotPlatform : IBotPlatform
         Task.FromResult(new BotFound(name, servers, "https://example.com/add"));
 }
 
-/// <summary>one bot's connection to the pretend Discord</summary>
 public sealed class FakeBotLine(string token, string? refuses) : IBotLine
 {
     private const string NewChannelId = "13";
@@ -66,21 +62,16 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
 
     public bool Closed { get; private set; }
 
-    /// <summary>everything it was asked to do, in order</summary>
     public List<string> Did { get; } = [];
 
     public ConcurrentQueue<(string Channel, BotMessage Message)> Posts { get; } = new();
 
-    /// <summary>why nothing can be posted, null when it can</summary>
     public string? CannotPost { get; set; }
 
-    /// <summary>the names its new channels and the honeypot were given</summary>
     public List<string?> Names { get; } = [];
 
-    /// <summary>how the server greets people by itself</summary>
     public BotNative Greeting { get; set; } = new("10", true, true);
 
-    /// <summary>why it can't read the audit log, null when it can</summary>
     public string? NoAuditLog { get; set; }
 
     public Task Start(CancellationToken stop)

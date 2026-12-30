@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging;
 
 namespace RabbidLab.Tests;
 
-/// <summary>a TrueNAS 25.10 that knows the methods a Storage sensor asks for, the way its API docs describe them</summary>
 internal sealed class FakeTrueNas : IAsyncDisposable
 {
     public const string Key = "1-abc";
@@ -27,7 +26,7 @@ internal sealed class FakeTrueNas : IAsyncDisposable
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
             while (await Read(socket, context.RequestAborted) is { } call)
             {
-                Calls.Add(call.GetProperty("method").GetString()!);
+                Calls.Add(call.Text("method"));
                 foreach (var message in Answer(call, answers, live))
                 {
                     var bytes = Encoding.UTF8.GetBytes(message);
@@ -48,7 +47,9 @@ internal sealed class FakeTrueNas : IAsyncDisposable
         try
         {
             var part = await socket.ReceiveAsync(buffer, stop);
-            return part.MessageType == WebSocketMessageType.Close ? null : JsonSerializer.Deserialize<JsonElement>(buffer.AsSpan(0, part.Count));
+            return part.MessageType == WebSocketMessageType.Close
+                ? null
+                : JsonSerializer.Deserialize<JsonElement>(buffer.AsSpan(0, part.Count));
         }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException)
         {
@@ -58,8 +59,8 @@ internal sealed class FakeTrueNas : IAsyncDisposable
 
     private static IEnumerable<string> Answer(JsonElement call, Dictionary<string, string> answers, Dictionary<string, string> live)
     {
-        var id = call.GetProperty("id").GetInt32();
-        var method = call.GetProperty("method").GetString()!;
+        var id = call.Number("id");
+        var method = call.Text("method");
         var parameters = call.GetProperty("params");
         if (method == "auth.login_with_api_key")
         {
@@ -71,7 +72,9 @@ internal sealed class FakeTrueNas : IAsyncDisposable
             var name = parameters[0].GetString()!;
             if (live.TryGetValue(name, out var fields))
             {
-                yield return $$$"""{"jsonrpc":"2.0","method":"collection_update","params":{"msg":"added","collection":"{{{name}}}","fields":{{{fields}}}}}""";
+                yield return $$$"""
+                    {"jsonrpc":"2.0","method":"collection_update","params":{"msg":"added","collection":"{{{name}}}","fields":{{{fields}}}}}
+                    """;
             }
         }
         else if (answers.TryGetValue(method, out var answer))
@@ -80,7 +83,11 @@ internal sealed class FakeTrueNas : IAsyncDisposable
         }
         else
         {
-            yield return """{"jsonrpc":"2.0","id":ID,"error":{"code":-32001,"message":"Method call error","data":{"error":13,"reason":"Not authorized"}}}""".Replace("ID", $"{id}");
+            yield return """
+                {"jsonrpc":"2.0","id":ID,"error":{"code":-32001,"message":"Method call error","data":{"error":13,
+                "reason":"Not authorized"}}}
+                """
+                .Replace("ID", $"{id}");
         }
     }
 

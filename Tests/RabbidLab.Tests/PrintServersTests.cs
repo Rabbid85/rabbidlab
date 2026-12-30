@@ -4,13 +4,9 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Finding print servers: which computers AD says to ask, what is kept of their answers, and one merged list.</summary>
-public sealed class PrintServersTests : IDisposable
+public sealed class PrintServersTests : AppTests
 {
-    private const string Lab = "OU=Lab,DC=amw,DC=com";
-
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-prints-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
+    private const string Lab = "OU=Lab,DC=contoso,DC=com";
     private readonly FakeLdap ad = new();
     private readonly DirectoryTools tools;
     private readonly FakePrintServerProbe probe = new();
@@ -18,53 +14,62 @@ public sealed class PrintServersTests : IDisposable
 
     public PrintServersTests()
     {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-        var services = app.Services;
-        tools = new DirectoryTools(services.GetRequiredService<DataFolder>(), services.GetRequiredService<SettingsStore>(), services.GetRequiredService<Accounts>(), app.Finder, ad.Open);
+        var services = App.Services;
+        tools = new DirectoryTools(
+            services.GetRequiredService<DataFolder>(),
+            services.GetRequiredService<SettingsStore>(),
+            services.GetRequiredService<Accounts>(),
+            App.Finder,
+            ad.Open);
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         tools.Dispose();
-        app.Dispose();
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Left for the temp folder's own cleanup.
-        }
+        base.Dispose();
     }
 
     private static string FileTime(int daysAgo) => DateTime.UtcNow.AddDays(-daysAgo).ToFileTimeUtc().ToString(CultureInfo.InvariantCulture);
 
-    private void Computer(string name, string os, int seenDaysAgo = 1, bool disabled = false) =>
-        ad.Add($"CN={name},{Lab}", ("objectClass", "computer"), ("objectCategory", "computer"), ("name", name), ("dNSHostName", $"{name.ToLowerInvariant()}.amw.com"),
-            ("operatingSystem", os), ("userAccountControl", disabled ? "4098" : "4096"), ("lastLogonTimestamp", FileTime(seenDaysAgo)));
+    private void Computer(string name, string os, int seenDaysAgo = 1, bool disabled = false) => ad.Add($"CN={name},{Lab}",
+        ("objectClass", "computer"),
+        ("objectCategory", "computer"),
+        ("name", name),
+        ("dNSHostName", $"{name.ToLowerInvariant()}.contoso.com"),
+        ("operatingSystem", os),
+        ("userAccountControl", disabled ? "4098" : "4096"),
+        ("lastLogonTimestamp", FileTime(seenDaysAgo)));
 
     private static SharedPrinter Shared(string server, string name, string? driver = null, bool published = false) =>
-        new(name, server, $@"\\{server.ToLowerInvariant()}.amw.com\{name}", driver, null, null, null, published);
+        new(name, server, $@"\\{server.ToLowerInvariant()}.contoso.com\{name}", driver, null, null, null, published);
 
-    private static Task<List<AdServer>> Two() => Task.FromResult<List<AdServer>>([new("PRINT01", "print01.amw.com"), new("FILE01", "file01.amw.com")]);
+    private static Task<List<AdServer>> Two() =>
+        Task.FromResult<List<AdServer>>([new("PRINT01", "print01.contoso.com"), new("FILE01", "file01.contoso.com")]);
 
     [Fact]
     public async Task The_servers_asked_are_the_enabled_Windows_Servers_seen_lately_and_any_computer_that_published_a_printer()
     {
-        await tools.Connect(new SetupForm("amw.com", "svc-existing", "right", Existing: true, null, null, Lab), "admin", CancellationToken.None);
+        await tools.Connect(
+            new SetupForm("contoso.com", "svc-existing", "right", Existing: true, null, null, Lab),
+            "admin",
+            CancellationToken.None);
         Computer("PRINT01", "Windows Server 2022 Standard");
         Computer("OLD01", "Windows Server 2012 R2 Standard", seenDaysAgo: 200);
         Computer("OFF01", "Windows Server 2019 Standard", disabled: true);
         Computer("DESK01", "Windows 11 Pro");
         Computer("DESK02", "Windows 11 Pro");
-        ad.Add($"CN=DESK02-Label,CN=DESK02,{Lab}", ("objectClass", "printQueue"), ("objectCategory", "printQueue"), ("printerName", "Label"),
-            ("shortServerName", "DESK02"), ("serverName", "desk02.amw.com"), ("uNCName", @"\\desk02.amw.com\Label"));
+        ad.Add($"CN=DESK02-Label,CN=DESK02,{Lab}",
+            ("objectClass", "printQueue"),
+            ("objectCategory", "printQueue"),
+            ("printerName", "Label"),
+            ("shortServerName", "DESK02"),
+            ("serverName", "desk02.contoso.com"),
+            ("uNCName", @"\\desk02.contoso.com\Label"));
 
         var servers = await tools.PrintServerCandidates(CancellationToken.None);
 
         Assert.Equal(["DESK02", "PRINT01"], servers.Select(s => s.Name));
-        Assert.Equal("print01.amw.com", servers.Single(s => s.Name == "PRINT01").Host);
+        Assert.Equal("print01.contoso.com", servers.Single(s => s.Name == "PRINT01").Host);
     }
 
     [Fact]
@@ -73,7 +78,12 @@ public sealed class PrintServersTests : IDisposable
         probe.Answers["PRINT01"] = new([Shared("PRINT01", "Front-Office"), Shared("PRINT01", "Warehouse")]);
         probe.Answers["DOWN01"] = new([], "No response on port 445 (File and Printer Sharing).");
         var search = new PrintServers(probe, clock);
-        static Task<List<AdServer>> Three() => Task.FromResult<List<AdServer>>([new("PRINT01", "print01.amw.com"), new("FILE01", "file01.amw.com"), new("DOWN01", "down01.amw.com")]);
+        static Task<List<AdServer>> Three() => Task.FromResult<List<AdServer>>(
+        [
+            new("PRINT01", "print01.contoso.com"),
+            new("FILE01", "file01.contoso.com"),
+            new("DOWN01", "down01.contoso.com"),
+        ]);
 
         var scan = await search.Read(Three, again: false, CancellationToken.None);
 
@@ -112,7 +122,10 @@ public sealed class PrintServersTests : IDisposable
         await search.Read(Two, again: false, CancellationToken.None);
 
         clock.Advance(TimeSpan.FromHours(7));
-        var scan = await search.Read(() => Task.FromResult<List<AdServer>>([new("PRINT01", "print01.amw.com")]), again: false, CancellationToken.None);
+        var scan = await search.Read(
+            () => Task.FromResult<List<AdServer>>([new("PRINT01", "print01.contoso.com")]),
+            again: false,
+            CancellationToken.None);
 
         Assert.Equal(["Front-Office"], scan.Printers.Select(p => p.Name));
     }
@@ -122,10 +135,21 @@ public sealed class PrintServersTests : IDisposable
     {
         var published = new List<AdPrinter>
         {
-            new("Front-Office", "PRINT01", @"\\print01.amw.com\Front-Office", "HP Universal Printing PCL 6", "Front office", null, null),
-            new("Gone", "PRINT09", @"\\print09.amw.com\Gone", null, null, null, null),
+            new(
+                "Front-Office",
+                "PRINT01",
+                @"\\print01.contoso.com\Front-Office",
+                "HP Universal Printing PCL 6",
+                "Front office",
+                null,
+                null),
+            new("Gone", "PRINT09", @"\\print09.contoso.com\Gone", null, null, null, null),
         };
-        var found = new List<SharedPrinter> { Shared("PRINT01", "Front-Office", published: true), Shared("PRINT01", "Warehouse", "ZDesigner ZT411") };
+        var found = new List<SharedPrinter>
+        {
+            Shared("PRINT01", "Front-Office", published: true),
+            Shared("PRINT01", "Warehouse", "ZDesigner ZT411"),
+        };
 
         var rows = PrintServers.Together(published, Scan(found, "PRINT01"));
 
@@ -143,9 +167,9 @@ public sealed class PrintServersTests : IDisposable
     {
         var published = new List<AdPrinter>
         {
-            new("Front-Office", "PRINT01", @"\\print01.amw.com\Front-Office", null, null, null, null),
-            new("Old-Plotter", "PRINT01", @"\\print01.amw.com\Old-Plotter", null, null, null, "IP_10.1.2.40"),
-            new("Elsewhere", "PRINT09", @"\\print09.amw.com\Elsewhere", null, null, null, null),
+            new("Front-Office", "PRINT01", @"\\print01.contoso.com\Front-Office", null, null, null, null),
+            new("Old-Plotter", "PRINT01", @"\\print01.contoso.com\Old-Plotter", null, null, null, "IP_10.1.2.40"),
+            new("Elsewhere", "PRINT09", @"\\print09.contoso.com\Elsewhere", null, null, null, null),
         };
         var found = new List<SharedPrinter>
         {
@@ -158,13 +182,22 @@ public sealed class PrintServersTests : IDisposable
 
         Assert.Equal(["The queue reports: Offline."], rows["Front-Office"].Problems);
         Assert.Equal(4, rows["Front-Office"].Jobs);
+
         // The second queue at one address, and the one printer its server left out of Active Directory.
-        Assert.Equal(["Same IP address as Front-Office on PRINT01. This is likely one printer shared twice.",
-            "Shared but not published in Active Directory, so it does not appear when users search for printers."], rows["Front-Office-Colour"].Problems);
+        Assert.Equal(
+            [
+                "Same IP address as Front-Office on PRINT01. This is likely one printer shared twice.",
+                "Shared but not published in Active Directory, so it does not appear when users search for printers.",
+            ],
+            rows["Front-Office-Colour"].Problems);
+
         // PRINT02 lists nothing in Active Directory at all: not listing is how it's run, not a problem.
         Assert.Empty(rows["Lab"].Problems);
+
         // PRINT01 answered and doesn't share it any more; PRINT09 wasn't asked, so nothing is said.
-        Assert.Equal(["Published in Active Directory, but PRINT01 no longer shares it. The directory listing is stale."], rows["Old-Plotter"].Problems);
+        Assert.Equal(
+            ["Published in Active Directory, but PRINT01 no longer shares it. The directory listing is stale."],
+            rows["Old-Plotter"].Problems);
         Assert.Equal("10.1.2.40", rows["Old-Plotter"].Ip);
         Assert.Empty(rows["Elsewhere"].Problems);
     }
@@ -172,10 +205,10 @@ public sealed class PrintServersTests : IDisposable
     [Theory]
     [InlineData("IP_10.1.2.30", "10.1.2.30")]
     [InlineData("10.1.2.30_1", "10.1.2.30")]
-    [InlineData("192.168.003.020", "192.168.3.20")]
+    [InlineData("198.051.100.020", "198.51.100.20")]
     [InlineData("WSD-6d91f834-df0c-4210-b724-4409dea449c5", null)]
     [InlineData("IP_999.1.2.3", null)]
-    [InlineData("printer7.amw.com", null)]
+    [InlineData("printer7.contoso.com", null)]
     [InlineData(null, null)]
     public void A_printers_address_is_read_from_its_ports_name(string? port, string? ip) => Assert.Equal(ip, PrintServers.IpIn(port));
 
@@ -190,7 +223,6 @@ public sealed class PrintServersTests : IDisposable
     public void A_queues_status_is_said_only_when_something_is_wrong(uint status, uint attributes, string? text) =>
         Assert.Equal(text, PrintServers.QueueStatus(status, attributes));
 
-    /// <summary>The real Windows calls, against this computer only: its spooler lists its printers (a struct read wrong would give junk names) and its shares can be listed. Nothing on the network is contacted.</summary>
     [Fact]
     public void The_Windows_calls_read_this_computers_own_printers_and_shares()
     {
@@ -198,6 +230,7 @@ public sealed class PrintServersTests : IDisposable
         {
             return;
         }
+
         var here = new AdServer(Environment.MachineName, Environment.MachineName);
         List<SharedPrinter> printers;
         try
@@ -208,12 +241,14 @@ public sealed class PrintServersTests : IDisposable
         {
             return; // the spooler is stopped here: nothing to read
         }
-        Assert.All(printers, p =>
+
+        Assert.All(printers, printer =>
         {
-            Assert.False(string.IsNullOrWhiteSpace(p.Name));
-            Assert.DoesNotContain('\0', p.Name);
-            Assert.False(p.Name.StartsWith(@"\\", StringComparison.Ordinal));
+            Assert.False(string.IsNullOrWhiteSpace(printer.Name));
+            Assert.DoesNotContain('\0', printer.Name);
+            Assert.False(printer.Name.StartsWith(@"\\", StringComparison.Ordinal));
         });
+
         try
         {
             Assert.All(WindowsPrintServerProbe.PrintShares(Environment.MachineName), s => Assert.False(string.IsNullOrWhiteSpace(s.Name)));

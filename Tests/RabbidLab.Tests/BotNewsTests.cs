@@ -1,6 +1,4 @@
-using System.Net.Http.Json;
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 
@@ -32,20 +30,27 @@ public sealed class BotNewsTests : BotsTestBase
     public async Task What_the_bot_does_is_posted_in_the_channel_picked_for_it()
     {
         var id = await AddBot();
-        Store.Wrote(id, "Anthony", "Rules changed");
+        Store.Wrote(id, "Avery", "Rules changed");
+
+        // news goes out in order, so once this one is posted the change above had no channel to go to
+        await Done($"/{id}/tell", Told(Bots.Broken, "10"));
+        Store.Failed(id, "Could not ban Taylor", "No access.");
+        await Until(() => !Line.Posts.IsEmpty);
+        Assert.Equal("Could not ban Taylor", Line.Posts.Single().Message.Title);
 
         await Done($"/{id}/tell", Told(Bots.Own, "11"));
         Assert.Equal(6, Store.Get(id).Tell.Count);
-        await Until(() => Line.Posts.Count == 1);
-        var (channel, message) = Line.Posts.First();
+
+        await Until(() => Line.Posts.Count == 2);
+        var (channel, message) = Line.Posts.Last();
         Assert.Equal("11", channel);
         Assert.Equal("Everything the bot does: posted in #alerts", message.Title);
 
         await Done($"/{id}/tell", Told(Bots.Edited, "10"));
         var banned = DiscordLine.OfModeration("Taylor", "was banned", "Sam", "Spam links", "bad");
         Store.Wrote(id, "Sam", "Banned Taylor: Spam links", banned);
-        await Until(() => Line.Posts.Count == 3);
-        Assert.Equal(["11", "10", "11"], Line.Posts.Select(post => post.Channel));
+        await Until(() => Line.Posts.Count == 4);
+        Assert.Equal(["10", "11", "10", "11"], Line.Posts.Select(post => post.Channel));
         Assert.Equal(new BotMessage("Taylor was banned", "By Sam. Reason: Spam links", "bad"), Line.Posts.Last().Message);
         Assert.Equal("Banned Taylor: Spam links", Store.Get(id).Log[0].Text);
     }
@@ -61,6 +66,7 @@ public sealed class BotNewsTests : BotsTestBase
 
         await Done(tell, Told(Bots.Broken, Bots.NewChannel));
         Assert.Equal("13", Store.Get(id).Tell[Bots.Broken]);
+
         await Done(tell, Told(Bots.Own, ""));
         Assert.Empty(Store.Get(id).Tell);
     }
@@ -70,7 +76,7 @@ public sealed class BotNewsTests : BotsTestBase
     {
         var id = await AddBot(new Dictionary<string, string> { [Bots.Edited] = "10" });
         Line.Online = false;
-        Store.Wrote(id, "Anthony", "Bot restarted");
+        Store.Wrote(id, "Avery", "Bot restarted");
         await Task.Delay(200);
         Assert.Empty(Line.Posts);
 
@@ -89,7 +95,7 @@ public sealed class BotNewsTests : BotsTestBase
             [Bots.Edited] = "11",
         });
         Line.CannotPost = "That channel no longer exists.";
-        Store.Wrote(id, "Anthony", "Rules changed");
+        Store.Wrote(id, "Avery", "Rules changed");
         await Until(() => Store.Get(id).Log.Count == 3);
         await Store.Tell(Nightly);
         await Until(() => Store.Get(id).Log.Count == 5);

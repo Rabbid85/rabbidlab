@@ -1,45 +1,45 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The lab's own look: what a name, icon and accent may be, and how an empty one puts Rabbid Lab's own back.</summary>
-public sealed class BrandTests
+public sealed class BrandTests : AppTests
 {
     private static readonly string Png = "data:image/png;base64," + Convert.ToBase64String([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);
 
     [Fact]
     public void A_name_icon_and_accent_that_fit_are_saved_and_empty_ones_clear()
     {
-        var s = new ConsoleSettings();
+        var settings = new ConsoleSettings();
 
-        Assert.Null(Brand.Problem(new BrandForm("  Wiles Lab  ", Png, "#3d7fe6")));
-        Brand.Apply(s, new BrandForm("  Wiles Lab  ", Png, "#3d7fe6"));
-        var set = (s.LabName, s.LabIcon, s.Accent);
-        Brand.Apply(s, new BrandForm(null, "", null));
-        var iconGone = (s.LabName, s.LabIcon, s.Accent);
-        Brand.Apply(s, new BrandForm("", null, ""));
+        Assert.Null(Brand.Problem(new BrandForm("  North Lab  ", Png, "#3d7fe6")));
 
-        Assert.Equal(("Wiles Lab", Png, "#3D7FE6"), set);
-        Assert.Equal(("Wiles Lab", (string?) null, "#3D7FE6"), iconGone);
-        Assert.Null(s.LabName);
-        Assert.Null(s.Accent);
+        Brand.Apply(settings, new BrandForm("  North Lab  ", Png, "#3d7fe6"));
+        var set = (settings.LabName, settings.LabIcon, settings.Accent);
+        Brand.Apply(settings, new BrandForm(null, "", null));
+        var iconGone = (settings.LabName, settings.LabIcon, settings.Accent);
+        Brand.Apply(settings, new BrandForm("", null, ""));
+
+        Assert.Equal(("North Lab", Png, "#3D7FE6"), set);
+        Assert.Equal(("North Lab", (string?) null, "#3D7FE6"), iconGone);
+        Assert.Null(settings.LabName);
+        Assert.Null(settings.Accent);
     }
 
     [Fact]
     public void The_name_on_peoples_computers_is_saved_apart_from_the_lab_name_and_an_empty_one_clears()
     {
-        var s = new ConsoleSettings { LabName = "Wiles Lab" };
+        var settings = new ConsoleSettings { LabName = "North Lab" };
 
         Assert.Null(Brand.Problem(new BrandForm(null, null, null, ClientName: "  Contoso  ")));
-        Brand.Apply(s, new BrandForm(null, null, null, ClientName: "  Contoso  "));
-        var set = (s.LabName, s.ClientName, JsonSerializer.SerializeToElement(Brand.Read(s)).GetProperty("clientName").GetString());
-        Brand.Apply(s, new BrandForm(null, null, null, ClientName: ""));
 
-        Assert.Equal(("Wiles Lab", "Contoso", "Contoso"), set);
-        Assert.Null(s.ClientName);
+        Brand.Apply(settings, new BrandForm(null, null, null, ClientName: "  Contoso  "));
+        var set = (settings.LabName, settings.ClientName, JsonSerializer.SerializeToElement(Brand.Read(settings)).Text("clientName"));
+        Brand.Apply(settings, new BrandForm(null, null, null, ClientName: ""));
+
+        Assert.Equal(("North Lab", "Contoso", "Contoso"), set);
+        Assert.Null(settings.ClientName);
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, ClientName: "A name far too long for every computer in the place")));
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, ClientName: "Two\nlines")));
     }
@@ -57,15 +57,16 @@ public sealed class BrandTests
     [Fact]
     public void A_tagline_keeps_its_tags_and_an_empty_one_puts_Lab_console_back()
     {
-        var s = new ConsoleSettings();
+        var settings = new ConsoleSettings();
 
         Assert.Null(Brand.Problem(new BrandForm(null, null, null, "  {name} on {hostname} · {role}  ")));
-        Brand.Apply(s, new BrandForm(null, null, null, "  {name} on {hostname} · {role}  "));
-        var set = s.LabTagline;
-        Brand.Apply(s, new BrandForm(null, null, null, ""));
+
+        Brand.Apply(settings, new BrandForm(null, null, null, "  {name} on {hostname} · {role}  "));
+        var set = settings.LabTagline;
+        Brand.Apply(settings, new BrandForm(null, null, null, ""));
 
         Assert.Equal("{name} on {hostname} · {role}", set);
-        Assert.Null(s.LabTagline);
+        Assert.Null(settings.LabTagline);
     }
 
     [Theory]
@@ -79,16 +80,17 @@ public sealed class BrandTests
     [Fact]
     public void The_sign_in_background_is_saved_and_an_empty_one_puts_squares_back()
     {
-        var s = new ConsoleSettings();
-        string Look() => JsonSerializer.SerializeToElement(Brand.Read(s)).GetProperty("background").GetString()!;
+        var settings = new ConsoleSettings();
+        string Look() => JsonSerializer.SerializeToElement(Brand.Read(settings)).Text("background");
 
         var fresh = Look();
         Assert.Null(Brand.Problem(new BrandForm(null, null, null, Background: "bubbles")));
-        Brand.Apply(s, new BrandForm(null, null, null, Background: "bubbles"));
+
+        Brand.Apply(settings, new BrandForm(null, null, null, Background: "bubbles"));
         var set = Look();
-        Brand.Apply(s, new BrandForm("Wiles Lab", null, null)); // another change leaves it be
+        Brand.Apply(settings, new BrandForm("North Lab", null, null));
         var kept = Look();
-        Brand.Apply(s, new BrandForm(null, null, null, Background: ""));
+        Brand.Apply(settings, new BrandForm(null, null, null, Background: ""));
 
         Assert.Equal("squares", fresh);
         Assert.Equal("bubbles", set);
@@ -99,9 +101,9 @@ public sealed class BrandTests
     [Fact]
     public void A_background_picked_before_it_left_the_list_shows_as_squares()
     {
-        var s = new ConsoleSettings { SignInBackground = "rain" }; // Data rain, gone in 1.1.302
+        var settings = new ConsoleSettings { SignInBackground = "rain" };
 
-        Assert.Equal("squares", JsonSerializer.SerializeToElement(Brand.Read(s)).GetProperty("background").GetString());
+        Assert.Equal("squares", JsonSerializer.SerializeToElement(Brand.Read(settings)).Text("background"));
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Background: "rain")));
     }
 
@@ -115,58 +117,46 @@ public sealed class BrandTests
     [Fact]
     public async Task The_look_is_still_there_after_a_restart_such_as_an_update_and_the_sign_in_page_is_given_it()
     {
-        var data = Path.Combine(Path.GetTempPath(), "rabbidlab-brand-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(data);
-        try
-        {
-            using (var first = new TestApp(data))
-            {
-                var client = await first.SignedIn();
-                var saved = await client.PostAsJsonAsync("/api/brand", new { accent = "#1FA3A8" });
-                await client.PostAsJsonAsync("/api/brand", new { name = "Wiles Lab" });
-                await client.PostAsJsonAsync("/api/update/settings", new { automatic = false }); // another setting saved after it
-                Assert.True(saved.IsSuccessStatusCode);
-            }
-            using var second = new TestApp(data); // the same data folder, as after an update
-            var signedIn = await (await second.SignedIn()).GetFromJsonAsync<JsonElement>("/api/brand");
-            var signInPage = await second.Page().GetFromJsonAsync<JsonElement>("/api/signin");
+        var admin = await App.SignedIn();
+        await admin.PostAsJsonAsync("/api/brand", new { accent = "#1FA3A8" }).Ok();
+        await admin.PostAsJsonAsync("/api/brand", new { name = "North Lab" }).Ok();
+        await admin.PostAsJsonAsync("/api/update/settings", new { automatic = false }).Ok();
 
-            Assert.Equal("#1FA3A8", signedIn.GetProperty("accent").GetString());
-            Assert.Equal("Wiles Lab", signedIn.GetProperty("name").GetString());
-            Assert.Equal("#1FA3A8", signInPage.GetProperty("brand").GetProperty("accent").GetString());
-            Assert.False(second.Services.GetRequiredService<SettingsStore>().Current.AutomaticUpdates);
-        }
-        finally
-        {
-            try { Directory.Delete(data, true); } catch (IOException) { }
-        }
+        Restart();
+        var signedIn = await (await App.SignedIn()).GetJson("/api/brand");
+        var signInPage = await App.Page().GetJson("/api/signin");
+
+        Assert.Equal("#1FA3A8", signedIn.Text("accent"));
+        Assert.Equal("North Lab", signedIn.Text("name"));
+        Assert.Equal("#1FA3A8", signInPage.GetProperty("brand").Text("accent"));
+        Assert.False(App.Services.GetRequiredService<SettingsStore>().Current.AutomaticUpdates);
     }
 
     [Fact]
     public void An_icon_over_256_KB_is_refused()
     {
-        var big = "data:image/png;base64," + Convert.ToBase64String(new byte[Brand.IconBytes + 1]);
+        Assert.Null(Brand.Problem(IconOf(256 * 1024)));
+        Assert.Contains("256 KB", Brand.Problem(IconOf((256 * 1024) + 1)));
 
-        Assert.NotNull(Brand.Problem(new BrandForm(null, big, null)));
+        static BrandForm IconOf(int bytes) => new(null, "data:image/png;base64," + Convert.ToBase64String(new byte[bytes]), null);
     }
 
     [Fact]
-    public void The_sign_in_card_starts_as_the_owner_picked_it_and_its_settings_are_saved()
+    public void The_sign_in_card_starts_whole_and_its_settings_are_saved()
     {
-        var s = new ConsoleSettings();
-        var start = JsonSerializer.SerializeToElement(Brand.Read(s));
-        var quotes = new[] { new SignInQuote("  Ship it.  ", "  Anthony  "), new SignInQuote("Change one thing at a time.", " ") };
+        var settings = new ConsoleSettings();
+        var start = JsonSerializer.SerializeToElement(Brand.Read(settings));
+        var quotes = new[] { new SignInQuote("  Ship it.  ", "  Avery  "), new SignInQuote("Change one thing at a time.", " ") };
         var form = new BrandForm(null, null, null, Card: "open", Size: "largest", Quote: "day", QuoteKind: "own", Quotes: quotes);
 
         Assert.Null(Brand.Problem(form));
-        Brand.Apply(s, form);
-        var after = JsonSerializer.SerializeToElement(Brand.Read(s));
 
-        Assert.Equal(("whole", "larger", "visit", "motivational"), (start.GetProperty("card").GetString(),
-            start.GetProperty("size").GetString(), start.GetProperty("quote").GetString(), start.GetProperty("quoteKind").GetString()));
-        Assert.Equal(("open", "largest", "day", "own"), (after.GetProperty("card").GetString(),
-            after.GetProperty("size").GetString(), after.GetProperty("quote").GetString(), after.GetProperty("quoteKind").GetString()));
-        Assert.Equal([new SignInQuote("Ship it.", "Anthony"), new SignInQuote("Change one thing at a time.", null)], s.SignInQuotes);
+        Brand.Apply(settings, form);
+        var after = JsonSerializer.SerializeToElement(Brand.Read(settings));
+
+        Assert.Equal(("whole", "larger", "visit", "motivational"), Card(start));
+        Assert.Equal(("open", "largest", "day", "own"), Card(after));
+        Assert.Equal([new SignInQuote("Ship it.", "Avery"), new SignInQuote("Change one thing at a time.", null)], settings.SignInQuotes);
     }
 
     [Fact]
@@ -174,7 +164,7 @@ public sealed class BrandTests
     {
         var read = JsonSerializer.SerializeToElement(Brand.Read(new ConsoleSettings { SignInCard = "split" }));
 
-        Assert.Equal("whole", read.GetProperty("card").GetString());
+        Assert.Equal("whole", read.Text("card"));
     }
 
     [Fact]
@@ -185,24 +175,30 @@ public sealed class BrandTests
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Quote: "hourly")));
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, QuoteKind: "sad")));
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Quotes: [new SignInQuote("Two\nlines", null)])));
-        Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Quotes: [new SignInQuote(new string('a', Brand.QuoteLength + 1), null)])));
-        Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Quotes: Enumerable.Repeat(new SignInQuote("Hi.", null), Brand.QuoteCount + 1).ToList())));
+        Assert.NotNull(
+            Brand.Problem(new BrandForm(null, null, null, Quotes: [new SignInQuote(new string('a', Brand.QuoteLength + 1), null)])));
+        Assert.NotNull(Brand.Problem(
+            new BrandForm(null, null, null, Quotes: Enumerable.Repeat(new SignInQuote("Hi.", null), Brand.QuoteCount + 1).ToList())));
     }
 
     [Fact]
     public void The_labs_look_is_kept_as_sent_and_an_empty_one_clears_it()
     {
-        var s = new ConsoleSettings();
+        var settings = new ConsoleSettings();
         var look = JsonSerializer.SerializeToElement(new { theme = "slate", toast = new { type = "deck" } });
 
         Assert.Null(Brand.Problem(new BrandForm(null, null, null, Look: look)));
-        Brand.Apply(s, new BrandForm(null, null, null, Look: look));
-        var kept = JsonSerializer.SerializeToElement(Brand.Read(s)).GetProperty("look");
-        Brand.Apply(s, new BrandForm(null, null, null, Look: JsonSerializer.SerializeToElement(new { })));
 
-        Assert.Equal("slate", kept.GetProperty("theme").GetString());
-        Assert.Equal("deck", kept.GetProperty("toast").GetProperty("type").GetString());
-        Assert.Null(s.LabLook);
+        Brand.Apply(settings, new BrandForm(null, null, null, Look: look));
+        var kept = JsonSerializer.SerializeToElement(Brand.Read(settings)).GetProperty("look");
+        Brand.Apply(settings, new BrandForm(null, null, null, Look: JsonSerializer.SerializeToElement(new { })));
+
+        Assert.Equal("slate", kept.Text("theme"));
+        Assert.Equal("deck", kept.GetProperty("toast").Text("type"));
+        Assert.Null(settings.LabLook);
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Look: JsonSerializer.SerializeToElement("not an object"))));
     }
+
+    private static (string Card, string Size, string Quote, string Kind) Card(JsonElement brand) =>
+        (brand.Text("card"), brand.Text("size"), brand.Text("quote"), brand.Text("quoteKind"));
 }

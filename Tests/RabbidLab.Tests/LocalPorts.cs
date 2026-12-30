@@ -21,6 +21,7 @@ internal static class LocalPorts
                 {
                     port = ((IPEndPoint) bound.LocalEndPoint!).Port;
                 }
+
                 var here = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
                 here.Bind(new IPEndPoint(IPAddress.Loopback, port));
                 return here;

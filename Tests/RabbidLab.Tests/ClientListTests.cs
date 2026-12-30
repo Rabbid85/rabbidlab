@@ -3,23 +3,13 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-public sealed class ClientListTests : IDisposable
+public sealed class ClientListTests : AppTests
 {
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-clientlist-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
     private readonly Clients clients;
 
     public ClientListTests()
     {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-        clients = app.Services.GetRequiredService<Clients>();
-    }
-
-    public void Dispose()
-    {
-        app.Dispose();
-        Directory.Delete(data, recursive: true);
+        clients = App.Services.GetRequiredService<Clients>();
     }
 
     [Fact]

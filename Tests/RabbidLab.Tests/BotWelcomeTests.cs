@@ -1,6 +1,5 @@
 using Discord;
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 
@@ -17,6 +16,7 @@ public sealed class BotWelcomeTests : BotsTestBase
         await TurnOn(id, Bots.WelcomeFeature);
 
         Assert.Equal(greeting, Line.Greeting);
+
         var welcome = Store.Get(id).Welcome;
         Assert.Equal("11", welcome.Channel);
         Assert.Equal(BotWelcome.Admins, welcome.Typers);
@@ -25,7 +25,7 @@ public sealed class BotWelcomeTests : BotsTestBase
         Assert.DoesNotContain(BotWelcome.Kinds, kind => DiscordLine.Greets(Store.Get(id), kind));
 
         var seen = await Read($"/{id}");
-        Assert.Equal(4, seen.GetProperty("welcome").GetProperty("members").GetInt32());
+        Assert.Equal(4, seen.GetProperty("welcome").Number("members"));
     }
 
     [Fact]
@@ -44,6 +44,7 @@ public sealed class BotWelcomeTests : BotsTestBase
         await TurnOff(id, Bots.WelcomeFeature);
         Assert.True(Line.Greeting.Joins);
         Assert.False(DiscordLine.Greets(Store.Get(id), BotWelcome.Join));
+
         await TurnOn(id, Bots.WelcomeFeature);
         Assert.False(Line.Greeting.Joins);
 
@@ -51,8 +52,10 @@ public sealed class BotWelcomeTests : BotsTestBase
         await Done(join, new { on = true, by = "discord", channel = "11" });
         Assert.Equal(new BotNative("10", true, true), Line.Greeting);
         Assert.Null(Store.Get(id).Welcome.Of(BotWelcome.Join).Channel);
+
         await Done($"/{id}/welcome", new { channel = "11" });
         Assert.Equal(new BotNative("11", true, true), Line.Greeting);
+
         await Done(join, new { on = false, by = "discord" });
         Assert.Equal(new BotNative("11", false, true), Line.Greeting);
     }
@@ -88,6 +91,7 @@ public sealed class BotWelcomeTests : BotsTestBase
         await Refused("who can type", welcome, new { typers = "nobody" });
         await Done(welcome, new { typers = "admins" });
         Assert.Contains("typers 10 admins", Line.Did);
+
         await Done(welcome, new { channel = "new" });
         Assert.Equal("13", Store.Get(id).Welcome.Channel);
         Assert.Equal(BotWelcome.Admins, Store.Get(id).Welcome.Typers);

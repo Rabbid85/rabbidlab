@@ -23,7 +23,7 @@ public sealed partial class ScriptNamesTests
     [Fact]
     public void Scripts_only_call_functions_that_are_there()
     {
-        var folder = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets");
+        var folder = Repo.Assets;
         var missing = new List<string>();
         foreach (var file in Directory.GetFiles(folder, "*.js"))
         {
@@ -53,7 +53,8 @@ public sealed partial class ScriptNamesTests
     private static partial Regex Calls();
 
     // function x, const x, get x, , x =, x => and methods
-    [GeneratedRegex(@"(?:\b(?:function\s*\*?|const|let|var|class|get)\s+|,\s*(?=[\w$]+\s*=)|(?=[\w$]+\s*=>)|^\s*(?:async\s+)?(?=[\w$]+\([^)]*\)\s*\{))([\w$]+)",
+    [GeneratedRegex(
+        @"(?:\b(?:function\s*\*?|const|let|var|class|get)\s+|,\s*(?=[\w$]+\s*=)|(?=[\w$]+\s*=>)|^\s*(?:async\s+)?(?=[\w$]+\([^)]*\)\s*\{))([\w$]+)",
         RegexOptions.Multiline)]
     private static partial Regex Names();
 

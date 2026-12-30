@@ -1,33 +1,16 @@
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
 /// <summary>jobs on the nights the clocks change, and days of the month nobody can run on</summary>
-public sealed class JobTimesTests : IDisposable
+public sealed class JobTimesTests : FolderTests
 {
     // 2:00 AM becomes 3:00 AM on March 14, and 1:00 AM again on November 7
     private static readonly DateTimeOffset ClocksForward = new(2027, 3, 14, 7, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset ClocksBack = new(2027, 11, 7, 6, 0, 0, TimeSpan.Zero);
 
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-jobtimes-" + Guid.NewGuid().ToString("N"));
     private readonly NewYorkClock clock = new();
-
-    public JobTimesTests() => Directory.CreateDirectory(data);
-
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // windows cleans temp up
-        }
-    }
 
     [Theory]
     [InlineData(JobSchedule.Once, "02:30")]
@@ -66,12 +49,7 @@ public sealed class JobTimesTests : IDisposable
 
     private int RunsBetween(DateTimeOffset from, DateTimeOffset until, string when, string? at, string? date)
     {
-        using var app = new TestApp(data);
-        using var inNewYork = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(clock);
-        }));
+        using var app = new TestApp(Data) { MoreSwaps = services => services.Swap<TimeProvider>(clock) };
         clock.Now = from;
         var form = new JobForm
         {
@@ -82,17 +60,17 @@ public sealed class JobTimesTests : IDisposable
             At = at,
             Date = date,
         };
-        var (job, problem) = inNewYork.Services.GetRequiredService<Jobs>().Save(form, "tester");
+        var (job, problem) = app.Services.GetRequiredService<Jobs>().Save(form, "tester");
         Assert.Null(problem);
 
         // twice a minute, same as the worker
-        var runner = inNewYork.Services.GetRequiredService<JobRunner>();
+        var runner = app.Services.GetRequiredService<JobRunner>();
         for (; clock.Now < until; clock.Now += TimeSpan.FromSeconds(30))
         {
             runner.Tick();
         }
 
-        return inNewYork.Services.GetRequiredService<Jobs>().Find(job!.Id)!.Runs;
+        return app.Services.GetRequiredService<Jobs>().Find(job!.Id)!.Runs;
     }
 
     private sealed class NewYorkClock : TimeProvider

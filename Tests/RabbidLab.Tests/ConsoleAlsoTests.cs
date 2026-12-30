@@ -1,11 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
@@ -15,24 +12,9 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The console on a second HTTPS port (443 in production): when it listens, with which certificate, and who can turn it on.</summary>
-public sealed class ConsoleAlsoTests : IDisposable
+public sealed class ConsoleAlsoTests : FolderTests
 {
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-also-" + Guid.NewGuid().ToString("N"));
-
-    public ConsoleAlsoTests() => Directory.CreateDirectory(data);
-
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Left for the temp folder's own cleanup.
-        }
-    }
+    public ConsoleAlsoTests() => Directory.CreateDirectory(Data);
 
     // A port nothing has right now.
     private static int FreePort()
@@ -48,7 +30,7 @@ public sealed class ConsoleAlsoTests : IDisposable
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=Rabbid Lab test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
-        var pfx = Path.Combine(data, "console.pfx");
+        var pfx = Path.Combine(Data, "console.pfx");
         File.WriteAllBytes(pfx, cert.Export(X509ContentType.Pfx, "test"));
         var builder = WebApplication.CreateBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -69,6 +51,7 @@ public sealed class ConsoleAlsoTests : IDisposable
         {
             return;
         }
+
         var (main, second) = (FreePort(), FreePort());
         var builder = Console(main);
         var also = builder.PlanAlso(() => true, second);
@@ -88,6 +71,7 @@ public sealed class ConsoleAlsoTests : IDisposable
         Assert.Equal(main.ToString(), first);
         Assert.Equal(second.ToString(), other);
         Assert.Equal(2, listening.Count);
+
         await app.StopAsync();
     }
 
@@ -98,8 +82,13 @@ public sealed class ConsoleAlsoTests : IDisposable
         {
             return;
         }
+
         var main = FreePort();
-        using var theirs = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp) { DualMode = true, ExclusiveAddressUse = true };
+        using var theirs = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp)
+        {
+            DualMode = true,
+            ExclusiveAddressUse = true,
+        };
         theirs.Bind(new IPEndPoint(IPAddress.IPv6Any, 0));
         var taken = ((IPEndPoint) theirs.LocalEndPoint!).Port;
         var builder = Console(main);
@@ -113,6 +102,7 @@ public sealed class ConsoleAlsoTests : IDisposable
 
         Assert.True(also is { Wanted: true, Listening: false, Taken: true });
         Assert.Equal("here", await http.GetStringAsync($"https://127.0.0.1:{main}/where"));
+
         await app.StopAsync();
     }
 
@@ -123,6 +113,7 @@ public sealed class ConsoleAlsoTests : IDisposable
         {
             return;
         }
+
         var asked = false;
         var off = Console(FreePort()).PlanAlso(() => false, FreePort());
         var plain = WebApplication.CreateBuilder().PlanAlso(() => asked = true); // no console.json: not Setup's HTTPS console
@@ -138,19 +129,19 @@ public sealed class ConsoleAlsoTests : IDisposable
     [Fact]
     public async Task Turning_it_on_takes_the_console_address_permission_and_an_installed_HTTPS_console()
     {
-        using var app = new TestApp(data);
+        using var app = new TestApp(Data);
         var admin = await app.SignedIn();
-        (await admin.PostAsJsonAsync("/api/accounts", new { username = "nobody1", password = "user password" })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync("/api/accounts", new { username = "nobody1", password = "user password" }).Ok();
         var user = app.Page();
-        (await user.PostAsJsonAsync("/api/signin", new { username = "nobody1", password = "user password" })).EnsureSuccessStatusCode();
+        await user.PostAsJsonAsync("/api/signin", new { username = "nobody1", password = "user password" }).Ok();
 
         var refused = await user.PostAsJsonAsync("/api/console/443", new { on = true });
         var notHere = await admin.PostAsJsonAsync("/api/console/443", new { on = true }); // the test console is plain HTTP, not Setup's
-        var report = await admin.GetFromJsonAsync<JsonElement>("/api/console");
+        var report = await admin.GetJson("/api/console");
 
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, notHere.StatusCode);
-        Assert.False(report.GetProperty("also").GetProperty("can").GetBoolean());
+        Assert.False(report.GetProperty("also").Is("can"));
         Assert.Empty(app.AlsoPort.Asked);
     }
 }

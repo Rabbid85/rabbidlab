@@ -5,54 +5,52 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The service account with its two kinds: a domain admin created or adopted, the sign-in test, behaviour while its sign-in fails, the repairs, and the password Rabbid Lab rotates. All against FakeLdap.</summary>
-public sealed class ServiceAccountTests : IDisposable
+public sealed class ServiceAccountTests : AppTests
 {
-    private const string Lab = "OU=Lab,DC=amw,DC=com";
-    private const string Admins = "CN=Domain Admins,OU=Other,DC=amw,DC=com";
+    private const string Lab = "OU=Lab,DC=contoso,DC=com";
+    private const string Admins = "CN=Domain Admins,OU=Other,DC=contoso,DC=com";
     private static readonly CancellationToken None = CancellationToken.None;
-
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-svc-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
     private readonly FakeLdap ad = new() { ChainIsMemberOf = true };
     private readonly DirectoryTools tools;
 
     public ServiceAccountTests()
     {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-        var services = app.Services;
-        tools = new DirectoryTools(services.GetRequiredService<DataFolder>(), services.GetRequiredService<SettingsStore>(), services.GetRequiredService<Accounts>(), app.Finder, ad.Open);
+        var services = App.Services;
+        tools = new DirectoryTools(
+            services.GetRequiredService<DataFolder>(),
+            services.GetRequiredService<SettingsStore>(),
+            services.GetRequiredService<Accounts>(),
+            App.Finder,
+            ad.Open);
+
         // The domain's own SID (S-1-5-21-1-2-3), and Domain Admins under it with RID 512.
-        Row("DC=amw,DC=com").Values["objectSid"] = [new byte[] { 1, 4, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0 }];
+        Row("DC=contoso,DC=com").Values["objectSid"] =
+        [new byte[] { 1, 4, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0 }];
         ad.Add(Admins, ("objectClass", "group"), ("objectCategory", "group"), ("cn", "Domain Admins"), ("sAMAccountName", "Domain Admins"),
             ("objectSid", new byte[] { 1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 2, 0, 0 }));
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         tools.Dispose();
-        app.Dispose();
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Left for the temp folder's own cleanup.
-        }
+        base.Dispose();
     }
 
     private FakeLdap.Item Row(string dn) => ad.Rows.First(r => string.Equals(r.Dn, dn, StringComparison.OrdinalIgnoreCase));
 
-    private FakeLdap.Item Account(string sam) => ad.Rows.First(r => r.Values.TryGetValue("sAMAccountName", out var v) && (string) v[0] == sam);
+    private FakeLdap.Item Account(string sam) =>
+        ad.Rows.First(r => r.Values.TryGetValue("sAMAccountName", out var v) && (string) v[0] == sam);
 
     private void MakeAdmin(string sam) => Account(sam).Values["memberOf"] = [Admins];
 
-    private static SetupForm Form(string username, bool existing, string? kind = null, string? account = null, string? scope = null, string password = "right") =>
-        new("amw.com", username, password, existing, account, Lab, scope, kind);
+    private static SetupForm Form(
+        string username,
+        bool existing,
+        string? kind = null,
+        string? account = null,
+        string? scope = null,
+        string password = "right") => new("contoso.com", username, password, existing, account, Lab, scope, kind);
 
-    /// <summary>Set up with an account it was given, limited to the Lab OU, on a server that can read the domain as itself.</summary>
     private async Task Given()
     {
         await tools.Connect(Form("svc-existing", existing: true, scope: Lab), "admin", None);
@@ -62,15 +60,15 @@ public sealed class ServiceAccountTests : IDisposable
     [Fact]
     public async Task Test_sign_in_says_who_signed_in_and_whether_they_are_a_domain_admin_and_changes_nothing()
     {
-        ad.Who = @"u:AMW\awiles";
-        MakeAdmin("awiles");
+        ad.Who = @"u:CONTOSO\acole";
+        MakeAdmin("acole");
 
-        var admin = await tools.TestSignIn(Form("awiles", existing: false), None);
-        ad.Who = @"u:AMW\jreyes";
+        var admin = await tools.TestSignIn(Form("acole", existing: false), None);
+        ad.Who = @"u:CONTOSO\jreyes";
         var person = await tools.TestSignIn(Form("jreyes", existing: false), None);
-        var wrong = await Assert.ThrowsAsync<ToolProblem>(() => tools.TestSignIn(Form("awiles", existing: false, password: "wrong"), None));
+        var wrong = await Assert.ThrowsAsync<ToolProblem>(() => tools.TestSignIn(Form("acole", existing: false, password: "wrong"), None));
 
-        Assert.Equal(new SignInTest("awiles", true, 3), admin); // Lab, Lab / People and Other
+        Assert.Equal(new SignInTest("acole", true, 3), admin); // Lab, Lab / People and Other
         Assert.False(person.DomainAdmin);
         Assert.Equal("The username or password is incorrect.", wrong.Message);
         Assert.Empty(ad.Log);
@@ -80,9 +78,9 @@ public sealed class ServiceAccountTests : IDisposable
     [Fact]
     public async Task A_domain_admin_account_is_made_put_in_Domain_Admins_and_has_its_password_changed_by_Rabbid_Lab()
     {
-        ad.Who = @"u:AMW\awiles";
+        ad.Who = @"u:CONTOSO\acole";
 
-        await tools.Connect(Form("awiles", existing: false, kind: "admin", account: "svc-rabbidlab-admin"), "awiles", None);
+        await tools.Connect(Form("acole", existing: false, kind: "admin", account: "svc-rabbidlab-admin"), "acole", None);
         var state = tools.State()!;
         ad.AnyPassword = true; // its password is one only Rabbid Lab knows
         var next = await tools.ChangePassword(None);
@@ -90,11 +88,14 @@ public sealed class ServiceAccountTests : IDisposable
         Assert.Equal("admin", state.Kind);
         Assert.True(state.Made);
         Assert.True(state.Rotates);
-        Assert.Equal("DC=amw,DC=com", state.Scope); // a domain admin has the whole domain, whatever OU was asked for
+        Assert.Equal("DC=contoso,DC=com", state.Scope); // a domain admin has the whole domain, whatever OU was asked for
         Assert.InRange(state.PasswordNext!.Value, DateTime.UtcNow.AddDays(29), DateTime.UtcNow.AddDays(31));
+
         var dn = $"CN=svc-rabbidlab-admin,{Lab}";
         Assert.Contains(ad.Mods, m => m.Dn == Admins && m.Mod.Attribute == "member" && (string) m.Mod.Values[0] == dn);
-        Assert.DoesNotContain(ad.Log, l => l.StartsWith("dacl", StringComparison.Ordinal)); // no delegation: Domain Admins is the permission
+
+        // no delegation: Domain Admins is the permission
+        Assert.DoesNotContain(ad.Log, l => l.StartsWith("dacl", StringComparison.Ordinal));
         Assert.Equal(2, ad.Mods.Count(m => m.Dn == dn && m.Mod.Attribute == "unicodePwd")); // when made, and the change
         Assert.InRange(next, DateTime.UtcNow.AddDays(29), DateTime.UtcNow.AddDays(31));
         Assert.False(tools.PasswordDue(DateTime.UtcNow.AddDays(29)));
@@ -104,7 +105,8 @@ public sealed class ServiceAccountTests : IDisposable
     [Fact]
     public async Task An_existing_account_is_taken_as_a_domain_admin_only_when_it_is_one_and_its_password_is_left_alone()
     {
-        var refused = await Assert.ThrowsAsync<ToolProblem>(() => tools.Connect(Form("svc-existing", existing: true, kind: "admin"), "admin", None));
+        var refused = await Assert.ThrowsAsync<ToolProblem>(
+            () => tools.Connect(Form("svc-existing", existing: true, kind: "admin"), "admin", None));
         var nothing = tools.State();
         MakeAdmin("svc-existing");
 
@@ -118,7 +120,7 @@ public sealed class ServiceAccountTests : IDisposable
         Assert.False(state.Made);
         Assert.False(state.Rotates);
         Assert.Null(state.PasswordNext);
-        Assert.Equal("DC=amw,DC=com", state.Scope);
+        Assert.Equal("DC=contoso,DC=com", state.Scope);
         Assert.False(tools.PasswordDue(DateTime.UtcNow.AddYears(1)));
         Assert.Equal(StatusCodes.Status409Conflict, notOurs.Status);
         Assert.DoesNotContain(ad.Mods, m => m.Mod.Attribute == "unicodePwd");
@@ -131,14 +133,15 @@ public sealed class ServiceAccountTests : IDisposable
         var before = await tools.Check(None);
         var svc = Account("svc-existing");
         svc.Values["lockoutTime"] = ["134000000000000000"];
-        ad.Refuse = (name, _) => name.StartsWith("svc-existing", StringComparison.Ordinal) && !ad.Mods.Any(m => m.Dn == svc.Dn && m.Mod.Attribute == "lockoutTime");
+        ad.Refuse = (name, _) => name.StartsWith("svc-existing", StringComparison.Ordinal)
+            && !ad.Mods.Any(m => m.Dn == svc.Dn && m.Mod.Attribute == "lockoutTime");
 
         var locked = await tools.Check(None);
         var state = tools.State()!;
         var (users, _) = await tools.Users(None);
         var change = await Assert.ThrowsAsync<ToolProblem>(() => tools.Unlock("jreyes", None));
-        var wrong = await Assert.ThrowsAsync<ToolProblem>(() => tools.Repair(new RepairForm("awiles", "wrong", null), None));
-        var repaired = await tools.Repair(new RepairForm("awiles", "right", null), None);
+        var wrong = await Assert.ThrowsAsync<ToolProblem>(() => tools.Repair(new RepairForm("acole", "wrong", null), None));
+        var repaired = await tools.Repair(new RepairForm("acole", "right", null), None);
         await tools.Unlock("jreyes", None);
 
         Assert.Equal("ok", before!.State);
@@ -161,11 +164,13 @@ public sealed class ServiceAccountTests : IDisposable
         await Given();
         var svc = Account("svc-existing");
         svc.Values["userAccountControl"] = ["514"];
-        ad.Refuse = (name, _) => name.StartsWith("svc-existing", StringComparison.Ordinal) && !ad.Mods.Any(m => m.Dn == svc.Dn && m.Mod.Attribute == "userAccountControl");
+        ad.Refuse = (name, _) => name.StartsWith("svc-existing", StringComparison.Ordinal)
+            && !ad.Mods.Any(m => m.Dn == svc.Dn && m.Mod.Attribute == "userAccountControl");
 
         var disabled = await tools.Check(None);
-        var enabled = await tools.Repair(new RepairForm("awiles", "right", null), None);
+        var enabled = await tools.Repair(new RepairForm("acole", "right", null), None);
         svc.Values["userAccountControl"] = ["512"]; // the stand-in notes changes without making them
+
         // Its owner changes the password: the one kept is turned away, the new one signs in.
         ad.AnyPassword = true;
         ad.Refuse = (name, password) => name.StartsWith("svc-existing", StringComparison.Ordinal) && password == "right";
@@ -175,6 +180,7 @@ public sealed class ServiceAccountTests : IDisposable
 
         Assert.Equal("disabled", disabled!.State);
         Assert.Equal("ok", enabled.State);
+
         var flags = ad.Mods.Last(m => m.Dn == svc.Dn && m.Mod.Attribute == "userAccountControl");
         Assert.Equal("512", flags.Mod.Values[0]);
         Assert.Contains(ad.Mods, m => m.Dn == svc.Dn && m.Mod.Attribute == "accountExpires" && (string) m.Mod.Values[0] == "0");
@@ -188,9 +194,10 @@ public sealed class ServiceAccountTests : IDisposable
     public async Task The_watch_says_in_the_activity_log_when_sign_in_starts_failing_once_and_when_it_works_again()
     {
         await Given();
-        var log = app.Services.GetRequiredService<ActivityLog>();
+        var log = App.Services.GetRequiredService<ActivityLog>();
         var watch = new ServiceAccountWatch(tools, log, TimeProvider.System, NullLogger<ServiceAccountWatch>.Instance);
-        List<ActivityEntry> Said() => [.. log.Recent().Where(e => e.Action.StartsWith("ad.service.", StringComparison.Ordinal)).OrderBy(e => e.At)];
+        List<ActivityEntry> Said() =>
+            [.. log.Recent().Where(e => e.Action.StartsWith("ad.service.", StringComparison.Ordinal)).OrderBy(e => e.At)];
 
         await watch.Look(None);
         var working = Said();
@@ -202,6 +209,7 @@ public sealed class ServiceAccountTests : IDisposable
         await watch.Look(None);
 
         Assert.Empty(working);
+
         var failed = Assert.Single(failing);
         Assert.Equal("ad.service.failed", failed.Action);
         Assert.Equal("failed", failed.Result);

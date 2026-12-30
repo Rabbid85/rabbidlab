@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 using Discord;
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 
@@ -68,6 +67,7 @@ public sealed class BotTrapWordsTests
             Assert.Contains(says, text);
             Assert.DoesNotContain(neverSays, text);
             Assert.DoesNotContain("{", title + text);
+
             last = title;
         }
     }
@@ -96,10 +96,12 @@ public sealed class BotTrapWordsTests
     {
         var bot = new Bot { Trap = new BotTrap { Channel = "7" } };
         Assert.False(DiscordLine.IsTrapped(bot, 7, null));
+
         bot.Features.Add(Bots.TrapFeature);
         Assert.True(DiscordLine.IsTrapped(bot, 7, null));
         Assert.True(DiscordLine.IsTrapped(bot, 8, 7));
         Assert.False(DiscordLine.IsTrapped(bot, 8, null));
+
         bot.Trap.Channel = null;
         Assert.False(DiscordLine.IsTrapped(bot, 0, null));
     }

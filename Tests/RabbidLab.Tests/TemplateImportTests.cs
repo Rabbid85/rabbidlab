@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,7 +8,6 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Settings, Company templates, Import: a file from one company next to what another one has, what is imported, and what a file can't do.</summary>
 public sealed class TemplateImportTests : IDisposable
 {
     private const string Msi = @"\\contoso-fs01\software\Forti\FortiClient.msi";
@@ -43,18 +41,20 @@ public sealed class TemplateImportTests : IDisposable
         }
     }
 
-    private static async Task<JsonElement> Ok(HttpResponseMessage r)
+    private static async Task<JsonElement> Ok(HttpResponseMessage response)
     {
-        Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
-        return await r.Content.ReadAsStringAsync() is { Length: > 0 } text ? JsonSerializer.Deserialize<JsonElement>(text) : default;
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+
+        return await response.Content.ReadAsStringAsync() is { Length: > 0 } text ? JsonSerializer.Deserialize<JsonElement>(text) : default;
     }
 
-    private static async Task<string> Id(Task<HttpResponseMessage> saving) => (await Ok(await saving)).GetProperty("id").GetString()!;
+    private static async Task<string> Id(Task<HttpResponseMessage> saving) => (await Ok(await saving)).Text("id");
 
-    private static async Task<string> Refused(HttpResponseMessage r)
+    private static async Task<string> Refused(HttpResponseMessage response)
     {
-        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
-        return (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString()!;
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        return await response.Error();
     }
 
     private static T Of<T>(TestApp app) where T : notnull => app.Services.GetRequiredService<T>();
@@ -63,31 +63,37 @@ public sealed class TemplateImportTests : IDisposable
     {
         if (picks.Length == 0)
         {
-            picks = [.. (await admin.GetFromJsonAsync<JsonElement>("/api/templates")).GetProperty("things").EnumerateArray().Select(t => t.GetProperty("key").GetString()!)];
+            picks = [.. (await admin.GetJson("/api/templates")).Items("things").Select(t => t.Text("key"))];
         }
+
         var had = Of<CompanyTemplates>(app).All().FirstOrDefault(t => t.Name == name)?.Id;
         var id = await Id(admin.PostAsJsonAsync("/api/templates", new { id = had, name, picks }));
-        var link = (await Ok(await admin.PostAsJsonAsync($"/api/templates/{id}/export", new { installers }))).GetProperty("link").GetString()!;
+        var link = (await Ok(await admin.PostAsJsonAsync($"/api/templates/{id}/export", new { installers }))).Text("link");
         return await admin.GetByteArrayAsync(link);
     }
 
-    private static Task<HttpResponseMessage> Send(HttpClient admin, byte[] file) => admin.PostAsync("/api/templates/import", new ByteArrayContent(file));
+    private static Task<HttpResponseMessage> Send(HttpClient admin, byte[] file) =>
+        admin.PostAsync("/api/templates/import", new ByteArrayContent(file));
 
     private static Task<string> Open(HttpClient admin, byte[] file) => Id(Send(admin, file));
 
-    private static async Task<JsonElement> View(HttpClient admin, string id) => await Ok(await admin.GetAsync($"/api/templates/import/{id}"));
+    private static async Task<JsonElement> View(HttpClient admin, string id) =>
+        await Ok(await admin.GetAsync($"/api/templates/import/{id}"));
 
-    private static Dictionary<string, JsonElement> Rows(JsonElement view) => view.GetProperty("rows").EnumerateArray().ToDictionary(r => r.GetProperty("name").GetString()!);
+    private static Dictionary<string, JsonElement> Rows(JsonElement view) => view.Items("rows").ToDictionary(r => r.Text("name"));
 
-    private static string State(JsonElement view, string name) => Rows(view)[name].GetProperty("state").GetString()!;
+    private static string State(JsonElement view, string name) => Rows(view)[name].Text("state");
 
-    private static string? What(JsonElement view, string name) => Rows(view)[name].GetProperty("what").GetString();
+    private static string? What(JsonElement view, string name) => Rows(view)[name].Text("what");
 
     // What is asked for the things this company made, not for the jobs every install starts with.
-    private static IEnumerable<string> Asked(JsonElement view) => view.GetProperty("asks").EnumerateArray()
-        .Where(a => a.GetProperty("for").EnumerateArray().Any(k => k.GetString()!.Split(':')[1].All(char.IsAsciiHexDigit))).Select(a => a.GetProperty("key").GetString()!).Order(StringComparer.Ordinal);
+    private static IEnumerable<string> Asked(JsonElement view) =>
+        view.Items("asks")
+            .Where(a => a.Items("for").Any(k => k.GetString()!.Split(':')[1].All(char.IsAsciiHexDigit)))
+            .Select(a => a.Text("key"))
+            .Order(StringComparer.Ordinal);
 
-    private static string[] Keys(JsonElement view, params string[] names) => [.. names.Select(n => Rows(view)[n].GetProperty("key").GetString()!)];
+    private static string[] Keys(JsonElement view, params string[] names) => [.. names.Select(n => Rows(view)[n].Text("key"))];
 
     private static async Task<JsonElement> Import(HttpClient admin, string id, string[] picks, Dictionary<string, string[]>? answers = null)
     {
@@ -95,12 +101,14 @@ public sealed class TemplateImportTests : IDisposable
         for (var i = 0; i < 200; i++)
         {
             var view = await View(admin, id);
-            if (!view.GetProperty("running").GetBoolean())
+            if (!view.Is("running"))
             {
                 return view;
             }
+
             await Task.Delay(50);
         }
+
         throw new TimeoutException("The import did not finish.");
     }
 
@@ -111,54 +119,148 @@ public sealed class TemplateImportTests : IDisposable
         using (var zip = new ZipArchive(kept, ZipArchiveMode.Update, leaveOpen: true))
         {
             var entry = zip.GetEntry("setup.json")!;
-            JsonObject o;
+            JsonObject template;
             using (var read = entry.Open())
             {
-                o = JsonNode.Parse(read)!.AsObject();
+                template = JsonNode.Parse(read)!.AsObject();
             }
-            change(o);
+
+            change(template);
             entry.Delete();
             using var write = zip.CreateEntry("setup.json").Open();
-            write.Write(Encoding.UTF8.GetBytes(o.ToJsonString()));
+            write.Write(Encoding.UTF8.GetBytes(template.ToJsonString()));
         }
+
         return kept.ToArray();
     }
 
     private async Task<HttpClient> Company()
     {
         var admin = await first.SignedIn();
-        (await admin.PostAsJsonAsync("/api/clients/settings", new { approve = false })).EnsureSuccessStatusCode();
-        var pc = (await Ok(await first.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer = "CONTOSO-PC7", os = "Windows 11 Pro", version = "1.1.579" }))).GetProperty("id").GetString()!;
+        await admin.LetComputersIn();
+        var pc = (await Ok(await first.CreateClient().PostAsJsonAsync("/api/clients/join", new
+        {
+            computer = "CONTOSO-PC7",
+            os = "Windows 11 Pro",
+            version = "1.1.579",
+        }))).Text("id");
         Assert.Null(Of<DeviceScripts>(first).AddCategory("Kiosks"));
-        var script = await Id(admin.PostAsJsonAsync("/api/devices/scripts", new { name = "Clear the kiosk cache", language = "powershell", text = "Write-Output 'Cleaned'", minutes = 5, categories = new[] { "Kiosks" } }));
+
+        var script = await Id(admin.PostAsJsonAsync("/api/devices/scripts", new
+        {
+            name = "Clear the kiosk cache",
+            language = "powershell",
+            text = "Write-Output 'Cleaned'",
+            minutes = 5,
+            categories = new[] { "Kiosks" },
+        }));
         var package = await Id(admin.PostAsJsonAsync("/api/devices/apps", new
         {
-            name = "FortiClient", type = "msi", path = Msi, version = "7.4", switches = "/qn", files = new[] { Mst }, detect = new { type = "product", value = "{0DC51760-4FB7-41F3-8967-D3DEC9D320EB}" },
+            name = "FortiClient",
+            type = "msi",
+            path = Msi,
+            version = "7.4",
+            switches = "/qn",
+            files = new[] { Mst },
+            detect = new { type = "product", value = "{0DC51760-4FB7-41F3-8967-D3DEC9D320EB}" },
         }));
-        var software = await Id(admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Office PCs", apps = new[] { package, "builtin-7zip" } }));
+        var software = await Id(admin.PostAsJsonAsync("/api/devices/swgroups", new
+        {
+            name = "Office PCs",
+            apps = new[] { package, "builtin-7zip" },
+        }));
         var policy = await Id(admin.PostAsJsonAsync("/api/devices/policies", new { name = "Kiosk policy", from = "workstations" }));
         await Ok(await admin.PostAsJsonAsync($"/api/devices/policies/{policy}", new { help = false, unlock = 60 }));
         var kiosks = await Id(admin.PostAsJsonAsync("/api/devices/groups", new { name = "Kiosks", parent = "workstations" }));
-        (await admin.PostAsJsonAsync("/api/devices/policies/use", new { group = kiosks, policy })).EnsureSuccessStatusCode();
-        await Id(admin.PostAsJsonAsync("/api/imaging/setups", new { name = "Workstation", blocks = new[] { new { name = "Software", steps = new object[] { new { kind = "swgroup", pick = software }, new { kind = "updates" } } } } }));
-        var job = await Id(admin.PostAsJsonAsync("/api/jobs", new { name = "Clean the kiosks", steps = new object[] { new { kind = "script", pick = script }, new { kind = "swgroup", pick = software } }, groups = new[] { kiosks }, clients = new[] { pc }, when = "day", at = "03:00" }));
-        await Id(admin.PostAsJsonAsync("/api/jobs", new { name = "Fix one computer", steps = new[] { new { kind = "gpupdate" } }, all = true, @if = "name", ifText = "CONTOSO-PC7", when = "day", at = "04:00" }));
-        await Id(admin.PostAsJsonAsync("/api/jobs", new { name = "Scan the network", steps = new[] { new { kind = "scan", scan = new { targets = new[] { new { cidr = "10.10.1.0/24", name = "Office" } }, timeout = 1000, pings = 1 } } }, when = "hour" }));
-        await Id(admin.PostAsJsonAsync("/api/devices/workflows", new { name = "New kiosk", on = true, when = "approved", all = true, jobs = new[] { job } }));
+        await admin.PostAsJsonAsync("/api/devices/policies/use", new { group = kiosks, policy }).Ok();
+        await Id(admin.PostAsJsonAsync("/api/imaging/setups", new
+        {
+            name = "Workstation",
+            blocks = new[]
+            {
+                new { name = "Software", steps = new object[] { new { kind = "swgroup", pick = software }, new { kind = "updates" } } },
+            },
+        }));
+        var job = await Id(admin.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Clean the kiosks",
+            steps = new object[] { new { kind = "script", pick = script }, new { kind = "swgroup", pick = software } },
+            groups = new[] { kiosks },
+            clients = new[] { pc },
+            when = "day",
+            at = "03:00",
+        }));
+        await Id(admin.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Fix one computer",
+            steps = new[] { new { kind = "gpupdate" } },
+            all = true,
+            @if = "name",
+            ifText = "CONTOSO-PC7",
+            when = "day",
+            at = "04:00",
+        }));
+        await Id(admin.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Scan the network",
+            steps = new[]
+            {
+                new
+                {
+                    kind = "scan",
+                    scan = new { targets = new[] { new { cidr = "10.10.1.0/24", name = "Office" } }, timeout = 1000, pings = 1 },
+                },
+            },
+            when = "hour",
+        }));
+        await Id(admin.PostAsJsonAsync("/api/devices/workflows", new
+        {
+            name = "New kiosk",
+            on = true,
+            when = "approved",
+            all = true,
+            jobs = new[] { job },
+        }));
         var people = Of<PersonJobs>(first);
-        var (leave, problem) = people.SaveJob(new PersonJobForm(null, "Close and archive", null, [new PersonField { Label = "Office", Kind = "choice", Choices = ["OU=Austin,DC=contoso,DC=com"] }],
-            [new PersonStep { Kind = "disable" }, new PersonStep { Kind = "move", Values = new() { ["ou"] = "OU=Former,DC=contoso,DC=com" } }, new PersonStep { Kind = "archive" }, new PersonStep { Kind = "email", Values = new() { ["to"] = "{Manager}", ["subject"] = "Bye" } }]), "admin");
+        var (leave, problem) = people.SaveJob(
+            new PersonJobForm(
+                null,
+                "Close and archive",
+                null,
+                [new PersonField { Label = "Office", Kind = "choice", Choices = ["OU=Austin,DC=contoso,DC=com"] }],
+                [
+                    new PersonStep { Kind = "disable" },
+                    new PersonStep { Kind = "move", Values = new() { ["ou"] = "OU=Former,DC=contoso,DC=com" } },
+                    new PersonStep { Kind = "archive" },
+                    new PersonStep { Kind = "email", Values = new() { ["to"] = "{Manager}", ["subject"] = "Bye" } },
+                ]),
+            "admin");
         Assert.Null(problem);
-        Assert.Null(people.SaveFlow(new PersonFlowForm(null, "Offboard and archive", null, true, "last", [new PersonFlowJob { Job = leave!.Id, Days = 2 }]), "admin").Problem);
-        var role = await Id(admin.PostAsJsonAsync("/api/roles", new { name = "Help desk", color = "#5FD4A0", permissions = new[] { "seats.view", "ad.view" }, levels = new Dictionary<string, int> { [kiosks] = 2 } }));
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { scope = new[] { "OU=Austin,DC=contoso,DC=com" } })).EnsureSuccessStatusCode();
+        Assert.Null(
+            people.SaveFlow(
+                new PersonFlowForm(null, "Offboard and archive", null, true, "last", [new PersonFlowJob { Job = leave!.Id, Days = 2 }]),
+                "admin").Problem);
+
+        var role = await Id(admin.PostAsJsonAsync("/api/roles", new
+        {
+            name = "Help desk",
+            color = "#5FD4A0",
+            permissions = new[] { "seats.view", "ad.view" },
+            levels = new Dictionary<string, int> { [kiosks] = 2 },
+        }));
+        await admin.PostAsJsonAsync($"/api/roles/{role}", new { scope = new[] { "OU=Austin,DC=contoso,DC=com" } }).Ok();
         await Id(admin.PostAsJsonAsync("/api/alerts/types", new { name = "Critical", after = 0, again = 60, back = true }));
         return admin;
     }
 
     private static readonly Dictionary<string, string[]> Answers = new()
     {
-        ["share"] = [@"\\FS01\Software"], ["ranges"] = ["10.20.1.0/24"], ["moveou"] = ["OU=Left,DC=amw,DC=com"], ["choices"] = ["OU=Office,DC=amw,DC=com"], ["scope"] = ["OU=Staff,DC=amw,DC=com"], ["archive"] = [@"\\FS01\Archive$"],
+        ["share"] = [@"\\FS01\Software"],
+        ["ranges"] = ["10.20.1.0/24"],
+        ["moveou"] = ["OU=Left,DC=contoso,DC=com"],
+        ["choices"] = ["OU=Office,DC=contoso,DC=com"],
+        ["scope"] = ["OU=Staff,DC=contoso,DC=com"],
+        ["archive"] = [@"\\FS01\Archive$"],
     };
 
     [Fact]
@@ -166,18 +268,44 @@ public sealed class TemplateImportTests : IDisposable
     {
         var file = await Export(first, await Company(), "Small office");
         var admin = await second.SignedIn();
-        await second.Tools.Connect(new SetupForm("amw.com", "svc", "domain pass", Existing: true, null, null, null), "admin", CancellationToken.None);
+        await second.Tools.Connect(
+            new SetupForm("contoso.com", "svc", "domain pass", Existing: true, null, null, null),
+            "admin",
+            CancellationToken.None);
         var id = await Open(admin, file);
         var view = await View(admin, id);
-        Assert.Equal("Small office", view.GetProperty("name").GetString());
-        Assert.All(new[] { "Clear the kiosk cache", "FortiClient", "Office PCs", "Kiosks", "Kiosk policy", "Workstation", "Clean the kiosks", "Fix one computer", "Scan the network", "New kiosk", "Close and archive", "Offboard and archive", "Help desk", "Critical" },
+        Assert.Equal("Small office", view.Text("name"));
+        Assert.All(
+            new[]
+            {
+                "Clear the kiosk cache",
+                "FortiClient",
+                "Office PCs",
+                "Kiosks",
+                "Kiosk policy",
+                "Workstation",
+                "Clean the kiosks",
+                "Fix one computer",
+                "Scan the network",
+                "New kiosk",
+                "Close and archive",
+                "Offboard and archive",
+                "Help desk",
+                "Critical",
+            },
             name => Assert.Equal("new", State(view, name)));
+
         // The alert type and the policies every install starts with are here already.
         Assert.Equal("same", State(view, "Workstations"));
         Assert.Equal(new[] { "archive", "choices", "moveou", "ranges", "scope", "share" }, Asked(view));
 
-        view = await Import(admin, id, [.. Rows(view).Values.Where(r => r.GetProperty("state").GetString() == "new").Select(r => r.GetProperty("key").GetString()!)], Answers);
-        Assert.All(Rows(view).Values, r => Assert.True(r.GetProperty("state").GetString() is "done" or "same", $"{r.GetProperty("name")}: {r.GetProperty("state")} {r.GetProperty("what")}"));
+        view = await Import(admin, id, [.. Rows(view).Values.Where(r => r.Text("state") == "new").Select(r => r.Text("key"))], Answers);
+        Assert.All(
+            Rows(view).Values,
+            r =>
+                Assert.True(
+                    r.Text("state") is "done" or "same",
+                    $"{r.GetProperty("name")}: {r.GetProperty("state")} {r.GetProperty("what")}"));
         Assert.Contains("Add its computers", What(view, "Fix one computer"));
 
         var jobs = Of<Jobs>(second);
@@ -186,29 +314,37 @@ public sealed class TemplateImportTests : IDisposable
         Assert.False(Of<PersonJobs>(second).Flows().Single(w => w.Name == "Offboard and archive").On);
         Assert.True(Jobs.Nowhere(jobs.All().Single(j => j.Name == "Fix one computer")));
         Assert.Equal("10.20.1.0/24", jobs.All().Single(j => j.Name == "Scan the network").Steps[0].Scan!.Targets[0].Cidr);
+
         var kiosk = Of<DeviceGroups>(second).All().Single(g => g.Name == "Kiosks");
         Assert.Equal([kiosk.Id], jobs.All().Single(j => j.Name == "Clean the kiosks").Groups!);
         Assert.Equal("Kiosk policy", Of<DevicePolicies>(second).Of(kiosk.Id)!.Name);
+
         var package = Of<DeviceApps>(second).All().Single(a => a.Name == "FortiClient");
-        Assert.Equal((@"\\FS01\Software\FortiClient\FortiClient.msi", @"\\FS01\Software\FortiClient\Company.mst"), (package.Path!, package.Files![0]));
+        Assert.Equal(
+            (@"\\FS01\Software\FortiClient\FortiClient.msi", @"\\FS01\Software\FortiClient\Company.mst"),
+            (package.Path!, package.Files![0]));
         Assert.Equal("the installer", second.Installers.Files[package.Path!]);
+
         var role = Of<Roles>(second).Made().Single(r => r.Name == "Help desk");
-        Assert.Equal(["OU=Staff,DC=amw,DC=com"], role.Scope);
+        Assert.Equal(["OU=Staff,DC=contoso,DC=com"], role.Scope);
         Assert.Equal(2, role.Levels[kiosk.Id]);
         Assert.Empty(role.Members);
+
         var close = Of<PersonJobs>(second).Jobs().Single(j => j.Name == "Close and archive");
-        Assert.Equal("OU=Left,DC=amw,DC=com", close.Steps[1].Values["ou"]);
+        Assert.Equal("OU=Left,DC=contoso,DC=com", close.Steps[1].Values["ou"]);
         Assert.False(close.Steps[2].Values.ContainsKey("to"));
         Assert.Equal("{Manager}", close.Steps[3].Values["to"]);
-        Assert.Equal(["OU=Office,DC=amw,DC=com"], close.Fields[0].Choices);
+        Assert.Equal(["OU=Office,DC=contoso,DC=com"], close.Fields[0].Choices);
         Assert.Equal(@"\\FS01\Archive$", second.Tools.Settings["archive"]);
         Assert.Contains(Of<ActivityLog>(second).Recent(10), e => e.Action == "template.import" && e.Detail!.Contains("Help desk"));
+
         // A disabled job without computers can't be enabled.
-        Assert.Contains("Add some before", await Refused(await admin.PostAsJsonAsync($"/api/jobs/{jobs.All().Single(j => j.Name == "Fix one computer").Id}/on", new { on = true })));
+        Assert.Contains("Add some before", await Refused(await admin.PostAsJsonAsync(
+            $"/api/jobs/{jobs.All().Single(j => j.Name == "Fix one computer").Id}/on", new { on = true })));
 
         // The same file again: nothing is different, and it asks for nothing it was told.
         view = await View(admin, await Open(admin, file));
-        Assert.All(Rows(view).Values, r => Assert.True(r.GetProperty("state").GetString() == "same", $"{r.GetProperty("name")}: {r.GetProperty("what")}"));
+        Assert.All(Rows(view).Values, r => Assert.True(r.Text("state") == "same", $"{r.GetProperty("name")}: {r.GetProperty("what")}"));
         Assert.Equal(["archive"], Asked(view));
         Assert.Single(Directory.GetFiles(Path.Combine(root, "second", "Imports")));
     }
@@ -220,31 +356,49 @@ public sealed class TemplateImportTests : IDisposable
         var file = await Export(first, there, "Small office");
         var admin = await second.SignedIn();
         var id = await Open(admin, file);
-        await Import(admin, id, [.. Rows(await View(admin, id)).Values.Select(r => r.GetProperty("key").GetString()!)], Answers);
+        await Import(admin, id, [.. Rows(await View(admin, id)).Values.Select(r => r.Text("key"))], Answers);
         var (jobs, people) = (Of<Jobs>(second), Of<PersonJobs>(second));
 
         // At the first company a job and a script change; here someone renames another job.
         var close = Of<PersonJobs>(first).Jobs().Single(j => j.Name == "Close and archive");
-        Assert.Null(Of<PersonJobs>(first).SaveJob(new PersonJobForm(close.Id, close.Name, null, close.Fields, [close.Steps[0], new PersonStep { Kind = "signout" }, .. close.Steps.Skip(1)]), "admin").Problem);
+        Assert.Null(
+            Of<PersonJobs>(first).SaveJob(
+                new PersonJobForm(close.Id, close.Name, null, close.Fields,
+                [
+                    close.Steps[0],
+                    new PersonStep { Kind = "signout" },
+                    .. close.Steps.Skip(1),
+                ]),
+                "admin").Problem);
+
         var script = Of<DeviceScripts>(first).All().Single(s => s.Name == "Clear the kiosk cache");
-        Assert.Null(Of<DeviceScripts>(first).Save(new ScriptForm(script.Id, script.Name, null, script.Language, "Write-Output 'Cleaner'", 5), "admin").Problem);
+        Assert.Null(
+            Of<DeviceScripts>(first).Save(
+                new ScriptForm(script.Id, script.Name, null, script.Language, "Write-Output 'Cleaner'", 5),
+                "admin").Problem);
+
         file = await Export(first, there, "Small office");
         id = await Open(admin, file);
         var view = await View(admin, id);
         Assert.Equal(("diff", "Sign out of every computer is new."), (State(view, "Close and archive"), What(view, "Close and archive")));
-        Assert.Equal(("diff", "The script text is different."), (State(view, "Clear the kiosk cache"), What(view, "Clear the kiosk cache")));
-        Assert.Equal(2, Rows(view).Values.Count(r => r.GetProperty("state").GetString() != "same"));
-        var item = await Ok(await admin.GetAsync($"/api/templates/import/{id}/item?key={Uri.EscapeDataString(Keys(view, "Clear the kiosk cache")[0])}"));
-        Assert.Contains("Cleaned", item.GetProperty("hereText").GetString());
-        Assert.Contains("Cleaner", item.GetProperty("fileText").GetString());
+        Assert.Equal(
+            ("diff", "The script text is different."),
+            (State(view, "Clear the kiosk cache"), What(view, "Clear the kiosk cache")));
+        Assert.Equal(2, Rows(view).Values.Count(r => r.Text("state") != "same"));
+
+        var item = await Ok(
+            await admin.GetAsync($"/api/templates/import/{id}/item?key={Uri.EscapeDataString(Keys(view, "Clear the kiosk cache")[0])}"));
+        Assert.Contains("Cleaned", item.Text("hereText"));
+        Assert.Contains("Cleaner", item.Text("fileText"));
 
         view = await Import(admin, id, Keys(view, "Close and archive"));
         Assert.Equal("done", State(view, "Close and archive"));
         Assert.Equal("diff", State(view, "Clear the kiosk cache"));
+
         var now = people.Jobs().Single(j => j.Name == "Close and archive");
         Assert.Equal(["disable", "signout", "move", "archive", "email"], now.Steps.Select(s => s.Kind));
-        Assert.Equal("OU=Left,DC=amw,DC=com", now.Steps[2].Values["ou"]);
-        Assert.Equal(["OU=Office,DC=amw,DC=com"], now.Fields[0].Choices);
+        Assert.Equal("OU=Left,DC=contoso,DC=com", now.Steps[2].Values["ou"]);
+        Assert.Equal(["OU=Office,DC=contoso,DC=com"], now.Fields[0].Choices);
         Assert.Contains("Cleaned", Of<DeviceScripts>(second).All().Single(s => s.Name == "Clear the kiosk cache").Text);
         Assert.Equal(3, jobs.All().Count);
     }
@@ -254,11 +408,19 @@ public sealed class TemplateImportTests : IDisposable
     {
         var file = await Export(first, await Company(), "Small office");
         var admin = await second.SignedIn();
+
         // Something made here under the same name is used, not doubled.
-        var mine = await Id(admin.PostAsJsonAsync("/api/devices/scripts", new { name = "clear the kiosk cache", language = "powershell", text = "Write-Output 'Ours'", minutes = 5 }));
+        var mine = await Id(admin.PostAsJsonAsync("/api/devices/scripts", new
+        {
+            name = "clear the kiosk cache",
+            language = "powershell",
+            text = "Write-Output 'Ours'",
+            minutes = 5,
+        }));
         var id = await Open(admin, file);
         var view = await View(admin, id);
         Assert.Equal("diff", State(view, "Clear the kiosk cache"));
+
         view = await Import(admin, id, Keys(view, "Clean the kiosks", "Help desk", "Scan the network"));
         Assert.Equal(("failed", "It needs the share for its installer."), (State(view, "FortiClient"), What(view, "FortiClient")));
         Assert.Equal("It needs FortiClient, which was not imported.", What(view, "Office PCs"));
@@ -282,16 +444,29 @@ public sealed class TemplateImportTests : IDisposable
         second.Installers.Files[@"\\FS01\Software\FortiClient\FortiClient.msi"] = "another file";
         var id = await Open(admin, await Export(first, there, "Small office"));
         var keys = Keys(await View(admin, id), "FortiClient");
-        Assert.Contains("administrative share", await Refused(await admin.PostAsJsonAsync($"/api/templates/import/{id}/run", new { picks = keys, answers = new { share = new[] { @"\\FS01\C$" } } })));
-        Assert.Contains("as a path", await Refused(await admin.PostAsJsonAsync($"/api/templates/import/{id}/run", new { picks = keys, answers = new { share = new[] { @"\\FS01\Software\..\Secret" } } })));
+        Assert.Contains("administrative share", await Refused(await admin.PostAsJsonAsync($"/api/templates/import/{id}/run", new
+        {
+            picks = keys,
+            answers = new { share = new[] { @"\\FS01\C$" } },
+        })));
+        Assert.Contains("as a path", await Refused(await admin.PostAsJsonAsync($"/api/templates/import/{id}/run", new
+        {
+            picks = keys,
+            answers = new { share = new[] { @"\\FS01\Software\..\Secret" } },
+        })));
+
         await Import(admin, id, keys, Answers);
         Assert.Equal("another file", second.Installers.Files[@"\\FS01\Software\FortiClient\FortiClient.msi"]);
-        Assert.Equal(@"\\FS01\Software\FortiClient (2)\FortiClient.msi", Of<DeviceApps>(second).All().Single(a => a.Name == "FortiClient").Path);
+        Assert.Equal(
+            @"\\FS01\Software\FortiClient (2)\FortiClient.msi",
+            Of<DeviceApps>(second).All().Single(a => a.Name == "FortiClient").Path);
 
         Of<DeviceApps>(second).Delete(Of<DeviceApps>(second).All().Single(a => a.Name == "FortiClient").Id);
         id = await Open(admin, await Export(first, there, "Without", installers: false));
         var view = await Import(admin, id, keys, Answers);
-        Assert.Equal(@"Copy FortiClient.msi and Company.mst to \\FS01\Software\FortiClient. The file has no installers in it.", What(view, "FortiClient"));
+        Assert.Equal(
+            @"Copy FortiClient.msi and Company.mst to \\FS01\Software\FortiClient. The file has no installers in it.",
+            What(view, "FortiClient"));
     }
 
     [Fact]
@@ -306,15 +481,17 @@ public sealed class TemplateImportTests : IDisposable
         Assert.Equal(NotOne, await Refused(await Send(admin, Changed(file, o => o["scripts"]![0]!["text"] = null))));
         Assert.Equal(NotOne, await Refused(await Send(admin, Changed(file, o => o["installers"]![0]!["name"] = @"..\evil.msi"))));
         Assert.Equal(NotOne, await Refused(await Send(admin, Changed(file, o => o["installers"]![0]!["entry"] = "setup.json"))));
-        Assert.Equal(NotOne, await Refused(await Send(admin, Changed(file, o => o["scripts"]!.AsArray().Add(o["scripts"]![0]!.DeepClone())))));
+        Assert.Equal(
+            NotOne,
+            await Refused(await Send(admin, Changed(file, o => o["scripts"]!.AsArray().Add(o["scripts"]![0]!.DeepClone())))));
         Assert.Contains("newer version", await Refused(await Send(admin, Changed(file, o => o["format"] = 2))));
         Assert.Empty(Directory.GetFiles(Path.Combine(root, "second", "Imports")));
 
         // A permission this version does not have, and a setting it does not have: neither is made.
-        var id = await Open(admin, Changed(file, o =>
+        var id = await Open(admin, Changed(file, template =>
         {
-            o["roles"]![0]!["permissions"]!.AsArray().Add("everything");
-            o["policies"]!.AsArray().First(p => (string?) p!["name"] == "Kiosk policy")!["watch"] = "all";
+            template["roles"]![0]!["permissions"]!.AsArray().Add("everything");
+            template["policies"]!.AsArray().First(p => (string?) p!["name"] == "Kiosk policy")!["watch"] = "all";
         }));
         var view = await Import(admin, id, Keys(await View(admin, id), "Help desk", "Kiosk policy"), Answers);
         Assert.Contains("does not exist", What(view, "Help desk"));
@@ -351,16 +528,25 @@ public sealed class TemplateImportTests : IDisposable
         var admin = await first.SignedIn();
         var (job, wrong) = Of<PersonJobs>(first).SaveJob(new PersonJobForm(null, "Close and archive", null, [], steps), "admin");
         Assert.Null(wrong);
+
         var file = await Export(first, admin, "Small office", installers: false, $"pjob:{job!.Id}");
 
         admin = await second.SignedIn();
-        await second.Tools.Connect(new SetupForm("amw.com", "svc", "domain pass", Existing: true, null, null, null), "admin", CancellationToken.None);
+        await second.Tools.Connect(
+            new SetupForm("contoso.com", "svc", "domain pass", Existing: true, null, null, null),
+            "admin",
+            CancellationToken.None);
         second.Tools.PlaceProblem = new DirectoryProblem("No domain controller answered.");
         var id = await Open(admin, file);
         var picks = Keys(await View(admin, id), "Close and archive");
-        var view = await Import(admin, id, picks, new() { ["leavers"] = ["OU=Left,DC=amw,DC=com"], ["archive"] = [@"\\FS01\Archive$"] });
+        var view = await Import(admin, id, picks, new()
+        {
+            ["leavers"] = ["OU=Left,DC=contoso,DC=com"],
+            ["archive"] = [@"\\FS01\Archive$"],
+        });
         Assert.Equal("done", State(view, "Close and archive"));
-        var problem = Assert.Single(view.GetProperty("problems").EnumerateArray());
+
+        var problem = Assert.Single(view.Items("problems"));
         Assert.Equal("OU for offboarded users was not saved. No domain controller answered.", problem.GetString());
         Assert.Equal(@"\\FS01\Archive$", second.Tools.Settings["archive"]);
     }
@@ -370,21 +556,33 @@ public sealed class TemplateImportTests : IDisposable
     {
         var file = await Export(first, await Company(), "Small office");
         var admin = await second.SignedIn();
-        var role = await Id(admin.PostAsJsonAsync("/api/roles", new { name = "Template people", color = "#5FD4A0", permissions = new[] { "templates.manage" } }));
-        (await admin.PostAsJsonAsync("/api/accounts", new { username = "sam", password = "user password", roles = new[] { role } })).EnsureSuccessStatusCode();
+        var role = await Id(admin.PostAsJsonAsync("/api/roles", new
+        {
+            name = "Template people",
+            color = "#5FD4A0",
+            permissions = new[] { "templates.manage" },
+        }));
+        await admin.PostAsJsonAsync("/api/accounts", new { username = "sam", password = "user password", roles = new[] { role } }).Ok();
         var sam = second.Page();
-        (await sam.PostAsJsonAsync("/api/signin", new { username = "sam", password = "user password" })).EnsureSuccessStatusCode();
+        await sam.PostAsJsonAsync("/api/signin", new { username = "sam", password = "user password" }).Ok();
         var id = await Open(admin, file);
-        Assert.False((await sam.GetFromJsonAsync<JsonElement>("/api/templates")).GetProperty("canImport").GetBoolean());
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(sam, file)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await sam.GetAsync($"/api/templates/import/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await sam.PostAsJsonAsync($"/api/templates/import/{id}/run", new { picks = Array.Empty<string>() })).StatusCode);
+        Assert.False((await sam.GetJson("/api/templates")).Is("canImport"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Send(sam, file).Status());
+        Assert.Equal(HttpStatusCode.Forbidden, await sam.GetAsync($"/api/templates/import/{id}").Status());
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            await sam.PostAsJsonAsync($"/api/templates/import/{id}/run", new { picks = Array.Empty<string>() }).Status());
 
         var again = await second.SignedIn(confirmed: false);
-        Assert.False((await again.PostAsJsonAsync($"/api/templates/import/{id}/run", new { picks = Array.Empty<string>() })).IsSuccessStatusCode);
-        Assert.Contains("at least one", await Refused(await admin.PostAsJsonAsync($"/api/templates/import/{id}/run", new { picks = Array.Empty<string>() })));
-        (await admin.PostAsync($"/api/templates/import/{id}/close", null)).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/templates/import/{id}")).StatusCode);
+        Assert.False(
+            (await again.PostAsJsonAsync($"/api/templates/import/{id}/run", new { picks = Array.Empty<string>() })).IsSuccessStatusCode);
+        Assert.Contains("at least one", await Refused(await admin.PostAsJsonAsync($"/api/templates/import/{id}/run", new
+        {
+            picks = Array.Empty<string>(),
+        })));
+
+        await admin.PostAsync($"/api/templates/import/{id}/close", null).Ok();
+        Assert.Equal(HttpStatusCode.NotFound, await admin.GetAsync($"/api/templates/import/{id}").Status());
         Assert.Empty(Directory.GetFiles(Path.Combine(root, "second", "Imports")));
     }
 }

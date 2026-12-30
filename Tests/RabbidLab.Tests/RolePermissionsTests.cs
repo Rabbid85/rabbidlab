@@ -1,15 +1,13 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>which permission opens what in Roles and people, and how far a role's levels go</summary>
-public sealed class RolePermissionsTests : IDisposable
+public sealed class RolePermissionsTests : AppTests
 {
-    private const string Lab = "OU=Lab,DC=amw,DC=com";
+    private const string Lab = "OU=Lab,DC=contoso,DC=com";
     private static readonly string[] CanManageRoles = [Permissions.AccessRoles];
     private static readonly string[] CanManageMembers = [Permissions.AccessMembers];
     private static readonly string[] CanManageAccounts = [Permissions.AccessLocal];
@@ -38,35 +36,19 @@ public sealed class RolePermissionsTests : IDisposable
         ["GET /api/preview"] = [],
     };
 
-    private readonly string data = Directory.CreateTempSubdirectory("rabbidlab-").FullName;
-    private readonly TestApp app;
-
-    public RolePermissionsTests() => app = new TestApp(data);
-
-    public void Dispose()
-    {
-        app.Dispose();
-        Directory.Delete(data, true);
-    }
-
-    private static async Task<JsonElement> Json(HttpResponseMessage answer) => await answer.Content.ReadFromJsonAsync<JsonElement>();
-
-    private static async Task<string> Error(HttpResponseMessage answer) => (await Json(answer)).GetProperty("error").GetString()!;
-
     private static Task<HttpResponseMessage> Ask(HttpClient page, string request)
     {
         var (method, path) = (request.Split(' ')[0], request.Split(' ')[1]);
         return method == "GET" ? page.GetAsync(path) : page.PostAsJsonAsync(path, new { });
     }
 
-    private static async Task<string> Make(HttpClient admin, object form) =>
-        (await Json((await admin.PostAsJsonAsync("/api/roles", form)).EnsureSuccessStatusCode())).GetProperty("id").GetString()!;
+    private static Task<string> Make(HttpClient admin, object form) => admin.PostAsJsonAsync("/api/roles", form).Id();
 
     private static async Task<JsonElement> RoleOf(HttpClient admin, string id) =>
-        (await admin.GetFromJsonAsync<JsonElement>("/api/roles")).GetProperty("roles").EnumerateArray().Single(role => role.GetProperty("id").GetString() == id);
+        (await admin.GetJson("/api/roles")).Items("roles").Single(role => role.Text("id") == id);
 
     private static async Task Set(HttpClient admin, string role, object form) =>
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", form)).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync($"/api/roles/{role}", form).Ok();
 
     private static async Task Give(HttpClient admin, string role, string username) =>
         (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name = username })).EnsureSuccessStatusCode();
@@ -74,26 +56,27 @@ public sealed class RolePermissionsTests : IDisposable
     private async Task<HttpClient> SignIn(string username, bool isConfirmed = true, params string[] roles)
     {
         var password = $"{username} password";
-        app.Services.GetRequiredService<Accounts>().Add(username, password, Roles.User);
-        var admin = await app.SignedIn();
+        App.Services.GetRequiredService<Accounts>().Add(username, password, Roles.User);
+        var admin = await App.SignedIn();
         foreach (var role in roles)
         {
             await Give(admin, role, username);
         }
 
-        var page = app.Page();
-        (await page.PostAsJsonAsync("/api/signin", new { username, password })).EnsureSuccessStatusCode();
+        var page = App.Page();
+        await page.PostAsJsonAsync("/api/signin", new { username, password }).Ok();
         if (isConfirmed)
         {
-            await TestApp.Confirm(page, password);
+            await page.Confirm(password);
         }
+
         return page;
     }
 
     [Fact]
     public async Task Each_permission_opens_what_it_says_in_Roles_and_people_and_nothing_else()
     {
-        var admin = await app.SignedIn();
+        var admin = await App.SignedIn();
         var role = await Make(admin, new { name = "Tried", color = "#5FD4A0" });
         var person = await SignIn("tried", true, role);
 
@@ -113,28 +96,37 @@ public sealed class RolePermissionsTests : IDisposable
     [Fact]
     public async Task Administrator_opens_all_of_it_and_someone_signed_out_none()
     {
-        var admin = await app.SignedIn();
-        var stranger = app.Page();
+        var admin = await App.SignedIn();
+        var stranger = App.Page();
 
         foreach (var request in Opens.Keys)
         {
-            Assert.NotEqual(HttpStatusCode.Forbidden, (await Ask(admin, request)).StatusCode);
-            Assert.Equal(HttpStatusCode.Unauthorized, (await Ask(stranger, request)).StatusCode);
+            Assert.NotEqual(HttpStatusCode.Forbidden, await Ask(admin, request).Status());
+            Assert.Equal(HttpStatusCode.Unauthorized, await Ask(stranger, request).Status());
         }
     }
 
     [Fact]
     public async Task Giving_more_takes_Confirm_its_you_and_giving_less_does_not()
     {
-        var admin = await app.SignedIn();
-        var role = await Make(admin, new { name = "Desk", color = "#5FD4A0", tier = 2, permissions = new[] { "seats.view", "seats.wmi" }, levels = new { servers = 2 }, newPolicies = 2, scriptDefault = 2 });
+        var admin = await App.SignedIn();
+        var role = await Make(admin, new
+        {
+            name = "Desk",
+            color = "#5FD4A0",
+            tier = 2,
+            permissions = new[] { "seats.view", "seats.wmi" },
+            levels = new { servers = 2 },
+            newPolicies = 2,
+            scriptDefault = 2,
+        });
         await SignIn("mlopez");
-        var cold = await app.SignedIn(confirmed: false);
+        var cold = await App.SignedIn(confirmed: false);
 
         async Task<bool> Asks(string path, object form)
         {
             var answer = await cold.PostAsJsonAsync(path, form);
-            return answer.StatusCode == HttpStatusCode.Forbidden && (await Json(answer)).TryGetProperty("confirm", out _);
+            return answer.StatusCode == HttpStatusCode.Forbidden && (await answer.Refusal()).TryGetProperty("confirm", out _);
         }
 
         Assert.True(await Asks($"/api/roles/{role}", new { permissions = new[] { "seats.view", "seats.wmi", "links.edit" } }));
@@ -152,7 +144,15 @@ public sealed class RolePermissionsTests : IDisposable
         Assert.True(await Asks("/api/accounts", new { username = "kiosk", password = "kiosk password" }));
         Assert.True(await Asks("/api/accounts/mlopez/password", new { password = "a new password" }));
 
-        Assert.False(await Asks($"/api/roles/{role}", new { name = "Front desk", about = "Phones", permissions = new[] { "seats.view" }, levels = new { servers = 1 }, newPolicies = 0, scriptDefault = 1 }));
+        Assert.False(await Asks($"/api/roles/{role}", new
+        {
+            name = "Front desk",
+            about = "Phones",
+            permissions = new[] { "seats.view" },
+            levels = new { servers = 1 },
+            newPolicies = 0,
+            scriptDefault = 1,
+        }));
         Assert.False(await Asks($"/api/roles/{role}/members/remove", new { kind = "local", name = "mlopez" }));
         Assert.False(await Asks("/api/accounts/mlopez/remove", new { }));
         Assert.False(await Asks($"/api/roles/{role}/delete", new { }));
@@ -171,7 +171,7 @@ public sealed class RolePermissionsTests : IDisposable
     public async Task Only_a_higher_tier_changes_gives_or_takes_a_role(int own, int other, bool isAllowed)
     {
         string[] all = ["access.view", "access.roles", "access.members"];
-        var admin = await app.SignedIn();
+        var admin = await App.SignedIn();
         var mine = own == 0 ? Roles.Admin : await Make(admin, new { name = "Mine", tier = own, permissions = all });
         var theirs = other == 0 ? Roles.Admin : await Make(admin, new { name = "Theirs", tier = other, permissions = all });
         var person = await SignIn("lead", true, mine);
@@ -184,39 +184,52 @@ public sealed class RolePermissionsTests : IDisposable
         var member = new { kind = "local", name = "intern" };
         var expected = isAllowed ? HttpStatusCode.OK : HttpStatusCode.BadRequest;
 
-        Assert.Equal(isAllowed, (await RoleOf(person, theirs)).GetProperty("manage").GetBoolean());
+        Assert.Equal(isAllowed, (await RoleOf(person, theirs)).Is("manage"));
+
         if (other == 0)
         {
-            Assert.Equal(expected, (await person.PostAsJsonAsync($"/api/roles/{theirs}/members", member)).StatusCode);
+            Assert.Equal(expected, await person.PostAsJsonAsync($"/api/roles/{theirs}/members", member).Status());
+
             return;
         }
-        Assert.Equal(expected, (await person.PostAsJsonAsync($"/api/roles/{theirs}", new { about = "Changed" })).StatusCode);
-        Assert.Equal(expected, (await person.PostAsJsonAsync($"/api/roles/{theirs}/members/edit", member)).StatusCode);
-        Assert.Equal(expected, (await person.PostAsJsonAsync($"/api/roles/{theirs}/members/remove", member)).StatusCode);
-        Assert.Equal(expected, (await person.PostAsJsonAsync($"/api/roles/{theirs}/delete", new { })).StatusCode);
+
+        Assert.Equal(expected, await person.PostAsJsonAsync($"/api/roles/{theirs}", new { about = "Changed" }).Status());
+        Assert.Equal(expected, await person.PostAsJsonAsync($"/api/roles/{theirs}/members/edit", member).Status());
+        Assert.Equal(expected, await person.PostAsJsonAsync($"/api/roles/{theirs}/members/remove", member).Status());
+        Assert.Equal(expected, await person.PostAsJsonAsync($"/api/roles/{theirs}/delete", new { }).Status());
     }
 
     [Fact]
     public async Task A_copy_of_a_role_has_no_more_than_whoever_made_it()
     {
-        var admin = await app.SignedIn();
+        var admin = await App.SignedIn();
         var strong = await Make(admin, new
         {
-            name = "Strong", permissions = new[] { "seats.view", "seats.remove", "ad.view" }, levels = new { servers = 4, workstations = 4 }, newGroups = 4,
-            policies = new { servers = 3 }, newPolicies = 3, scriptCategories = new Dictionary<string, int> { ["Domain"] = 4 }, scriptDefault = 4,
+            name = "Strong",
+            permissions = new[] { "seats.view", "seats.remove", "ad.view" },
+            levels = new { servers = 4, workstations = 4 },
+            newGroups = 4,
+            policies = new { servers = 3 },
+            newPolicies = 3,
+            scriptCategories = new Dictionary<string, int> { ["Domain"] = 4 },
+            scriptDefault = 4,
         });
         var lead = await Make(admin, new
         {
-            name = "Lead", permissions = new[] { "access.view", "access.roles", "seats.view", "ad.view" }, levels = new { servers = 1, workstations = 2 }, newGroups = 1,
-            newPolicies = 1, scriptDefault = 1,
+            name = "Lead",
+            permissions = new[] { "access.view", "access.roles", "seats.view", "ad.view" },
+            levels = new { servers = 1, workstations = 2 },
+            newGroups = 1,
+            newPolicies = 1,
+            scriptDefault = 1,
         });
         await Set(admin, lead, new { scope = new[] { Lab } });
         var person = await SignIn("lead", true, lead);
 
         var copy = await RoleOf(admin, await Make(person, new { name = "Copy", copy = strong }));
-        int Number(string of, string? at = null) => (at is null ? copy.GetProperty(of) : copy.GetProperty(of).GetProperty(at)).GetInt32();
+        int Number(string name, string? at = null) => (at is null ? copy.GetProperty(name) : copy.GetProperty(name).GetProperty(at)).GetInt32();
 
-        Assert.Equal(["seats.view"], copy.GetProperty("permissions").EnumerateArray().Select(key => key.GetString())); // ad.view reaches further than Lead does
+        Assert.Equal(["seats.view"], copy.Items("permissions").Select(key => key.GetString())); // ad.view reaches further than Lead does
         Assert.Equal((1, 2, 1), (Number("levels", "servers"), Number("levels", "workstations"), Number("newGroups")));
         Assert.Equal((1, 1), (Number("policies", "servers"), Number("newPolicies")));
         Assert.Equal((1, 1), (Number("scriptCategories", "Domain"), Number("scriptDefault")));
@@ -226,13 +239,16 @@ public sealed class RolePermissionsTests : IDisposable
     [Fact]
     public async Task A_refused_change_leaves_the_role_as_it_was()
     {
-        var admin = await app.SignedIn();
+        var admin = await App.SignedIn();
         var role = await Make(admin, new { name = "Desk", color = "#5FD4A0", levels = new { servers = 1 }, newPolicies = 1 });
         var before = (await RoleOf(admin, role)).GetRawText();
 
         var refused = await admin.PostAsJsonAsync($"/api/roles/{role}", new
         {
-            name = "Front desk", levels = new { servers = 4 }, newPolicies = 3, scriptCategories = new Dictionary<string, int> { ["Not there"] = 1 },
+            name = "Front desk",
+            levels = new { servers = 4 },
+            newPolicies = 3,
+            scriptCategories = new Dictionary<string, int> { ["Not there"] = 1 },
         });
         await Make(admin, new { name = "Another", color = "#5FD4A0" });
 
@@ -243,29 +259,52 @@ public sealed class RolePermissionsTests : IDisposable
     [Fact]
     public async Task An_account_is_not_made_when_it_cannot_have_its_roles()
     {
-        var admin = await app.SignedIn();
-        var lead = await Make(admin, new { name = "Lead", permissions = new[] { "access.view", "access.local", "access.members", "ad.view" } });
+        var admin = await App.SignedIn();
+        var lead = await Make(admin, new
+        {
+            name = "Lead",
+            permissions = new[] { "access.view", "access.local", "access.members", "ad.view" },
+        });
         await Set(admin, lead, new { scope = new[] { Lab } });
         var desk = await Make(admin, new { name = "Desk", tier = 2 });
         var everywhere = await Make(admin, new { name = "Everywhere", tier = 2, permissions = new[] { "ad.view" } });
         var person = await SignIn("lead", true, lead);
 
-        var refused = await person.PostAsJsonAsync("/api/accounts", new { username = "kiosk", password = "kiosk password", roles = new[] { desk, everywhere } });
-        var made = await person.PostAsJsonAsync("/api/accounts", new { username = "kiosk", password = "kiosk password", roles = new[] { desk } });
+        var refused = await person.PostAsJsonAsync("/api/accounts", new
+        {
+            username = "kiosk",
+            password = "kiosk password",
+            roles = new[] { desk, everywhere },
+        });
+        var made = await person.PostAsJsonAsync("/api/accounts", new
+        {
+            username = "kiosk",
+            password = "kiosk password",
+            roles = new[] { desk },
+        });
 
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
-        Assert.StartsWith("This assignment can't reach further", await Error(refused));
+        Assert.StartsWith("This assignment can't reach further", await refused.Error());
         Assert.Equal(HttpStatusCode.OK, made.StatusCode);
-        Assert.Equal(1, (await RoleOf(admin, desk)).GetProperty("members").GetArrayLength());
+        Assert.Single((await RoleOf(admin, desk)).Items("members"));
     }
 
     [Fact]
     public void Administrator_has_every_level_and_a_group_follows_the_one_it_is_in()
     {
         var admin = new Role { Id = Roles.Admin };
-        var desk = new Role { Id = "desk", Levels = new() { ["servers"] = 1, ["laptops"] = 0 }, NewGroups = 2, Policies = new() { ["servers"] = 0 }, NewPolicies = 1 };
+        var desk = new Role
+        {
+            Id = "desk",
+            Levels = new() { ["servers"] = 1, ["laptops"] = 0 },
+            NewGroups = 2,
+            Policies = new() { ["servers"] = 0 },
+            NewPolicies = 1,
+        };
 
-        Assert.Equal((DeviceGroups.Remove, DevicePolicies.Delete), (Roles.LevelIn(admin, ["servers"]), Roles.PolicyLevel(admin, "servers")));
+        Assert.Equal(
+            (DeviceGroups.Remove, DevicePolicies.Delete),
+            (Roles.LevelIn(admin, ["servers"]), Roles.PolicyLevel(admin, "servers")));
         Assert.Equal(1, Roles.LevelIn(desk, ["dcs", "servers"]));
         Assert.Equal(0, Roles.LevelIn(desk, ["laptops", "workstations"]));
         Assert.Equal(2, Roles.LevelIn(desk, ["kiosks"]));
@@ -275,40 +314,57 @@ public sealed class RolePermissionsTests : IDisposable
     [Fact]
     public async Task The_activity_log_says_what_changed_about_a_role()
     {
-        var admin = await app.SignedIn();
-        var role = await Make(admin, new { name = "Desk", tier = 2, permissions = new[] { "ad.view", "seats.view" }, levels = new { servers = 1 } });
+        var admin = await App.SignedIn();
+        var role = await Make(admin, new
+        {
+            name = "Desk",
+            tier = 2,
+            permissions = new[] { "ad.view", "seats.view" },
+            levels = new { servers = 1 },
+        });
 
         await Set(admin, role, new
         {
-            name = "Front desk", about = "Phones", tier = 1, permissions = new[] { "ad.view", "links.edit" }, scope = new[] { Lab }, levels = new { servers = 2 }, newGroups = 1,
-            policies = new { workstations = 2 }, newPolicies = 1, scriptDefault = 1,
+            name = "Front desk",
+            about = "Phones",
+            tier = 1,
+            permissions = new[] { "ad.view", "links.edit" },
+            scope = new[] { Lab },
+            levels = new { servers = 2 },
+            newGroups = 1,
+            policies = new { workstations = 2 },
+            newPolicies = 1,
+            scriptDefault = 1,
         });
-        var log = app.Services.GetRequiredService<ActivityLog>().Recent(5).First(entry => entry.Action == "role.change");
+        var log = App.Services.GetRequiredService<ActivityLog>().Recent(5).First(entry => entry.Action == "role.change");
 
         Assert.Equal("Changed the role Front desk", log.Title);
         Assert.StartsWith("Scripts: every category from No access to Run; ", log.Detail);
         Assert.Equal(
             " Device policies: Servers from No access to View; Workstations from No access to View and edit; new policies from No access to View."
-            + " Device access: Servers from View to View and run; Domain controllers from View to View and run; Workstations from No access to View; Laptops from No access to View;"
-            + " new groups from No access to View. Renamed from Desk. Moved from tier 2 to tier 1. Permissions added: Manage links. Permissions removed: View computers."
-            + " Scope: Lab. Colour or description changed.", log.Detail![log.Detail.IndexOf(" Device policies")..]);
+                + " Device access: Servers from View to View and run; Domain controllers from View to View and run; Workstations from No access to View; Laptops from No access to View;"
+                + " new groups from No access to View. Renamed from Desk. Moved from tier 2 to tier 1. Permissions added: Manage links. Permissions removed: View computers."
+                + " Scope: Lab. Colour or description changed.",
+            log.Detail![log.Detail!.IndexOf(" Device policies")..]);
     }
 
     [Fact]
     public async Task The_page_gets_every_field_of_a_role_it_reads()
     {
-        var admin = await app.SignedIn();
+        var admin = await App.SignedIn();
         await Give(admin, Roles.Admin, await Account(admin, "spare"));
 
-        var answer = await admin.GetFromJsonAsync<JsonElement>("/api/roles");
-        static string Names(JsonElement of) => string.Join(' ', of.EnumerateObject().Select(field => field.Name));
+        var answer = await admin.GetJson("/api/roles");
+        static string Names(JsonElement fields) => string.Join(' ', fields.EnumerateObject().Select(field => field.Name));
 
         Assert.Equal("catalog scoped roles people company local domain machine windowsAdmins me", Names(answer));
         Assert.Equal(
             "id name about color tier levels newGroups policies newPolicies scriptCategories scriptDefault scriptOwn permissions scope mfa members builtIn manage",
             Names(answer.GetProperty("roles")[0]));
         Assert.Equal("kind name display added addedBy scope ends reason", Names(answer.GetProperty("roles")[0].GetProperty("members")[0]));
-        Assert.Equal("source username name domain groups lastSignIn mfa mfaReset signIn companyLast", Names(answer.GetProperty("people")[0]));
+        Assert.Equal(
+            "source username name domain groups lastSignIn mfa mfaReset signIn companyLast",
+            Names(answer.GetProperty("people")[0]));
         Assert.Equal("username source roles tier can newGroups newPolicies", Names(answer.GetProperty("me")));
         Assert.Equal("key name icon actions", Names(answer.GetProperty("catalog")[0]));
         Assert.Equal("key name about needs", Names(answer.GetProperty("catalog")[0].GetProperty("actions")[0]));
@@ -316,7 +372,7 @@ public sealed class RolePermissionsTests : IDisposable
 
     private static async Task<string> Account(HttpClient admin, string username)
     {
-        (await admin.PostAsJsonAsync("/api/accounts", new { username, password = $"{username} password" })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync("/api/accounts", new { username, password = $"{username} password" }).Ok();
         return username;
     }
 }

@@ -1,59 +1,27 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Depends on, timed pauses, test alerts and gathered alerts.</summary>
-public sealed class AlertsTests : IDisposable
+public sealed class AlertsTests : AppTests
 {
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-alerts-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
-
-    public AlertsTests()
-    {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-    }
-
-    public void Dispose()
-    {
-        app.Dispose();
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Left for the temp folder's own cleanup.
-        }
-    }
-
-    private Sensors Sensors => app.Services.GetRequiredService<Sensors>();
+    private Sensors Sensors => App.Services.GetRequiredService<Sensors>();
 
     private Sensor Named(string name) => Sensors.All().Single(s => s.Name == name);
 
-    private async Task Minute(int minutes = 1)
-    {
-        for (var i = 0; i < minutes; i++)
-        {
-            app.Clock.Advance(TimeSpan.FromMinutes(1));
-            await Sensors.Tick(CancellationToken.None);
-        }
-    }
-
-    private static async Task Add(HttpClient admin, object sensor) => (await admin.PostAsJsonAsync("/api/sensors", sensor)).EnsureSuccessStatusCode();
+    private static async Task Add(HttpClient admin, object sensor) =>
+        await admin.PostAsJsonAsync("/api/sensors", sensor).Ok();
 
     [Fact]
     public async Task The_activity_log_names_a_built_in_alert_the_way_the_page_does()
     {
-        var admin = await app.SignedIn();
-        var assets = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets");
+        var admin = await App.SignedIn();
+        var assets = Repo.Assets;
         var page = await File.ReadAllTextAsync(Path.Combine(assets, "built-in-alerts.js"));
 
-        (await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true }).Ok();
         var log = await admin.GetStringAsync("/api/activity/find");
 
         Assert.Contains("Changed the alert rule Computer stopped checking in", log);
@@ -63,44 +31,49 @@ public sealed class AlertsTests : IDisposable
     [Fact]
     public async Task A_sensor_behind_one_thats_down_waits_and_alerts_only_if_its_still_down_once_that_one_is_back()
     {
-        var admin = await app.SignedIn();
-        await TestApp.Alerting(admin, 0, await TestApp.Notification(admin));
-        await Add(admin, new { kind = "ping", target = "192.168.2.1", name = "Gateway"});
+        var admin = await App.SignedIn();
+        await admin.SetAlerts(0, await admin.AddMail());
+        await Add(admin, new { kind = "ping", target = "192.0.2.1", name = "Gateway" });
         var gateway = Named("Gateway").Id;
-        await Add(admin, new { kind = "ping", target = "192.168.2.21", name = "esxi01", dependsOn = gateway });
-        await Add(admin, new { kind = "ping", target = "192.168.2.18", name = "esxi02", dependsOn = gateway });
-        foreach (var down in new[] { "192.168.2.1", "192.168.2.21", "192.168.2.18" })
+        await Add(admin, new { kind = "ping", target = "192.0.2.21", name = "esxi01", dependsOn = gateway });
+        await Add(admin, new { kind = "ping", target = "192.0.2.18", name = "esxi02", dependsOn = gateway });
+        foreach (var down in new[] { "192.0.2.1", "192.0.2.21", "192.0.2.18" })
         {
-            app.Probe.Finds[down] = new Probe(false, Note: "No reply");
+            App.Probe.Finds[down] = new Probe(false, Note: "No reply");
         }
 
-        await Minute(3);
-        var view = await admin.GetFromJsonAsync<JsonElement>("/api/sensors");
-        var esxi = view.GetProperty("sensors").EnumerateArray().Single(s => s.GetProperty("name").GetString() == "esxi01");
-        var gatewayAlert = Assert.Single(app.Mail.Sent);
+        await App.Minutes(3);
+        var view = await admin.GetJson("/api/sensors");
+        var esxi = view.Items("sensors").Single(s => s.Text("name") == "esxi01");
+        var gatewayAlert = Assert.Single(App.Mail.Sent);
 
         Assert.Equal("Gateway is down", gatewayAlert.Subject);
         Assert.Contains(gatewayAlert.Facts, f => f.Label == "Dependent sensors" && f.Value == "esxi01 and esxi02");
-        Assert.Equal("wait", esxi.GetProperty("status").GetString());
-        Assert.Equal("Gateway", esxi.GetProperty("waits").GetString());
+        Assert.Equal("wait", esxi.Text("status"));
+        Assert.Equal("Gateway", esxi.Text("waits"));
 
-        // The gateway comes back with esxi02 behind it; esxi01 stays down, and only then alerts.
-        app.Probe.Finds.Remove("192.168.2.1");
-        app.Probe.Finds.Remove("192.168.2.18");
-        await Minute(2);
+        App.Probe.Finds.Remove("192.0.2.1");
+        App.Probe.Finds.Remove("192.0.2.18");
+        await App.Minutes(2);
 
-        Assert.Contains(app.Mail.Sent, m => m.Subject == "esxi01 is down");
-        Assert.DoesNotContain(app.Mail.Sent, m => m.Subject == "esxi02 is down");
+        Assert.Contains(App.Mail.Sent, m => m.Subject == "esxi01 is down");
+        Assert.DoesNotContain(App.Mail.Sent, m => m.Subject == "esxi02 is down");
     }
 
     [Fact]
     public async Task A_sensor_cant_depend_on_one_that_depends_on_it()
     {
-        var admin = await app.SignedIn();
-        await Add(admin, new { kind = "ping", target = "192.168.2.1", name = "Gateway" });
-        await Add(admin, new { kind = "ping", target = "192.168.2.2", name = "Switch", dependsOn = Named("Gateway").Id });
+        var admin = await App.SignedIn();
+        await Add(admin, new { kind = "ping", target = "192.0.2.1", name = "Gateway" });
+        await Add(admin, new { kind = "ping", target = "192.0.2.2", name = "Switch", dependsOn = Named("Gateway").Id });
 
-        var loop = await admin.PostAsJsonAsync($"/api/sensors/{Named("Gateway").Id}", new { kind = "ping", target = "192.168.2.1", name = "Gateway", dependsOn = Named("Switch").Id });
+        var loop = await admin.PostAsJsonAsync($"/api/sensors/{Named("Gateway").Id}", new
+        {
+            kind = "ping",
+            target = "192.0.2.1",
+            name = "Gateway",
+            dependsOn = Named("Switch").Id,
+        });
 
         Assert.Equal(HttpStatusCode.BadRequest, loop.StatusCode);
         Assert.Contains("circular dependency", await loop.Content.ReadAsStringAsync());
@@ -109,67 +82,71 @@ public sealed class AlertsTests : IDisposable
     [Fact]
     public async Task A_timed_pause_ends_by_itself_and_takes_what_depends_on_it_along()
     {
-        var admin = await app.SignedIn();
-        await Add(admin, new { kind = "ping", target = "192.168.2.1", name = "Gateway" });
+        var admin = await App.SignedIn();
+        await Add(admin, new { kind = "ping", target = "192.0.2.1", name = "Gateway" });
         var gateway = Named("Gateway").Id;
-        await Add(admin, new { kind = "ping", target = "192.168.2.21", name = "esxi01", dependsOn = gateway });
+        await Add(admin, new { kind = "ping", target = "192.0.2.21", name = "esxi01", dependsOn = gateway });
 
-        (await admin.PostAsJsonAsync($"/api/sensors/{gateway}/pause", new { paused = true, minutes = 15, dependents = true })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync($"/api/sensors/{gateway}/pause", new { paused = true, minutes = 15, dependents = true }).Ok();
         Assert.True(Named("esxi01").Paused);
         Assert.Equal(gateway, Named("esxi01").PausedWith);
-        await Minute(16);
+
+        await App.Minutes(16);
 
         Assert.False(Named("Gateway").Paused);
         Assert.False(Named("esxi01").Paused);
 
-        admin = await app.SignedIn(); // the session ran out while the clock moved on
-        // Paused until started again: starting the gateway starts what went with it.
-        (await admin.PostAsJsonAsync($"/api/sensors/{gateway}/pause", new { paused = true, dependents = true })).EnsureSuccessStatusCode();
-        await Minute(60);
+        // the session ran out while the clock moved on
+        admin = await App.SignedIn();
+        await admin.PostAsJsonAsync($"/api/sensors/{gateway}/pause", new { paused = true, dependents = true }).Ok();
+        await App.Minutes(60);
         Assert.True(Named("esxi01").Paused);
-        admin = await app.SignedIn();
-        (await admin.PostAsJsonAsync($"/api/sensors/{gateway}/pause", new { paused = false })).EnsureSuccessStatusCode();
+
+        admin = await App.SignedIn();
+        await admin.PostAsJsonAsync($"/api/sensors/{gateway}/pause", new { paused = false }).Ok();
         Assert.False(Named("esxi01").Paused);
     }
 
     [Fact]
     public async Task A_test_alert_goes_to_the_sensors_channels_marked_as_a_test()
     {
-        var admin = await app.SignedIn();
-        await TestApp.Alerting(admin, 5, await TestApp.Notification(admin), await TestApp.Notification(admin, "Phone", "ntfy", "https://ntfy.sh/lab-alerts"));
-        await Add(admin, new { kind = "ping", target = "192.168.2.1", name = "Gateway" });
+        var admin = await App.SignedIn();
+        await admin.SetAlerts(5,
+            await admin.AddMail(),
+            await admin.AddChannel("Phone", "ntfy", "https://ntfy.sh/lab-alerts"));
+        await Add(admin, new { kind = "ping", target = "192.0.2.1", name = "Gateway" });
         var id = Named("Gateway").Id;
 
         var sent = await admin.PostAsJsonAsync($"/api/sensors/{id}/test", new { });
         var again = await admin.PostAsJsonAsync($"/api/sensors/{id}/test", new { });
 
-        sent.EnsureSuccessStatusCode();
-        Assert.Contains(app.Mail.Sent, m => m.Subject == "Test: Gateway is down");
-        Assert.Contains(app.Hooks.Sent, h => h.Kind == "ntfy" && h.Note.Subject == "Test: Gateway is down");
+        await sent.Ok();
+        Assert.Contains(App.Mail.Sent, m => m.Subject == "Test: Gateway is down");
+        Assert.Contains(App.Hooks.Sent, h => h.Kind == "ntfy" && h.Note.Subject == "Test: Gateway is down");
         Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
-        Assert.Single(app.Mail.Sent);
+        Assert.Single(App.Mail.Sent);
     }
 
     [Fact]
     public async Task Down_alerts_close_together_go_out_as_one_when_gathered()
     {
-        var admin = await app.SignedIn();
-        await TestApp.Alerting(admin, 0, await TestApp.Notification(admin));
-        (await admin.PostAsJsonAsync("/api/sensors/gather", new { on = true, secs = 60 })).EnsureSuccessStatusCode();
-        foreach (var (name, target) in new[] { ("TrueNAS", "192.168.2.23"), ("Plex", "192.168.2.24"), ("pihole", "192.168.2.25"), ("Switch", "192.168.2.2") })
+        var admin = await App.SignedIn();
+        await admin.SetAlerts(0, await admin.AddMail());
+        await admin.PostAsJsonAsync("/api/sensors/gather", new { on = true, secs = 60 }).Ok();
+        await Add(admin, new { kind = "ping", target = "192.0.2.2", name = "Switch" });
+        foreach (var (name, target) in new[] { ("TrueNAS", "192.0.2.23"), ("Plex", "192.0.2.24"), ("pihole", "192.0.2.25") })
         {
-            await Add(admin, new { kind = "ping", target, name});
-            if (name != "Switch")
-            {
-                app.Probe.Finds[target] = new Probe(false, Note: "No reply");
-            }
+            await Add(admin, new { kind = "ping", target, name });
+            App.Probe.Finds[target] = new Probe(false, Note: "No reply");
         }
 
-        await Minute(2); // down, and the first alert waits for others
-        Assert.Empty(app.Mail.Sent);
-        await Minute();
+        // down, and the first alert waits for others
+        await App.Minutes(2);
+        Assert.Empty(App.Mail.Sent);
 
-        var one = Assert.Single(app.Mail.Sent);
+        await App.Minutes();
+
+        var one = Assert.Single(App.Mail.Sent);
         Assert.Equal("3 sensors are down", one.Subject);
         Assert.Contains(one.Facts, f => f.Label == "Still up" && f.Value == "Switch");
         Assert.Contains("grouped with 2 other sensors", await admin.GetStringAsync($"/api/sensors/{Named("Plex").Id}"));
@@ -178,69 +155,93 @@ public sealed class AlertsTests : IDisposable
     [Fact]
     public async Task A_watched_link_gets_a_sensor_that_gives_it_its_dot_and_goes_with_it()
     {
-        var admin = await app.SignedIn();
-        await TestApp.Alerting(admin, 0, await TestApp.Notification(admin));
+        var admin = await App.SignedIn();
+        await admin.SetAlerts(0, await admin.AddMail());
         var watch = new { on = true, after = 0, again = 0, back = true };
-        var made = await (await admin.PostAsJsonAsync("/api/links", new { name = "Grafana", url = "https://grafana.amw.com", group = "Monitoring", watch })).Content.ReadFromJsonAsync<JsonElement>();
-        var id = made.GetProperty("id").GetString();
+        var made = await admin.PostAsJsonAsync("/api/links", new
+        {
+            name = "Grafana",
+            url = "https://grafana.contoso.com",
+            group = "Monitoring",
+            watch,
+        }).Json();
+        var id = made.Text("id");
         var sensor = Named("Grafana");
-        app.Probe.Finds[sensor.Target] = new Probe(false, Note: "No reply");
-        await Minute(3);
-        var states = await admin.GetFromJsonAsync<JsonElement>("/api/links/states");
-        var refused = await admin.PostAsJsonAsync("/api/links", new { name = "NAS shell", url = "ssh://192.168.2.23", watch });
+        App.Probe.Finds[sensor.Target] = new Probe(false, Note: "No reply");
+        await App.Minutes(3);
+        var states = await admin.GetJson("/api/links/states");
+        var refused = await admin.PostAsJsonAsync("/api/links", new { name = "NAS shell", url = "ssh://192.0.2.23", watch });
 
-        Assert.Equal(sensor.Id, made.GetProperty("sensor").GetString());
+        Assert.Equal(sensor.Id, made.Text("sensor"));
         Assert.Equal(("web", "Monitoring", true), (sensor.Kind, sensor.Group, sensor.Link));
-        Assert.Equal(app.Services.GetRequiredService<Alerts>().StartType().Id, sensor.Rule); // the usual alert type
-        Assert.True(states.GetProperty("states").GetProperty(id!).GetProperty("down").GetBoolean());
-        Assert.Equal(app.Services.GetRequiredService<Alerts>().StartType().Name, states.GetProperty("states").GetProperty(id!).GetProperty("alert").GetString());
-        Assert.Contains(app.Mail.Sent, m => m.Subject == "Grafana is down");
+        Assert.Equal(App.Services.GetRequiredService<Alerts>().StartType().Id, sensor.Rule);
+        Assert.True(states.GetProperty("states").GetProperty(id!).Is("down"));
+        Assert.Equal(
+            App.Services.GetRequiredService<Alerts>().StartType().Name,
+            states.GetProperty("states").GetProperty(id!).Text("alert"));
+        Assert.Contains(App.Mail.Sent, m => m.Subject == "Grafana is down");
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
 
-        admin = await app.SignedIn();
-        var off = await (await admin.PostAsJsonAsync($"/api/links/{id}", new { name = "Grafana", url = "https://grafana.amw.com", watch = new { on = false } })).Content.ReadFromJsonAsync<JsonElement>();
+        admin = await App.SignedIn();
+        var off = await admin.PostAsJsonAsync($"/api/links/{id}", new
+        {
+            name = "Grafana",
+            url = "https://grafana.contoso.com",
+            watch = new { on = false },
+        }).Json();
         Assert.Equal(JsonValueKind.Null, off.GetProperty("sensor").ValueKind);
         Assert.Empty(Sensors.All());
 
-        // Watched again with another alert type picked.
-        var critical = await TestApp.AlertType(admin, "Critical", 0, 60);
-        (await admin.PostAsJsonAsync($"/api/links/{id}", new { name = "Grafana", url = "https://grafana.amw.com", watch = new { on = true, type = critical } })).EnsureSuccessStatusCode();
+        var critical = await admin.AddAlertType("Critical", 0, 60);
+        await admin.PostAsJsonAsync($"/api/links/{id}", new
+        {
+            name = "Grafana",
+            url = "https://grafana.contoso.com",
+            watch = new { on = true, type = critical },
+        }).Ok();
         Assert.Equal((critical, true), (Named("Grafana").Rule, Named("Grafana").Link));
-        (await admin.PostAsJsonAsync($"/api/links/{id}/delete", new { })).EnsureSuccessStatusCode();
+
+        await admin.PostAsJsonAsync($"/api/links/{id}/delete", new { }).Ok();
         Assert.Empty(Sensors.All());
     }
 
     [Fact]
     public async Task Links_ticked_together_are_watched_together_and_unticked_ones_stop()
     {
-        var admin = await app.SignedIn();
-        async Task<string> Link(string name, string url) => (await (await admin.PostAsJsonAsync("/api/links", new { name, url, group = "Network" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
-        var gateway = await Link("Gateway", "https://192.168.2.1");
-        var nas = await Link("TrueNAS", "https://192.168.2.23");
-        var shell = await Link("NAS shell", "ssh://192.168.2.23");
+        var admin = await App.SignedIn();
+        async Task<string> Link(string name, string url) =>
+            await admin.PostAsJsonAsync("/api/links", new { name, url, group = "Network" }).Id();
+        var gateway = await Link("Gateway", "https://192.0.2.1");
+        var nas = await Link("TrueNAS", "https://192.0.2.23");
+        var shell = await Link("NAS shell", "ssh://192.0.2.23");
 
-        var first = await (await admin.PostAsJsonAsync("/api/links/watch", new { watch = new[] { gateway, nas, shell }, after = 10 })).Content.ReadFromJsonAsync<JsonElement>();
-        var second = await (await admin.PostAsJsonAsync("/api/links/watch", new { unwatch = new[] { nas } })).Content.ReadFromJsonAsync<JsonElement>();
+        var first = await admin.PostAsJsonAsync("/api/links/watch", new { watch = new[] { gateway, nas, shell }, after = 10 }).Json();
+        var second = await admin.PostAsJsonAsync("/api/links/watch", new { unwatch = new[] { nas } }).Json();
 
-        Assert.Equal(2, first.GetProperty("watched").GetInt32());
+        Assert.Equal(2, first.Number("watched"));
         Assert.Contains("NAS shell", first.GetProperty("skipped")[0].GetString());
-        Assert.Equal(1, second.GetProperty("stopped").GetInt32());
+        Assert.Equal(1, second.Number("stopped"));
         Assert.Equal("Gateway", Assert.Single(Sensors.All()).Name);
-        Assert.Equal((app.Services.GetRequiredService<Alerts>().StartType().Id, true), (Sensors.All()[0].Rule, Sensors.All()[0].Link));
+        Assert.Equal((App.Services.GetRequiredService<Alerts>().StartType().Id, true), (Sensors.All()[0].Rule, Sensors.All()[0].Link));
     }
 
     [Fact]
     public async Task Dragging_a_sensor_to_another_group_changes_only_its_group()
     {
-        var admin = await app.SignedIn();
-        var slow = await TestApp.AlertType(admin, "Slow", 10);
+        var admin = await App.SignedIn();
+        var slow = await admin.AddAlertType("Slow", 10);
         await Add(admin, new
         {
-            kind = "web", target = "https://192.168.2.1", name = "UniFi", expect = "text", text = "UniFi OS", tags = new[] { "network" },
+            kind = "web",
+            target = "https://192.0.2.1",
+            name = "UniFi",
+            expect = "text",
+            text = "UniFi OS",
+            tags = new[] { "network" },
             rule = slow,
         });
 
-        (await admin.PostAsJsonAsync($"/api/sensors/{Named("UniFi").Id}/move", new { group = "Network" })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync($"/api/sensors/{Named("UniFi").Id}/move", new { group = "Network" }).Ok();
         var moved = Named("UniFi");
 
         Assert.Equal("Network", moved.Group);
@@ -252,31 +253,40 @@ public sealed class AlertsTests : IDisposable
     [Fact]
     public async Task A_rule_with_an_alert_type_sends_where_that_type_sends_and_follows_it_when_it_changes()
     {
-        var admin = await app.SignedIn();
-        var me = await TestApp.Notification(admin);
-        var team = await TestApp.Notification(admin, "Team", "ntfy", "https://ntfy.sh/rabbidlab-test");
-        var critical = await TestApp.AlertType(admin, "Critical", 0, to: me);
-        var alerts = app.Services.GetRequiredService<Alerts>();
+        var admin = await App.SignedIn();
+        var me = await admin.AddMail();
+        var team = await admin.AddChannel("Team", "ntfy", "https://ntfy.sh/rabbidlab-test");
+        var critical = await admin.AddAlertType("Critical", 0, to: me);
+        var alerts = App.Services.GetRequiredService<Alerts>();
 
-        (await admin.PostAsJsonAsync("/api/alerts/rules/update.failed", new { on = true, type = critical })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync("/api/alerts/rules/update.failed", new { on = true, type = critical }).Ok();
         var before = alerts.Rule("update.failed");
-        (await admin.PostAsJsonAsync($"/api/alerts/types/{critical}", new { name = "Critical", after = 0, again = 0, back = true, to = new[] { me, team } })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync($"/api/alerts/types/{critical}", new
+        {
+            name = "Critical",
+            after = 0,
+            again = 0,
+            back = true,
+            to = new[] { me, team },
+        }).Ok();
 
         Assert.Equal(critical, before.Type);
         Assert.Equal([me], before.To);
         Assert.Equal([me, team], alerts.Rule("update.failed").To);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/alerts/rules/update.failed", new { type = "gone" })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            await admin.PostAsJsonAsync("/api/alerts/rules/update.failed", new { type = "gone" }).Status());
     }
 
     [Fact]
     public async Task Deleting_an_alert_type_moves_its_rules_to_the_one_new_sensors_start_with()
     {
-        var admin = await app.SignedIn();
-        var odd = await TestApp.AlertType(admin, "Odd hours", 5);
-        var alerts = app.Services.GetRequiredService<Alerts>();
-        (await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true, type = odd })).EnsureSuccessStatusCode();
+        var admin = await App.SignedIn();
+        var odd = await admin.AddAlertType("Odd hours", 5);
+        var alerts = App.Services.GetRequiredService<Alerts>();
+        await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true, type = odd }).Ok();
 
-        (await admin.PostAsJsonAsync($"/api/alerts/types/{odd}/delete", new { })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync($"/api/alerts/types/{odd}/delete", new { }).Ok();
 
         Assert.Equal(alerts.StartType().Id, alerts.Rule("seat.offline").Type);
     }
@@ -284,28 +294,18 @@ public sealed class AlertsTests : IDisposable
     [Fact]
     public void A_rule_that_already_sent_somewhere_gets_the_alert_type_sending_there_or_a_new_one()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "rabbidlab-alerts-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "alerts.json"), """
+        File.WriteAllText(
+            Path.Combine(Data, "alerts.json"),
+            """
             { "seeded": true, "startType": "t1", "types": [ { "id": "t1", "name": "Default", "after": 5, "to": ["a"] } ],
-              "rules": { "update.failed": { "on": true, "to": ["a"] }, "seat.offline": { "on": true, "to": ["b"] }, "update.ready": { "on": false } } }
+              "rules": { "update.failed": { "on": true, "to": ["a"] }, "seat.offline": { "on": true, "to": ["b"] },
+              "update.ready": { "on": false } } }
             """);
-        using (var other = new TestApp(folder))
-        {
-            var alerts = other.Services.GetRequiredService<Alerts>();
+        var alerts = App.Services.GetRequiredService<Alerts>();
 
-            var made = alerts.Types().Single(t => t.Id != "t1");
-            Assert.Equal("t1", alerts.Rule("update.failed").Type);
-            Assert.Equal(("Other alerts", made.Id), (made.Name, alerts.Rule("seat.offline").Type));
-            Assert.Null(alerts.Rule("update.ready").Type);
-        }
-        try
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Left for the temp folder's own cleanup.
-        }
+        var made = alerts.Types().Single(type => type.Id != "t1");
+        Assert.Equal("t1", alerts.Rule("update.failed").Type);
+        Assert.Equal(("Other alerts", made.Id), (made.Name, alerts.Rule("seat.offline").Type));
+        Assert.Null(alerts.Rule("update.ready").Type);
     }
 }

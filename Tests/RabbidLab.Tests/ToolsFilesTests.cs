@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,50 +9,26 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Tests;
 
-/// <summary>files, registry, drives and the screenshot, with a pretend client on the other end</summary>
-public sealed class ToolsFilesTests : IDisposable
+public sealed class ToolsFilesTests : AppTests
 {
     private const string Version = "1.1.466";
     private const int Megabyte = 1024 * 1024;
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-toolfiles-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
 
-    public ToolsFilesTests()
-    {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-    }
-
-    public void Dispose()
-    {
-        app.Dispose();
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // still in use, temp cleanup gets it
-        }
-    }
-
-    private static async Task<JsonElement> Json(HttpResponseMessage response) => await response.Content.ReadFromJsonAsync<JsonElement>();
-
-    private static string? Text(JsonElement json, string name) => json.GetProperty(name).GetString();
+    private static string? Text(JsonElement json, string name) => json.Text(name);
 
     private ActivityEntry Logged(string action) =>
-        app.Services.GetRequiredService<ActivityLog>().Recent(100).Single(e => e.Action == action);
+        App.Services.GetRequiredService<ActivityLog>().Recent(100).Single(e => e.Action == action);
 
     private async Task<(HttpClient Admin, string Id, HttpClient Client)> Computer()
     {
-        var admin = await app.SignedIn();
-        (await admin.PostAsJsonAsync("/api/clients/settings", new { approve = false })).EnsureSuccessStatusCode();
+        var admin = await App.SignedIn();
+        await admin.LetComputersIn();
 
         var computer = new { computer = "SHOP-PC", os = "Windows 11 Pro", version = Version };
-        var joined = await Json(await app.CreateClient().PostAsJsonAsync("/api/clients/join", computer));
+        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", computer).Json();
         var id = Text(joined, "id")!;
 
-        var client = app.CreateClient();
+        var client = App.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{Text(joined, "secret")}");
         return (admin, id, client);
     }
@@ -62,7 +37,7 @@ public sealed class ToolsFilesTests : IDisposable
     private async Task<Task<List<JsonElement>>> Answering(string id, HttpClient client, int orders, Func<JsonElement, AccountAnswer> answer)
     {
         var next = client.PostAsync("/api/clients/next", null);
-        var commands = app.Services.GetRequiredService<ClientCommands>();
+        var commands = App.Services.GetRequiredService<ClientCommands>();
         while (!commands.Listening(id) && !next.IsCompleted)
         {
             await Task.Delay(10);
@@ -75,7 +50,7 @@ public sealed class ToolsFilesTests : IDisposable
             var taken = new List<JsonElement>();
             while (true)
             {
-                var order = await Json(await next);
+                var order = await next.Json();
                 taken.Add(order);
                 if (taken.Count < orders)
                 {
@@ -84,7 +59,7 @@ public sealed class ToolsFilesTests : IDisposable
 
                 var said = answer(order);
                 said.Id = Text(order, "id");
-                (await client.PostAsJsonAsync("/api/clients/done", said, JsonSerializerOptions.Web)).EnsureSuccessStatusCode();
+                await client.PostAsJsonAsync("/api/clients/done", said, JsonSerializerOptions.Web).Ok();
                 if (taken.Count == orders)
                 {
                     return taken;
@@ -98,20 +73,29 @@ public sealed class ToolsFilesTests : IDisposable
     {
         var (admin, id, client) = await Computer();
 
-        var served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true, Rows = [["C:\\", "drive", "1000", "400", "Windows", ""]] });
-        var drive = (await Json(await admin.GetAsync($"/api/clients/{id}/tools/files"))).GetProperty("drives")[0];
+        var served = await Answering(id, client, 1, _ => new AccountAnswer
+        {
+            Ok = true,
+            Rows = [["C:\\", "drive", "1000", "400", "Windows", ""]],
+        });
+        var drive = (await admin.GetJson($"/api/clients/{id}/tools/files")).GetProperty("drives")[0];
         await served;
         Assert.Equal(400, drive.GetProperty("free").GetInt64());
 
-        served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true, Detail = @"C:\Temp", Rows = [["a.txt", "file", "12", "2026-12-01", "1", "0"]] });
-        var folder = await Json(await admin.GetAsync($@"/api/clients/{id}/tools/files?path=c:\temp"));
+        served = await Answering(id, client, 1, _ => new AccountAnswer
+        {
+            Ok = true,
+            Detail = @"C:\Temp",
+            Rows = [["a.txt", "file", "12", "2026-12-01", "1", "0"]],
+        });
+        var folder = await admin.GetJson($@"/api/clients/{id}/tools/files?path=c:\temp");
         await served;
         var item = folder.GetProperty("items")[0];
         Assert.Equal(@"C:\Temp", Text(folder, "path"));
         Assert.Equal("a.txt", Text(item, "name"));
         Assert.Equal(12, item.GetProperty("size").GetInt64());
-        Assert.True(item.GetProperty("hidden").GetBoolean());
-        Assert.False(item.GetProperty("dir").GetBoolean());
+        Assert.True(item.Is("hidden"));
+        Assert.False(item.Is("dir"));
     }
 
     [Fact]
@@ -140,7 +124,9 @@ public sealed class ToolsFilesTests : IDisposable
         var (admin, id, client) = await Computer();
 
         var served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true, Total = 100, Detail = "" });
-        await Assert.ThrowsAnyAsync<Exception>(() => admin.GetByteArrayAsync($@"/api/clients/{id}/tools/files/download?path=C:\Temp\a.bin"));
+        await Assert.ThrowsAnyAsync<Exception>(
+            () => admin.GetByteArrayAsync($@"/api/clients/{id}/tools/files/download?path=C:\Temp\a.bin"));
+
         await served;
 
         Assert.Equal("failed", Logged("tools.file.download").Result);
@@ -154,10 +140,10 @@ public sealed class ToolsFilesTests : IDisposable
 
         var served = await Answering(id, client, 2, _ =>
         {
-            app.Clock.Advance(TimeSpan.FromMinutes(8));
+            App.Clock.Advance(TimeSpan.FromMinutes(8));
             return new AccountAnswer { Ok = true };
         });
-        app.Clock.Advance(TimeSpan.FromMinutes(3));
+        App.Clock.Advance(TimeSpan.FromMinutes(3));
         var sent = await admin.PostAsync($@"/api/clients/{id}/tools/files/upload?folder=C:\Temp&name=a.bin", new ByteArrayContent(file));
         Assert.True(sent.IsSuccessStatusCode, await sent.Content.ReadAsStringAsync());
 
@@ -176,7 +162,7 @@ public sealed class ToolsFilesTests : IDisposable
         var sent = await admin.PostAsync($@"/api/clients/{id}/tools/files/upload?folder=C:\Temp&name=a.txt", new ByteArrayContent([1, 2]));
         await served;
 
-        Assert.Equal("a.txt is already there.", Text(await Json(sent), "error"));
+        Assert.Equal("a.txt is already there.", await sent.Error());
         Assert.Equal(@"C:\Temp\a.txt: a.txt is already there.", Logged("tools.file.upload").Detail);
     }
 
@@ -189,7 +175,7 @@ public sealed class ToolsFilesTests : IDisposable
         var (admin, id, client) = await Computer();
 
         var served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true });
-        (await admin.PostAsJsonAsync($"/api/clients/{id}/tools/files/do", new { what, path, name })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync($"/api/clients/{id}/tools/files/do", new { what, path, name }).Ok();
         await served;
 
         var entry = Logged($"tools.file.{what}");
@@ -217,7 +203,7 @@ public sealed class ToolsFilesTests : IDisposable
 
         var served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true, Detail = "2", Rows = [["REG_DWORD", "1"]] });
         var form = new { path = @"HKLM\SOFTWARE\Contoso", name = "Level", type = "REG_DWORD", data = "2" };
-        var set = await Json(await admin.PostAsJsonAsync($"/api/clients/{id}/tools/registry/set", form));
+        var set = await admin.PostAsJsonAsync($"/api/clients/{id}/tools/registry/set", form).Json();
         await served;
 
         Assert.Equal("1", Text(set.GetProperty("was"), "data"));
@@ -233,13 +219,13 @@ public sealed class ToolsFilesTests : IDisposable
 
         var served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true, Detail = export });
         var form = new { what = "deletekey", path = @"HKLM\SOFTWARE", name = "Contoso" };
-        var deleted = await Json(await admin.PostAsJsonAsync($"/api/clients/{id}/tools/registry/do", form));
+        var deleted = await admin.PostAsJsonAsync($"/api/clients/{id}/tools/registry/do", form).Json();
         await served;
         Assert.Equal(export, Text(deleted, "kept"));
         Assert.Equal("Deleted the key Contoso on SHOP-PC", Logged("tools.registry.deletekey").Title);
 
         served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true });
-        (await admin.PostAsJsonAsync($"/api/clients/{id}/tools/registry/import", new { text = export })).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync($"/api/clients/{id}/tools/registry/import", new { text = export }).Ok();
         await served;
         Assert.Equal("Put back Contoso on SHOP-PC", Logged("tools.registry.import").Title);
 
@@ -247,6 +233,7 @@ public sealed class ToolsFilesTests : IDisposable
         var file = await admin.GetAsync($@"/api/clients/{id}/tools/registry/export?path=HKLM\SOFTWARE\Contoso");
         await served;
         Assert.Equal("Contoso.reg", file.Content.Headers.ContentDisposition?.FileNameStar);
+
         byte[] expected = [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(export)];
         Assert.Equal(expected, await file.Content.ReadAsByteArrayAsync());
     }
@@ -261,7 +248,7 @@ public sealed class ToolsFilesTests : IDisposable
 
         var served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true });
         var unmap = new { what = "unmap", drive = "s:", user = @"CONTOSO\jdoe", path = @"\\fs01\shared" };
-        (await admin.PostAsJsonAsync($"/api/clients/{id}/tools/drives/do", unmap)).EnsureSuccessStatusCode();
+        await admin.PostAsJsonAsync($"/api/clients/{id}/tools/drives/do", unmap).Ok();
         var order = Assert.Single(await served);
         Assert.Equal("net use S: /delete /y", Text(order, "query"));
         Assert.Equal(@"CONTOSO\jdoe", Text(order, "fullName"));
@@ -271,7 +258,7 @@ public sealed class ToolsFilesTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, nothing.StatusCode);
 
         var clean = new { what = "clean", drive = "c:", parts = new[] { "temp", "recycle", "nonsense" } };
-        var started = await Json(await admin.PostAsJsonAsync($"/api/clients/{id}/tools/drives/do", clean));
+        var started = await admin.PostAsJsonAsync($"/api/clients/{id}/tools/drives/do", clean).Json();
         Assert.False(string.IsNullOrEmpty(Text(started, "job")));
         Assert.Equal("Free up space on C: on SHOP-PC", Logged("tools.drive.clean").Title);
         Assert.Equal("Recycle Bin, every user, Temporary files", Logged("tools.drive.clean").Detail);
@@ -283,13 +270,13 @@ public sealed class ToolsFilesTests : IDisposable
         var (admin, id, client) = await Computer();
 
         var served = await Answering(id, client, 1, _ => new AccountAnswer { Ok = true, State = "2|1|1920|1080", Detail = "cGljdHVyZQ==" });
-        var shot = await Json(await admin.PostAsJsonAsync($"/api/clients/{id}/tools/screen", new { screen = 1, user = @"CONTOSO\jdoe" }));
+        var shot = await admin.PostAsJsonAsync($"/api/clients/{id}/tools/screen", new { screen = 1, user = @"CONTOSO\jdoe" }).Json();
         await served;
 
-        Assert.Equal(2, shot.GetProperty("screens").GetInt32());
-        Assert.Equal(1, shot.GetProperty("screen").GetInt32());
-        Assert.Equal(1920, shot.GetProperty("width").GetInt32());
-        Assert.Equal(1080, shot.GetProperty("height").GetInt32());
+        Assert.Equal(2, shot.Number("screens"));
+        Assert.Equal(1, shot.Number("screen"));
+        Assert.Equal(1920, shot.Number("width"));
+        Assert.Equal(1080, shot.Number("height"));
         Assert.Equal(@"Screen 2 of CONTOSO\jdoe", Logged("tools.screen").Detail);
     }
 }

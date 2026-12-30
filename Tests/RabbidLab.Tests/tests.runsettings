@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <!-- every test starts the whole server, and most of that time goes into compiling it again -->
+    <EnvironmentVariables>
+      <DOTNET_JITMinOpts>1</DOTNET_JITMinOpts>
+      <DOTNET_gcServer>1</DOTNET_gcServer>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

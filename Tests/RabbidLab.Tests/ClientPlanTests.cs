@@ -5,7 +5,6 @@ using RabbidLab.Setup;
 
 namespace RabbidLab.Tests;
 
-/// <summary>what Setup does about computers with the client when the server is removed</summary>
 public class ClientPlanTests
 {
     private static readonly int[] Dev = [8421];
@@ -47,7 +46,10 @@ public class ClientPlanTests
             });
         }
 
-        var json = JsonSerializer.SerializeToUtf8Bytes(file, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
+        var json = JsonSerializer.SerializeToUtf8Bytes(file, new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            WriteIndented = true,
+        });
 
         Assert.Equal((2, 14), ClientPlan.Others(json, "lab01"));
         Assert.Equal((3, 14), ClientPlan.Others(json, "SOMEWHERE-ELSE"));

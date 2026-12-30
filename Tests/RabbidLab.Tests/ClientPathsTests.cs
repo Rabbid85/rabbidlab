@@ -3,26 +3,19 @@ using Microsoft.AspNetCore.Http;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Every server endpoint the Windows client calls must be open to clients, not behind sign-in. 1.1.405 shipped Ask IT for help and the lab icon behind sign-in, so neither worked.</summary>
 public sealed partial class ClientPathsTests
 {
-    private static string Root()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "RabbidLab.slnx"))) dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("Can't find the repository.");
-    }
-
     [Fact]
-    public void EveryPathTheClientCallsIsOpenToClients()
+    public void Every_path_the_client_calls_is_open_to_clients()
     {
-        var client = Path.Combine(Root(), "Src", "Client", "RabbidLab.Client");
-        var called = Directory.GetFiles(client, "*.cs")
-            .SelectMany(f => Called().Matches(File.ReadAllText(f)).Select(m => "/" + m.Groups[1].Value))
+        var called = Directory.GetFiles(Path.Combine(Repo.Root, "Src", "Client", "RabbidLab.Client"), "*.cs")
+            .SelectMany(file => Called().Matches(File.ReadAllText(file)).Select(match => "/" + match.Groups[1].Value))
             .Distinct()
             .ToList();
-        Assert.Contains("/api/clients/checkin", called); // the search found what the client calls
-        Assert.All(called, p => Assert.True(RabbidLab.Server.SignIn.ForClients(new PathString(p)), $"{p} is behind sign-in, so the client can't reach it."));
+
+        // proves that the search still finds the calls
+        Assert.Contains("/api/clients/checkin", called);
+        Assert.All(called, path => Assert.True(RabbidLab.Server.SignIn.ForClients(new PathString(path)), path));
     }
 
     [GeneratedRegex(@"""(api/clients/[a-z/\-]+)")]

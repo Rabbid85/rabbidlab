@@ -3,34 +3,35 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Shared page parts are defined once (parts.js, side-panel.js, grid-ticks.js) and never redefined in a page's own script.</summary>
+/// <summary>what the page scripts share is written once, and looks that were taken out stay out</summary>
 public sealed class SharedPartsTests
 {
-    private static readonly string Web = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot");
-
     [Fact]
     public void No_page_script_has_its_own_copy_of_a_shared_part()
     {
         string[] once =
         [
-            "const none = (text) => `<p class=\"muted dw-empty\">", "const oops = (e) =>", "class=\"icon dw-close\" data-dw-close",
-            "const strip = (pairs) => `<div class=\"dw-strip\">${pairs.map(([l, v]) => `<div><span class=\"l\">${esc(l)}", "const badge = (text, tone) => `<span class=\"ubadge",
-            "const qa = (attr, icon, label) =>", "const muted = (", "const chip = (text, cls",
-            "const section = (title, body, right = '') => `<section class=\"dw-sec\"><div class=\"dw-sec-head\"><h3>${title}</h3>${right}</div>${body}</section>`;",
-            "(title, body) => `<section class=\"dw-sec\"><div class=\"dw-sec-head\"><h3>${title}</h3></div>${body}</section>`;",
-            "boxes.indexOf(box)", // a list's ticks: grid-ticks.js
-            "=> `<section class=\"jb-part\"", "<div class=\"ds-r\">${right}</div>",
-            "<div class=\"who\"><span class=\"pic\">${svg(", "(iso ? new Date(iso).getTime() : 0);",
+            "const none = (text) => `<p class=\"muted dw-empty\">",
+            "const oops = (e) =>",
+            "class=\"icon dw-close\" data-dw-close",
+            "const strip = (pairs) => `<div class=\"dw-strip\">",
+            "const badge = (text, tone) => `<span class=\"ubadge",
+            "const qa = (attr, icon, label) =>",
+            "const muted = (",
+            "const chip = (text, cls",
+            "const section = (title, body",
+            "=> `<section class=\"dw-sec\">",
+            "boxes.indexOf(box)",
+            "=> `<section class=\"jb-part\"",
+            "<div class=\"ds-r\">${right}</div>",
+            "<div class=\"who\"><span class=\"pic\">${svg(",
+            "(iso ? new Date(iso).getTime() : 0);",
         ];
         string[] owners = ["parts.js", "side-panel.js", "grid-ticks.js"];
-        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js").Where(f => !owners.Contains(Path.GetFileName(f))))
-        {
-            var text = File.ReadAllText(file);
-            foreach (var part in once)
-            {
-                Assert.False(text.Contains(part, StringComparison.Ordinal), $"{Path.GetFileName(file)} has its own copy of: {part}");
-            }
-        }
+        var copies = Files("*.js", but: owners)
+            .SelectMany(file => once.Where(part => HasText(file, part)).Select(part => $"{Path.GetFileName(file)}: {part}"));
+
+        Assert.Empty(copies);
     }
 
     [Fact]
@@ -56,24 +57,24 @@ public sealed class SharedPartsTests
     {
         // the later one would quietly take the place of the first
         var given = ScriptsOfThePage()
-            .SelectMany(file => NamesGiven(File.ReadAllText(Path.Combine(Web, "Assets", file))).Select(name => (Name: name, File: file)))
+            .SelectMany(file => NamesGiven(Repo.ReadAsset(file)).Select(name => (Name: name, File: file)))
             .ToList();
-        var twice = given
-            .GroupBy(x => x.Name)
-            .Where(g => g.Count() > 1)
-            .Select(g => $"{g.Key} in {string.Join(", ", g.Select(x => x.File))}");
 
         Assert.True(given.Count > 100);
-        Assert.Empty(twice);
+        Assert.Empty(InTwoPlaces(given));
     }
 
-    private static List<string> ScriptsOfThePage()
-    {
-        var page = File.ReadAllText(Path.Combine(Web, "index.html"));
-        return Regex.Matches(page, @"<script src=""Assets/([\w-]+\.js)"" defer></script>").Select(script => script.Groups[1].Value).ToList();
-    }
+    private static List<string> ScriptsOfThePage() =>
+        Regex.Matches(File.ReadAllText(Path.Combine(Repo.Web, "index.html")), @"<script src=""Assets/([\w-]+\.js)"" defer></script>")
+            .Select(script => script.Groups[1].Value)
+            .ToList();
 
-    /// <summary>The names a script puts on window.RabbidLab, one alone or several in an object.</summary>
+    private static IEnumerable<string> Files(string pattern, params string[] but) =>
+        Directory.GetFiles(Repo.Assets, pattern).Where(file => !but.Contains(Path.GetFileName(file)));
+
+    private static bool HasText(string file, string text) => File.ReadAllText(file).Contains(text, StringComparison.Ordinal);
+
+    // what a script puts on window.RabbidLab, one name alone or several in an object
     private static List<string> NamesGiven(string script)
     {
         var names = Regex.Matches(script, @"^  R\.(\w+) = ", RegexOptions.Multiline).Select(alone => alone.Groups[1].Value).ToList();
@@ -84,7 +85,7 @@ public sealed class SharedPartsTests
         return names;
     }
 
-    /// <summary>The keys of an object, from the text after its first brace.</summary>
+    // the keys of an object, from the text after its first brace
     private static List<string> KeysOf(string text)
     {
         var keys = new List<string>();
@@ -114,83 +115,77 @@ public sealed class SharedPartsTests
     public void Only_copy_js_writes_to_the_clipboard()
     {
         // over plain http the browser has no clipboard, and only copy.js knows the other way
-        var others = Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js")
-            .Where(file => Path.GetFileName(file) != "copy.js" && File.ReadAllText(file).Contains("navigator.clipboard", StringComparison.Ordinal))
-            .Select(Path.GetFileName);
-
-        Assert.Empty(others);
+        Assert.DoesNotContain(Files("*.js", but: "copy.js"), file => HasText(file, "navigator.clipboard"));
     }
 
     [Fact]
     public void An_id_is_used_in_one_place_only()
     {
-        // A button with an id that another window also has gets no clicks: the page gives them to the first one.
-        var page = new Regex(@"(?<![\w-])id=""([a-z][\w-]*)""|\.id = '([\w-]+)'");
-        string Id(Match m) => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-        var index = page.Matches(File.ReadAllText(Path.Combine(Web, "index.html"))).Select(Id).ToList();
+        // of two buttons with one id only the first gets clicks
+        var index = IdsIn(Path.Combine(Repo.Web, "index.html"));
+
+        // dw-title is the title of whatever the side panel shows
+        var scripts = Files("*.js").SelectMany(file => IdsIn(file).Distinct()).Where(used => used.Name != "dw-title");
+
         Assert.True(index.Count > 1000);
-        Assert.Empty(index.GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key));
-        // dw-title is the title of whatever the side panel shows.
-        var scripts = Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js")
-            .SelectMany(f => page.Matches(File.ReadAllText(f)).Select(Id).Distinct().Select(id => (Id: id, File: Path.GetFileName(f))));
-        var twice = scripts.Concat(index.Select(id => (Id: id, File: "index.html"))).Where(x => x.Id != "dw-title")
-            .GroupBy(x => x.Id).Where(g => g.Count() > 1).Select(g => $"{g.Key} in {string.Join(", ", g.Select(x => x.File))}");
-        Assert.Empty(twice);
+        Assert.Empty(InTwoPlaces([.. index, .. scripts]));
     }
+
+    private static List<(string Name, string File)> IdsIn(string file) =>
+        Regex.Matches(File.ReadAllText(file), @"(?<![\w-])id=""([a-z][\w-]*)""|\.id = '([\w-]+)'")
+            .Select(id => (id.Groups[1].Value + id.Groups[2].Value, Path.GetFileName(file)))
+            .ToList();
+
+    private static IEnumerable<string> InTwoPlaces(IEnumerable<(string Name, string File)> used) => used
+        .GroupBy(place => place.Name)
+        .Where(places => places.Count() > 1)
+        .Select(places => $"{places.Key} in {string.Join(", ", places.Select(place => place.File))}");
 
     [Fact]
     public void Only_the_sign_in_card_blurs_what_is_behind_it()
     {
         string[] glass = ["signin.css", "signin-where.css", "signin-notice.css"];
-        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css").Where(f => !glass.Contains(Path.GetFileName(f))))
-        {
-            Assert.DoesNotContain("backdrop-filter", File.ReadAllText(file));
-        }
+        Assert.DoesNotContain(Files("*.css", but: glass), file => HasText(file, "backdrop-filter"));
     }
 
     [Fact]
     public void Nothing_marks_a_state_with_a_small_dot()
     {
-        var small = new Regex(@"(?<![\w-])width:\s*(\d+)px");
-        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))
-        {
-            var dots = Regex.Matches(File.ReadAllText(file), @"[^{}]*\{[^{}]*\}")
-                .Select(rule => rule.Value)
-                .Where(rule => rule.Contains("border-radius: 50%", StringComparison.Ordinal))
-                .Where(rule => small.Match(rule) is { Success: true } width && int.Parse(width.Groups[1].Value, CultureInfo.InvariantCulture) <= 14);
-            Assert.Empty(dots);
-        }
+        var dots = Files("*.css")
+            .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"[^{}]*\{[^{}]*\}"))
+            .Select(rule => rule.Value)
+            .Where(rule => rule.Contains("border-radius: 50%", StringComparison.Ordinal) && WidthOf(rule) <= 14);
+
+        Assert.Empty(dots);
     }
+
+    private static int WidthOf(string rule) => Regex.Match(rule, @"(?<![\w-])width:\s*(\d+)px") is { Success: true } width
+        ? int.Parse(width.Groups[1].Value, CultureInfo.InvariantCulture)
+        : int.MaxValue;
 
     [Fact]
     public void The_server_has_one_set_of_json_settings()
     {
-        // these two write files that look different on purpose
+        // the last two write files that look different on purpose
         string[] owners = ["JsonStyle.cs", "Settings.cs", "TemplateFiles.cs"];
-        var server = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server");
-        foreach (var file in Directory.GetFiles(server, "*.cs").Where(f => !owners.Contains(Path.GetFileName(f))))
-        {
-            Assert.False(File.ReadAllText(file).Contains("new(JsonSerializerDefaults", StringComparison.Ordinal), $"{Path.GetFileName(file)} makes its own json settings, use JsonStyle");
-        }
+
+        Assert.Empty(ServerFilesWith("new(JsonSerializerDefaults", but: owners));
     }
 
+    private static IEnumerable<string?> ServerFilesWith(string text, params string[] but) => Directory.GetFiles(Repo.Server, "*.cs")
+        .Where(file => HasText(file, text))
+        .Select(Path.GetFileName)
+        .Except(but);
+
     [Fact]
-    public void Ids_are_made_in_one_place()
-    {
-        string[] owners = ["Ids.cs"];
-        var server = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server");
-        foreach (var file in Directory.GetFiles(server, "*.cs").Where(f => !owners.Contains(Path.GetFileName(f))))
-        {
-            Assert.False(File.ReadAllText(file).Contains("RandomNumberGenerator.GetBytes(8)", StringComparison.Ordinal), $"{Path.GetFileName(file)} makes its own ids, use Ids.New()");
-        }
-    }
+    public void Ids_are_made_in_one_place() =>
+        Assert.Empty(ServerFilesWith("RandomNumberGenerator.GetBytes(8)", but: "Ids.cs"));
 
     [Fact]
     public void Nothing_has_a_dotted_background()
     {
-        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))
-        {
-            Assert.DoesNotMatch(@"radial-gradient\([^;]*\b0 0 \/ \d+px \d+px", File.ReadAllText(file));
-        }
+        var dotted = new Regex(@"radial-gradient\([^;]*\b0 0 \/ \d+px \d+px");
+
+        Assert.DoesNotContain(Files("*.css"), file => dotted.IsMatch(File.ReadAllText(file)));
     }
 }

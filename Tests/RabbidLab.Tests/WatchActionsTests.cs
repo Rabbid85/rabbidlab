@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
@@ -8,101 +7,100 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Tests;
 
-/// <summary>the red bar's Actions: ending a watched program that was seen, and allowing a false alarm</summary>
-public sealed class WatchActionsTests : IDisposable
+public sealed class WatchActionsTests : AppTests
 {
     private const string AnyDesk = @"C:\Users\priya\Downloads\AnyDesk.exe";
     private const string PowerShell = @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
 
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-watchactions-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
-
-    public WatchActionsTests()
-    {
-        Directory.CreateDirectory(data);
-        app = new TestApp(data);
-    }
-
-    public void Dispose()
-    {
-        app.Dispose();
-        try
-        {
-            Directory.Delete(data, recursive: true);
-        }
-        catch (IOException)
-        {
-            // the temp folder gets cleaned up
-        }
-    }
-
-    private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
-
-    private static async Task<string> Error(HttpResponseMessage r) => (await Json(r)).GetProperty("error").GetString()!;
-
-    /// <summary>an admin, a computer, and AnyDesk on the list</summary>
     private async Task<(HttpClient Admin, HttpClient Pc, string Id, string Program)> Start()
     {
-        var admin = await app.SignedIn();
-        (await admin.PostAsJsonAsync("/api/clients/settings", new { approve = false })).EnsureSuccessStatusCode();
+        var admin = await App.SignedIn();
+        await admin.LetComputersIn();
         var (pc, id) = await Computer("PC-SHOP");
-        var form = new { name = "AnyDesk", end = true, matches = new[] { new { by = "name", value = "anydesk*.exe" }, new { by = "cmd", value = "--anydesk-install" } } };
-        var program = (await Json(await admin.PostAsJsonAsync("/api/devices/watch", form))).GetProperty("id").GetString()!;
+        var form = new
+        {
+            name = "AnyDesk",
+            end = true,
+            matches = new[] { new { by = "name", value = "anydesk*.exe" }, new { by = "cmd", value = "--anydesk-install" } },
+        };
+        var program = await admin.PostAsJsonAsync("/api/devices/watch", form).Id();
         return (admin, pc, id, program);
     }
 
     private async Task<(HttpClient Client, string Id)> Computer(string computer, string os = "Windows 11 Pro")
     {
-        var joined = await Json(await app.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os, version = "1.1.649" }));
-        var id = joined.GetProperty("id").GetString()!;
-        var client = app.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{joined.GetProperty("secret").GetString()}");
+        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os, version = "1.1.649" }).Json();
+        var id = joined.Text("id");
+        var client = App.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{joined.Text("secret")}");
         return (client, id);
     }
 
     private async Task<HttpClient> With(HttpClient admin, string name, params string[] permissions)
     {
-        var role = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = $"{name}s", color = "#5FD4A0" }))).GetProperty("id").GetString()!;
-        var form = new { name = $"{name}s", color = "#5FD4A0", tier = 2, permissions, levels = TestApp.WorkstationsOnly };
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", form)).EnsureSuccessStatusCode();
-        app.Services.GetRequiredService<Accounts>().Add(name, $"{name} password", Roles.User);
-        (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name })).EnsureSuccessStatusCode();
-        var page = app.Page();
-        (await page.PostAsJsonAsync("/api/signin", new { username = name, password = $"{name} password" })).EnsureSuccessStatusCode();
-        await TestApp.Confirm(page, $"{name} password");
+        var role = await admin.PostAsJsonAsync("/api/roles", new { name = $"{name}s", color = "#5FD4A0" }).Id();
+        var form = new { name = $"{name}s", color = "#5FD4A0", tier = 2, permissions, levels = TestPeople.WorkstationsOnly };
+        await admin.PostAsJsonAsync($"/api/roles/{role}", form).Ok();
+        App.Services.GetRequiredService<Accounts>().Add(name, $"{name} password", Roles.User);
+        await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name }).Ok();
+        var page = App.Page();
+        await page.PostAsJsonAsync("/api/signin", new { username = name, password = $"{name} password" }).Ok();
+        await page.Confirm($"{name} password");
         return page;
     }
 
-    private static object ByFile(string program, bool ended = false, bool fileBlocked = false) =>
-        new { program, how = "started", path = AnyDesk, user = @"CONTOSO\priya", hash = "AB12", by = "name", value = "anydesk*.exe", ended, fileBlocked };
+    private static object ByFile(string program, bool ended = false, bool fileBlocked = false) => new
+    {
+        program,
+        how = "started",
+        path = AnyDesk,
+        user = @"CONTOSO\priya",
+        hash = "AB12",
+        by = "name",
+        value = "anydesk*.exe",
+        ended,
+        fileBlocked,
+    };
 
-    private static object ByCommand(string program, int pid, string started) =>
-        new { program, how = "started", path = PowerShell, user = @"CONTOSO\kim", command = "powershell --anydesk-install", by = "cmd", value = "--anydesk-install", pid, started };
+    private static object ByCommand(string program, int pid, string started) => new
+    {
+        program,
+        how = "started",
+        path = PowerShell,
+        user = @"CONTOSO\kim",
+        command = "powershell --anydesk-install",
+        by = "cmd",
+        value = "--anydesk-install",
+        pid,
+        started,
+    };
 
-    private static async Task Report(HttpClient pc, object seen) => (await pc.PostAsJsonAsync("/api/clients/seen", seen)).EnsureSuccessStatusCode();
+    private static async Task Report(HttpClient pc, object seen) =>
+        (await pc.PostAsJsonAsync("/api/clients/seen", seen)).EnsureSuccessStatusCode();
 
-    private static async Task<JsonElement> Bar(HttpClient page) => (await page.GetFromJsonAsync<JsonElement>("/api/banners")).GetProperty("items");
+    private static async Task<JsonElement> Bar(HttpClient page) => (await page.GetJson("/api/banners")).GetProperty("items");
 
     private static async Task<JsonElement> OnBar(HttpClient page) => (await Bar(page))[0].GetProperty("program");
 
     private static Task<HttpResponseMessage> End(HttpClient page, JsonElement seen) =>
-        page.PostAsJsonAsync($"/api/devices/watch/seen/{seen.GetProperty("id").GetString()}/end", new { });
+        page.PostAsJsonAsync($"/api/devices/watch/seen/{seen.Text("id")}/end", new { });
 
     private static Task<HttpResponseMessage> Allow(HttpClient page, JsonElement seen, bool everywhere) =>
-        page.PostAsJsonAsync($"/api/devices/watch/seen/{seen.GetProperty("id").GetString()}/allow", new { everywhere });
+        page.PostAsJsonAsync($"/api/devices/watch/seen/{seen.Text("id")}/allow", new { everywhere });
 
-    private static async Task<JsonElement> CheckIn(HttpClient pc, string computer = "PC-SHOP") =>
-        (await Json(await pc.PostAsJsonAsync("/api/clients/checkin", new { computer, os = "Windows 11 Pro", version = "1.1.649" }))).GetProperty("watch");
+    private static async Task<JsonElement> CheckIn(HttpClient pc, string computer = "PC-SHOP") => (await pc.PostAsJsonAsync(
+        "/api/clients/checkin", new { computer, os = "Windows 11 Pro", version = "1.1.649" })
+        .Json()).GetProperty("watch");
 
-    /// <summary>answers the next orders as the client would, and gives them back</summary>
     private async Task<Task<List<JsonElement>>> Answering(string id, HttpClient pc, int count, Func<JsonElement, object> answer)
     {
-        var commands = app.Services.GetRequiredService<ClientCommands>();
+        var commands = App.Services.GetRequiredService<ClientCommands>();
         var next = pc.PostAsync("/api/clients/next", null);
         while (!commands.Listening(id) && !next.IsCompleted)
         {
             await Task.Delay(10);
         }
+
         return Serve();
 
         async Task<List<JsonElement>> Serve()
@@ -110,13 +108,14 @@ public sealed class WatchActionsTests : IDisposable
             var orders = new List<JsonElement>();
             while (true)
             {
-                var order = await Json(await next);
+                var order = await next.Json();
                 orders.Add(order);
                 if (orders.Count < count)
                 {
                     next = pc.PostAsync("/api/clients/next", null);
                 }
-                (await pc.PostAsJsonAsync("/api/clients/done", answer(order))).EnsureSuccessStatusCode();
+
+                await pc.PostAsJsonAsync("/api/clients/done", answer(order)).Ok();
                 if (orders.Count == count)
                 {
                     return orders;
@@ -127,13 +126,13 @@ public sealed class WatchActionsTests : IDisposable
 
     private static object Running(JsonElement order, params string[][] rows) => new
     {
-        id = order.GetProperty("id").GetString(),
+        id = order.Text("id"),
         ok = true,
         columns = new[] { "name", "pid", "user", "cpu", "memory", "path" },
         rows,
     };
 
-    private static object Done(JsonElement order, string? state = null) => new { id = order.GetProperty("id").GetString(), ok = true, state };
+    private static object Done(JsonElement order, string? state = null) => new { id = order.Text("id"), ok = true, state };
 
     [Fact]
     public async Task Ending_one_seen_by_its_file_ends_that_file_of_that_user_only()
@@ -141,10 +140,10 @@ public sealed class WatchActionsTests : IDisposable
         var (admin, pc, id, program) = await Start();
         await Report(pc, ByFile(program));
         var seen = await OnBar(admin);
-        Assert.True(seen.GetProperty("canEnd").GetBoolean());
-        Assert.False(seen.GetProperty("canAllow").GetBoolean());
+        Assert.True(seen.Is("canEnd"));
+        Assert.False(seen.Is("canAllow"));
 
-        var served = await Answering(id, pc, 2, order => order.GetProperty("action").GetString() == AccountOrder.Processes
+        var served = await Answering(id, pc, 2, order => order.Text("action") == AccountOrder.Processes
             ? Running(
                 order,
                 ["AnyDesk.exe", "4312", @"CONTOSO\priya", "1", "1", AnyDesk],
@@ -155,15 +154,16 @@ public sealed class WatchActionsTests : IDisposable
         var orders = await served;
 
         Assert.True(ended.IsSuccessStatusCode, await ended.Content.ReadAsStringAsync());
-        Assert.Equal(1, (await Json(ended)).GetProperty("ended").GetInt32());
-        Assert.Equal((AccountOrder.EndProcess, "4312"), (orders[1].GetProperty("action").GetString(), orders[1].GetProperty("name").GetString()));
+        Assert.Equal(1, (await ended.Json()).Number("ended"));
+        Assert.Equal((AccountOrder.EndProcess, "4312"), (orders[1].Text("action"), orders[1].Text("name")));
+
         // even empty it says the page asked, not Tools: one that already closed is fine then
-        Assert.Equal("", orders[1].GetProperty("started").GetString());
+        Assert.Equal("", orders[1].Text("started"));
 
         var after = await OnBar(admin);
-        Assert.True(after.GetProperty("ended").GetBoolean());
-        Assert.False(after.GetProperty("canEnd").GetBoolean());
-        Assert.True(after.GetProperty("canAllow").GetBoolean());
+        Assert.True(after.Is("ended"));
+        Assert.False(after.Is("canEnd"));
+        Assert.True(after.Is("canAllow"));
     }
 
     [Fact]
@@ -174,18 +174,19 @@ public sealed class WatchActionsTests : IDisposable
         var seen = await OnBar(admin);
 
         var served = await Answering(id, pc, 1, order => Done(order));
-        (await End(admin, seen)).EnsureSuccessStatusCode();
+        await End(admin, seen).Ok();
         var order = Assert.Single(await served);
-        Assert.Equal(("9120", "638000000000000000"), (order.GetProperty("name").GetString(), order.GetProperty("started").GetString()));
+        Assert.Equal(("9120", "638000000000000000"), (order.Text("name"), order.Text("started")));
 
         // an older client didn't say which PowerShell it was
-        app.Clock.Advance(TimeSpan.FromMinutes(3));
+        App.Clock.Advance(TimeSpan.FromMinutes(3));
         await Report(pc, ByCommand(program, 0, ""));
-        var old = (await Bar(admin)).EnumerateArray().Select(item => item.GetProperty("program")).Single(one => !one.GetProperty("ended").GetBoolean());
-        Assert.False(old.GetProperty("canTell").GetBoolean());
+        var old = (await Bar(admin)).EnumerateArray().Select(item => item.GetProperty("program")).Single(one => !one.Is("ended"));
+        Assert.False(old.Is("canTell"));
+
         var refused = await End(admin, old);
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
-        Assert.Contains("did not say which powershell.exe it was", await Error(refused));
+        Assert.Contains("did not say which powershell.exe it was", await refused.Error());
     }
 
     [Fact]
@@ -196,13 +197,14 @@ public sealed class WatchActionsTests : IDisposable
         var seen = await OnBar(admin);
 
         var served = await Answering(id, pc, 1, order => Done(order, AccountAnswer.Gone));
-        var answer = await Json(await End(admin, seen));
+        var answer = await End(admin, seen).Json();
         await served;
 
-        Assert.Equal(0, answer.GetProperty("ended").GetInt32());
+        Assert.Equal(0, answer.Number("ended"));
+
         var after = await OnBar(admin);
-        Assert.True(after.GetProperty("gone").GetBoolean());
-        Assert.False(after.GetProperty("ended").GetBoolean());
+        Assert.True(after.Is("gone"));
+        Assert.False(after.Is("ended"));
     }
 
     [Fact]
@@ -212,17 +214,20 @@ public sealed class WatchActionsTests : IDisposable
         var (server, _) = await Computer("SRV-FILES", "Windows Server 2022 Standard");
         await Report(server, ByFile(program));
         var onServer = await OnBar(admin);
-        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        App.Clock.Advance(TimeSpan.FromMinutes(1));
         await Report(pc, ByFile(program, ended: true));
-        var onPc = (await Bar(admin)).EnumerateArray().Select(item => item.GetProperty("program")).Single(one => one.GetProperty("computer").GetString() == "PC-SHOP");
+        var onPc = (await Bar(admin))
+            .EnumerateArray()
+            .Select(item => item.GetProperty("program"))
+            .Single(one => one.Text("computer") == "PC-SHOP");
 
         var desk = await With(admin, "desk", "seats.view", "seats.processes", "alerts.banner");
-        Assert.Equal(HttpStatusCode.Forbidden, (await End(desk, onServer)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Allow(desk, onPc, everywhere: false)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, await End(desk, onServer).Status());
+        Assert.Equal(HttpStatusCode.Forbidden, await Allow(desk, onPc, everywhere: false).Status());
         Assert.All((await Bar(desk)).EnumerateArray(), item =>
         {
-            Assert.False(item.GetProperty("program").GetProperty("canEnd").GetBoolean());
-            Assert.False(item.GetProperty("program").GetProperty("canAllow").GetBoolean());
+            Assert.False(item.GetProperty("program").Is("canEnd"));
+            Assert.False(item.GetProperty("program").Is("canAllow"));
         });
     }
 
@@ -232,31 +237,33 @@ public sealed class WatchActionsTests : IDisposable
         var (admin, pc, _, program) = await Start();
         var (other, _) = await Computer("PC-FRONT");
         var before = await CheckIn(pc);
-        var stamp = before.GetProperty("stamp").GetString();
+        var stamp = before.Text("stamp");
         await Report(pc, ByFile(program, ended: true, fileBlocked: true));
 
-        (await Allow(admin, await OnBar(admin), everywhere: false)).EnsureSuccessStatusCode();
+        await Allow(admin, await OnBar(admin), everywhere: false).Ok();
         var after = await CheckIn(pc);
         var elsewhere = await CheckIn(other, "PC-FRONT");
-        var allowed = after.GetProperty("programs").EnumerateArray().Single(p => p.GetProperty("id").GetString() == program).GetProperty("allow")[0];
+        var allowed = after.Items("programs").Single(p => p.Text("id") == program).GetProperty("allow")[0];
 
-        Assert.NotEqual(stamp, after.GetProperty("stamp").GetString());
-        Assert.Equal((AnyDesk, "AB12"), (allowed.GetProperty("path").GetString(), allowed.GetProperty("hash").GetString()));
-        Assert.Equal(stamp, elsewhere.GetProperty("stamp").GetString()); // the others have nothing new to look for
+        Assert.NotEqual(stamp, after.Text("stamp"));
+        Assert.Equal((AnyDesk, "AB12"), (allowed.Text("path"), allowed.Text("hash")));
+        Assert.Equal(stamp, elsewhere.Text("stamp")); // the others have nothing new to look for
 
-        app.Clock.Advance(TimeSpan.FromMinutes(3));
+        App.Clock.Advance(TimeSpan.FromMinutes(3));
         var alerts = (await Bar(admin)).GetArrayLength();
         await Report(pc, ByFile(program));
         Assert.Equal(alerts, (await Bar(admin)).GetArrayLength());
+
         // stopped anyway by a client that didn't know yet
         await Report(pc, ByFile(program, ended: true));
         Assert.Equal(alerts + 1, (await Bar(admin)).GetArrayLength());
 
-        var list = await admin.GetFromJsonAsync<JsonElement>("/api/devices/watch");
-        var row = list.GetProperty("programs").EnumerateArray().Single(p => p.GetProperty("id").GetString() == program).GetProperty("allowed")[0];
-        Assert.Equal("PC-SHOP", row.GetProperty("computer").GetString());
-        (await admin.PostAsync($"/api/devices/watch/allowed/{row.GetProperty("id").GetString()}/delete", null)).EnsureSuccessStatusCode();
-        Assert.Equal(stamp, (await CheckIn(pc)).GetProperty("stamp").GetString());
+        var list = await admin.GetJson("/api/devices/watch");
+        var row = list.Items("programs").Single(p => p.Text("id") == program).GetProperty("allowed")[0];
+        Assert.Equal("PC-SHOP", row.Text("computer"));
+
+        await admin.PostAsync($"/api/devices/watch/allowed/{row.Text("id")}/delete", null).Ok();
+        Assert.Equal(stamp, (await CheckIn(pc)).Text("stamp"));
     }
 
     [Fact]
@@ -266,12 +273,12 @@ public sealed class WatchActionsTests : IDisposable
         var (other, _) = await Computer("PC-FRONT");
         await Report(pc, ByFile(program, ended: true));
 
-        (await Allow(admin, await OnBar(admin), everywhere: true)).EnsureSuccessStatusCode();
+        await Allow(admin, await OnBar(admin), everywhere: true).Ok();
 
         foreach (var watch in new[] { await CheckIn(pc), await CheckIn(other, "PC-FRONT") })
         {
-            var sent = watch.GetProperty("programs").EnumerateArray().Single(p => p.GetProperty("id").GetString() == program);
-            Assert.Equal(1, sent.GetProperty("allow").GetArrayLength());
+            var sent = watch.Items("programs").Single(p => p.Text("id") == program);
+            Assert.Single(sent.Items("allow"));
         }
     }
 
@@ -280,14 +287,22 @@ public sealed class WatchActionsTests : IDisposable
     {
         var (admin, pc, _, program) = await Start();
         await Report(pc, ByFile(program, ended: true, fileBlocked: true));
-        await Report(pc, new { program, how = "arrived", path = @"C:\Users\kim\Downloads\AnyDesk.exe", by = "name", value = "anydesk*.exe", fileBlocked = true });
+        await Report(pc, new
+        {
+            program,
+            how = "arrived",
+            path = @"C:\Users\kim\Downloads\AnyDesk.exe",
+            by = "name",
+            value = "anydesk*.exe",
+            fileBlocked = true,
+        });
 
         var items = (await Bar(admin)).EnumerateArray().ToList();
-        var rows = (await admin.GetFromJsonAsync<JsonElement>("/api/devices/watch")).GetProperty("seen").EnumerateArray().ToList();
+        var rows = (await admin.GetJson("/api/devices/watch")).Items("seen");
 
         Assert.Equal(2, items.Count);
-        Assert.All(items, item => Assert.True(item.GetProperty("program").GetProperty("fileBlocked").GetBoolean()));
-        Assert.All(items, item => Assert.Contains("The client blocked the file, so it cannot be started.", item.GetProperty("text").GetString()));
-        Assert.All(rows, row => Assert.True(row.GetProperty("fileBlocked").GetBoolean()));
+        Assert.All(items, item => Assert.True(item.GetProperty("program").Is("fileBlocked")));
+        Assert.All(items, item => Assert.Contains("The client blocked the file, so it cannot be started.", item.Text("text")));
+        Assert.All(rows, row => Assert.True(row.Is("fileBlocked")));
     }
 }

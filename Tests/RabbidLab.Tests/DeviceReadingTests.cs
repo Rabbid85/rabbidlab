@@ -3,7 +3,6 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>what TrueNAS, VMware, an iDRAC, Synology and UniFi tell us about the whole device</summary>
 public sealed class DeviceReadingTests
 {
     private const double Gigabyte = 1024.0 * 1024 * 1024;
@@ -19,21 +18,39 @@ public sealed class DeviceReadingTests
 
     private static readonly Dictionary<string, string> TrueNasAnswers = new()
     {
-        ["system.info"] = """{"version":"TrueNAS-25.10.1","hostname":"truenas","uptime_seconds":5529600.5,"cores":24,"system_serial":"9ABC123","system_product":"PowerEdge R730xd"}""",
+        ["system.info"] = """
+            {"version":"TrueNAS-25.10.1","hostname":"truenas","uptime_seconds":5529600.5,"cores":24,"system_serial":"9ABC123",
+            "system_product":"PowerEdge R730xd"}
+            """,
         ["pool.query"] = Pools,
         ["pool.dataset.query"] = """[{"id":"tank","used":{"parsed":1500},"available":{"parsed":500}}]""",
-        ["boot.get_state"] = """{"name":"boot-pool","status":"ONLINE","healthy":true,"size":100,"free":60,"topology":{"data":[{"type":"DISK","status":"ONLINE","disk":"sdd"}]}}""",
-        ["disk.query"] = """[{"name":"sda","serial":"A1","size":12000,"model":"WD120EFBX"},{"name":"sdb","serial":"B1","size":12000,"model":"WD120EFBX"},{"name":"sdc","serial":"C1","size":12000,"model":null}]""",
+        ["boot.get_state"] = """
+            {"name":"boot-pool","status":"ONLINE","healthy":true,"size":100,"free":60,"topology":{"data":[{"type":"DISK",
+            "status":"ONLINE","disk":"sdd"}]}}
+            """,
+        ["disk.query"] = """
+            [{"name":"sda","serial":"A1","size":12000,"model":"WD120EFBX"},{"name":"sdb","serial":"B1","size":12000,"model":"WD120EFBX"},
+            {"name":"sdc","serial":"C1","size":12000,"model":null}]
+            """,
         ["disk.temperatures"] = """{"sda":36,"sdb":null,"sdc":31}""",
-        ["vm.query"] = """[{"name":"home-assistant","memory":8192,"status":{"state":"RUNNING"}},{"name":"win11-test","memory":4096,"status":{"state":"STOPPED"}}]""",
+        ["vm.query"] = """
+            [{"name":"home-assistant","memory":8192,"status":{"state":"RUNNING"}},
+            {"name":"win11-test","memory":4096,"status":{"state":"STOPPED"}}]
+            """,
         ["app.query"] = """[{"id":"plex","name":"plex","state":"RUNNING"},{"id":"pihole","name":"pihole","state":"STOPPED"}]""",
-        ["pool.snapshottask.query"] = """[{"dataset":"tank/media","lifetime_value":2,"lifetime_unit":"WEEK","state":{"state":"FINISHED","datetime":{"$date":1766275200000}}}]""",
+        ["pool.snapshottask.query"] = """
+            [{"dataset":"tank/media","lifetime_value":2,"lifetime_unit":"WEEK","state":{"state":"FINISHED",
+            "datetime":{"$date":1766275200000}}}]
+            """,
         ["replication.query"] = """[{"name":"offsite","target_dataset":"backup/tank","state":{"state":"ERROR"}}]""",
     };
 
     private static readonly Dictionary<string, string> TrueNasLive = new()
     {
-        ["reporting.realtime"] = $$$"""{"cpu":{"cpu":{"usage":11.4}},"memory":{"physical_memory_total":{{{128 * Gigabyte}}},"physical_memory_available":{{{40 * Gigabyte}}},"arc_size":{{{60 * Gigabyte}}}}}""",
+        ["reporting.realtime"] = $$$"""
+            {"cpu":{"cpu":{"usage":11.4}},"memory":{"physical_memory_total":{{{128 * Gigabyte}}},
+            "physical_memory_available":{{{40 * Gigabyte}}},"arc_size":{{{60 * Gigabyte}}}}}
+            """,
         ["app.stats"] = $$"""[{"app_name":"plex","cpu_usage":9,"memory":{{4 * Gigabyte}}}]""",
     };
 
@@ -51,6 +68,7 @@ public sealed class DeviceReadingTests
         Assert.Equal("Sign-in failed: check the API key", wrong.Note);
         Assert.False(probe.Ok);
         Assert.Equal("Pool health: tank DEGRADED · boot-pool ONLINE", probe.Note);
+
         var device = probe.Reading!;
         Assert.Equal("TrueNAS-25.10.1", device.Os);
         Assert.Equal(["9ABC123"], device.Serials);
@@ -107,7 +125,10 @@ public sealed class DeviceReadingTests
     {
         using var esxi = new FakeVSphere(isVCenter: false);
 
-        var probe = await VMware.Check(At("vmware", $"http://127.0.0.1:{esxi.Port}"), new Login("monitor", "secret"), CancellationToken.None);
+        var probe = await VMware.Check(
+            At("vmware", $"http://127.0.0.1:{esxi.Port}"),
+            new Login("monitor", "secret"),
+            CancellationToken.None);
 
         var device = probe.Reading!;
         Assert.Equal("VMware ESXi 8.0.3 build-24022510", device.Os);
@@ -128,7 +149,10 @@ public sealed class DeviceReadingTests
     {
         using var vcenter = new FakeVSphere();
 
-        var probe = await VMware.Check(At("vmware", $"http://127.0.0.1:{vcenter.Port}"), new Login("monitor", "secret"), CancellationToken.None);
+        var probe = await VMware.Check(
+            At("vmware", $"http://127.0.0.1:{vcenter.Port}"),
+            new Login("monitor", "secret"),
+            CancellationToken.None);
 
         var device = probe.Reading!;
         Assert.Equal("Cluster", device.FactsName);
@@ -144,24 +168,31 @@ public sealed class DeviceReadingTests
     {
         static (string, byte[]) J(string json) => ("application/json", Encoding.UTF8.GetBytes(json));
         const string api = "/proxy/network/integration/v1";
-        using var console = new LinksTests.TinySite(new()
-        {
-            [$"{api}/info"] = J("""{"applicationVersion":"9.5.21"}"""),
-            [$"{api}/sites?offset=0"] = J("""{"totalCount":1,"data":[{"id":"home","name":"Default"}]}"""),
-            [$"{api}/sites/home/devices?offset=0"] = J("""
+        using var console = new LinksTests.TinySite(
+            new()
+            {
+                [$"{api}/info"] = J("""{"applicationVersion":"9.5.21"}"""),
+                [$"{api}/sites?offset=0"] = J("""{"totalCount":1,"data":[{"id":"home","name":"Default"}]}"""),
+                [$"{api}/sites/home/devices?offset=0"] = J("""
                 {"totalCount":3,"data":[
                   {"id":"gw","name":"Gateway","model":"UDM Pro","state":"ONLINE","features":["switching"]},
                   {"id":"ap","name":"Attic","model":"U6 Pro","state":"OFFLINE","features":["accessPoint"],"firmwareUpdatable":true},
                   {"id":"sw","name":"Rack","model":"USW Pro 24","state":"ONLINE","features":["switching"]}]}
                 """),
-            [$"{api}/sites/home/clients?offset=0"] = J("""{"totalCount":2,"data":[{"id":"1","type":"WIRED"},{"id":"2","type":"WIRELESS"}]}"""),
-            [$"{api}/sites/home/devices/gw/statistics/latest"] = J("""{"uptimeSec":1641600,"cpuUtilizationPct":17.5,"memoryUtilizationPct":57,"uplink":{"txRateBps":22000000,"rxRateBps":184000000}}"""),
-        });
+                [$"{api}/sites/home/clients?offset=0"] = J(
+                    """{"totalCount":2,"data":[{"id":"1","type":"WIRED"},{"id":"2","type":"WIRELESS"}]}"""),
+                [$"{api}/sites/home/devices/gw/statistics/latest"] = J(
+                    """
+                        {"uptimeSec":1641600,"cpuUtilizationPct":17.5,"memoryUtilizationPct":57,"uplink":{"txRateBps":22000000,
+                        "rxRateBps":184000000}}
+                        """),
+            });
 
         var probe = await UniFi.Check(At("unifi", $"http://127.0.0.1:{console.Port}"), new Login(null, "key"), CancellationToken.None);
 
         Assert.False(probe.Ok);
         Assert.Equal("Devices: 2 of 3 online · Attic is offline", probe.Note);
+
         var device = probe.Reading!;
         Assert.Equal(("UniFi Network 9.5.21", "UDM Pro"), (device.Os, device.Model));
         Assert.Equal(new TrafficReading(184000000, 22000000), device.Internet);

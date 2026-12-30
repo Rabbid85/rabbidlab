@@ -3,11 +3,9 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The style sheets of the pages: their order, and rules that make a browser work more than it has to.</summary>
+/// <summary>the order of the style sheets, and rules that make a browser work more than it has to</summary>
 public sealed partial class StyleSheetsTests
 {
-    private static readonly string Web = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot");
-
     [GeneratedRegex(@"<link rel=""stylesheet"" href=""Assets/([\w-]+\.css)"">")]
     private static partial Regex Link();
 
@@ -19,7 +17,7 @@ public sealed partial class StyleSheetsTests
 
     private static List<string> SheetsOf(string page)
     {
-        var text = File.ReadAllText(Path.Combine(Web, page));
+        var text = File.ReadAllText(Path.Combine(Repo.Web, page));
         return Link().Matches(text).Select(link => link.Groups[1].Value).ToList();
     }
 
@@ -33,7 +31,7 @@ public sealed partial class StyleSheetsTests
         Assert.NotEmpty(sheets);
         Assert.Equal(sheets.Distinct(), sheets);
         // themes.css is made by Themes.cs
-        Assert.All(sheets.Where(sheet => sheet != "themes.css"), sheet => Assert.True(File.Exists(Path.Combine(Web, "Assets", sheet)), sheet));
+        Assert.DoesNotContain(sheets, sheet => sheet != "themes.css" && !File.Exists(Path.Combine(Repo.Assets, sheet)));
     }
 
     [Fact]
@@ -48,7 +46,7 @@ public sealed partial class StyleSheetsTests
     public void Nothing_after_a_has_can_be_any_element()
     {
         // the browser looks at the whole page again at every change
-        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))
+        foreach (var file in Directory.GetFiles(Repo.Assets, "*.css"))
         {
             var css = Comment().Replace(File.ReadAllText(file), "");
             var slow = Head().Matches(css).Select(head => head.Groups[1].Value).SelectMany(Selectors).Where(EndsInAnything);
@@ -56,15 +54,18 @@ public sealed partial class StyleSheetsTests
         }
     }
 
-    /// <summary>The selectors of a list, split only at commas that are not in brackets.</summary>
+    // only at commas that are not in brackets
     private static List<string> Selectors(string head) => Split(head, ",");
 
     private static bool EndsInAnything(string selector)
     {
         var steps = Split(selector, " \r\n>+~");
         var has = steps.FindIndex(step => step.Contains(":has(", StringComparison.Ordinal));
-        return has >= 0 && steps.Skip(has + 1).Any(step => step[0] == '*' || (step[0] == ':' && !step.StartsWith(":is(", StringComparison.Ordinal)));
+        return has >= 0 && steps.Skip(has + 1).Any(IsAnything);
     }
+
+    private static bool IsAnything(string step) =>
+        step[0] == '*' || (step[0] == ':' && !step.StartsWith(":is(", StringComparison.Ordinal));
 
     private static List<string> Split(string text, string at)
     {

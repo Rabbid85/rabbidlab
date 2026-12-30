@@ -2,7 +2,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>--open, what the shortcut runs: it only opens web addresses, and it knows when nothing is answering.</summary>
+/// <summary>--open, which the shortcut runs</summary>
 public sealed class OpenerTests
 {
     [Theory]
@@ -13,6 +13,9 @@ public sealed class OpenerTests
         Assert.Equal(1, await Opener.Open(address));
 
     [Fact]
-    public async Task Nothing_listening_is_not_answering() =>
-        Assert.False(await Opener.Answers(new Uri("http://127.0.0.1:9/"))); // the discard port: nothing serves it
+    public async Task Nothing_listening_is_not_answering()
+    {
+        // the discard port, nothing serves it
+        Assert.False(await Opener.Answers(new Uri("http://127.0.0.1:9/")));
+    }
 }

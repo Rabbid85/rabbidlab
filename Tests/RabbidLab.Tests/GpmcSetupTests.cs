@@ -2,7 +2,6 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The Group Policy Management install, run for real through Windows PowerShell with a stand-in command.</summary>
 public class GpmcSetupTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
@@ -14,11 +13,19 @@ public class GpmcSetupTests
         {
             return;
         }
+
         var heard = new List<int>();
         var ended = await GpmcSetup.Install(
             "foreach ($p in 10, 45, 100) { Write-Progress -Activity 'Installing' -PercentComplete $p; Start-Sleep -Milliseconds 900 }; "
-            + "Write-Warning 'You must restart this server to finish the installation process.'; [pscustomobject]@{ Success = $true; RestartNeeded = 'Yes' }",
-            p => { lock (heard) { heard.Add(p); } }, Limit);
+                + "Write-Warning 'You must restart this server to finish the installation process.'; [pscustomobject]@{ Success = $true; RestartNeeded = 'Yes' }",
+            p =>
+            {
+                lock (heard)
+                {
+                    heard.Add(p);
+                }
+            },
+            Limit);
 
         Assert.True(ended.Ok, ended.Text);
         Assert.True(ended.Restart);
@@ -36,6 +43,7 @@ public class GpmcSetupTests
         {
             return;
         }
+
         // The capability's answer on Windows 10 and 11: no Success, and RestartNeeded as true or false.
         var ended = await GpmcSetup.Install("[pscustomobject]@{ Online = $true; RestartNeeded = $false }", _ => { }, Limit);
 
@@ -50,6 +58,7 @@ public class GpmcSetupTests
         {
             return;
         }
+
         var thrown = await GpmcSetup.Install("throw 'The source files could not be found.'", _ => { }, Limit);
         var written = await GpmcSetup.Install("Write-Error 'Access is denied.'", _ => { }, Limit);
         var said = await GpmcSetup.Install("[pscustomobject]@{ Success = $false; RestartNeeded = 'No' }", _ => { }, Limit);

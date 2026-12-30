@@ -6,7 +6,6 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Where updates come from: the newest release's manifest on GitHub, against a stand-in for GitHub.</summary>
 public sealed class GitHubUpdateSourceTests : IDisposable
 {
     private readonly string folder = Path.Combine(Path.GetTempPath(), "rabbidlab-github-" + Guid.NewGuid().ToString("N"));
@@ -37,23 +36,40 @@ public sealed class GitHubUpdateSourceTests : IDisposable
     [Fact]
     public async Task The_newest_release_s_manifest_is_read_from_GitHub_s_latest_link_and_only_its_own_downloads_are_fetched()
     {
-        var github = new GitHub("""
+        var github = new GitHub(
+            """
             {"product":"Rabbid Lab","version":"9.1.0",
-             "windows":{"version":"9.1.0","file":"RabbidLab-Setup-9.1.0.exe","size":42,"sha256":"ab12","url":"https://github.com/Rabbid85/rabbidlab/releases/download/v9.1.0/RabbidLab-Setup-9.1.0.exe","signature":"c2ln"},
-             "docker":{"version":"9.0.5","file":"RabbidLab-Docker-9.0.5.zip","url":"https://github.com/Rabbid85/rabbidlab/releases/download/v9.0.5/RabbidLab-Docker-9.0.5.zip"}}
+             "windows":{"version":"9.1.0","file":"RabbidLab-Setup-9.1.0.exe","size":42,"sha256":"ab12",
+             "url":"https://github.com/Rabbid85/rabbidlab/releases/download/v9.1.0/RabbidLab-Setup-9.1.0.exe","signature":"c2ln"},
+             "docker":{"version":"9.0.5","file":"RabbidLab-Docker-9.0.5.zip",
+             "url":"https://github.com/Rabbid85/rabbidlab/releases/download/v9.0.5/RabbidLab-Docker-9.0.5.zip"}}
             """);
         var source = Source(github);
 
         await source.Check(CancellationToken.None);
 
-        Assert.Equal(Product.Dev ? Repository + "/releases/download/dev-latest/release.json" : Repository + "/releases/latest/download/release.json", github.Asked.Single());
+        Assert.Equal(
+            Product.Dev ? Repository + "/releases/download/dev-latest/release.json" : Repository + "/releases/latest/download/release.json",
+            github.Asked.Single());
         Assert.Null(source.Problem);
         Assert.NotNull(source.CheckedAt);
-        // Where it installs itself (a Windows service): the installer's offer.
-        Assert.Equal(new UpdateOffer("9.1.0", 42, "ab12", "https://github.com/Rabbid85/rabbidlab/releases/download/v9.1.0/RabbidLab-Setup-9.1.0.exe", "c2ln"), source.Offer);
 
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
-            source.Fetch(source.Offer! with { Url = "https://elsewhere.test/RabbidLab-Setup-9.1.0.exe" }, (_, _) => Task.CompletedTask, CancellationToken.None));
+        // Where it installs itself (a Windows service): the installer's offer.
+        Assert.Equal(
+            new UpdateOffer(
+                "9.1.0",
+                42,
+                "ab12",
+                "https://github.com/Rabbid85/rabbidlab/releases/download/v9.1.0/RabbidLab-Setup-9.1.0.exe",
+                "c2ln"),
+            source.Offer);
+
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () =>
+                source.Fetch(
+                    source.Offer! with { Url = "https://elsewhere.test/RabbidLab-Setup-9.1.0.exe" },
+                    (_, _) => Task.CompletedTask,
+                    CancellationToken.None));
         Assert.Single(github.Asked); // never asked for
 
         // Where it doesn't (Docker): the Docker download's version, and nothing to fetch.
@@ -116,7 +132,10 @@ public sealed class GitHubUpdateSourceTests : IDisposable
     public async Task An_older_release_json_than_one_already_read_is_GitHub_s_cache_and_keeps_the_newer_offer()
     {
         static string Manifest(string version) =>
-            $$$"""{"version":"{{{version}}}","windows":{"version":"{{{version}}}","size":1,"sha256":"ab","url":"https://github.com/Rabbid85/rabbidlab/releases/download/dev-latest/RabbidLab-Setup-{{{version}}}.exe"}}""";
+            $$$"""
+                {"version":"{{{version}}}","windows":{"version":"{{{version}}}","size":1,"sha256":"ab",
+                "url":"https://github.com/Rabbid85/rabbidlab/releases/download/dev-latest/RabbidLab-Setup-{{{version}}}.exe"}}
+                """;
         var github = new GitHub(Manifest("1.1.311"));
         var source = Source(github);
 
@@ -139,10 +158,11 @@ public sealed class GitHubUpdateSourceTests : IDisposable
     {
         var options = new GitHubOptions { Repository = Repository + "/" };
         Assert.Equal(Repository + "/releases/download/", options.Downloads);
-        Assert.Equal(Product.Dev ? Repository + "/releases/download/dev-latest/release.json" : Repository + "/releases/latest/download/release.json", options.Manifest);
+        Assert.Equal(
+            Product.Dev ? Repository + "/releases/download/dev-latest/release.json" : Repository + "/releases/latest/download/release.json",
+            options.Manifest);
     }
 
-    /// <summary>Fake GitHub: answers every request with the given JSON (null = unreachable, or the given status) and records what was asked.</summary>
     private sealed class GitHub(string? json, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public List<string> Asked { get; } = [];
@@ -156,7 +176,11 @@ public sealed class GitHubUpdateSourceTests : IDisposable
             {
                 throw new HttpRequestException("No such host is known.");
             }
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(Json ?? "Not Found", Encoding.UTF8, Json is null ? "text/html" : "application/json") });
+
+            return Task.FromResult(new HttpResponseMessage(status)
+            {
+                Content = new StringContent(Json ?? "Not Found", Encoding.UTF8, Json is null ? "text/html" : "application/json"),
+            });
         }
     }
 

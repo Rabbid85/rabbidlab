@@ -1,5 +1,4 @@
 using RabbidLab.Server;
-using Xunit;
 
 namespace RabbidLab.Tests;
 

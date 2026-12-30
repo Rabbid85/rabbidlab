@@ -51,6 +51,7 @@ public sealed class SetupFilesTests : IDisposable
 
         var swap = Update();
         Assert.Equal("old", File.ReadAllText(At("a.dll")));
+
         swap.Commit();
 
         Assert.Equal(["a.dll", "b.dll", "console.json", "wwwroot/new/page.js"], FilesLeft());
@@ -106,6 +107,7 @@ public sealed class SetupFilesTests : IDisposable
 
         Write("notes.txt", "mine");
         Assert.Contains("already contains other files", ProgramFolder.Problem(folder));
+
         Write("RabbidLab.Server.exe", "server");
         Assert.Null(ProgramFolder.Problem(folder));
     }

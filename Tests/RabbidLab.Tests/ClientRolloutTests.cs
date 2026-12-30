@@ -3,39 +3,29 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Which computers get a new client, and when: three first, the rest a day later, servers last, and nobody else once it goes wrong.</summary>
-public sealed class ClientRolloutTests : IDisposable
+public sealed class ClientRolloutTests : AppTests
 {
     private const string Old = "1.0.0", Windows = "Windows 11 Pro", Server = "Windows Server 2022";
-    private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-tests-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
     private readonly Clients clients;
     private readonly Dictionary<string, (string Id, string Secret)> keys = [];
 
     private static string New => Product.ClientVersion;
-    private ClientRollout Rollout => app.Services.GetRequiredService<ClientRollout>();
+    private ClientRollout Rollout => App.Services.GetRequiredService<ClientRollout>();
 
     public ClientRolloutTests()
     {
-        app = new TestApp(data);
-        clients = app.Services.GetRequiredService<Clients>();
+        clients = App.Services.GetRequiredService<Clients>();
         _ = Rollout;
-    }
-
-    public void Dispose()
-    {
-        app.Dispose();
-        Directory.Delete(data, recursive: true);
     }
 
     private void Add(string os, bool dc, params string[] names)
     {
         foreach (var name in names)
         {
-            var (c, secret, _, _) = clients.Join(new JoiningComputer(name, os, Old, "192.0.2.10"));
-            clients.Approve(c!.Id, "anna");
-            clients.CheckIn(c.Id, secret!, new CheckInForm(name, null, Old, null, Dc: dc), null);
-            keys[name] = (c.Id, secret!);
+            var (client, secret, _, _) = clients.Join(new JoiningComputer(name, os, Old, "192.0.2.10"));
+            clients.Approve(client!.Id, "anna");
+            clients.CheckIn(client.Id, secret!, new CheckInForm(name, null, Old, null, Dc: dc), null);
+            keys[name] = (client.Id, secret!);
         }
     }
 
@@ -45,13 +35,13 @@ public sealed class ClientRolloutTests : IDisposable
     private string? Told(string name, string version, string? failed, out int? missing)
     {
         var (id, secret) = keys[name];
-        var c = clients.CheckIn(id, secret, new CheckInForm(name, null, version, null), null)!.Client;
-        return Rollout.VersionFor(c, failed, out missing);
+        var client = clients.CheckIn(id, secret, new CheckInForm(name, null, version, null), null)!.Client;
+        return Rollout.VersionFor(client, failed, out missing);
     }
 
     private string? View(string name) => Rollout.View()(clients.Find(keys[name].Id)!);
 
-    private void Later(TimeSpan by) => app.Clock.Advance(by);
+    private void Later(TimeSpan by) => App.Clock.Advance(by);
 
     // These computers take the new client and keep checking in with it.
     private void Works(params string[] names)
@@ -61,6 +51,7 @@ public sealed class ClientRolloutTests : IDisposable
             Assert.Equal(New, Told(name));
             Assert.Equal(New, Told(name, New));
         }
+
         Later(ClientRollout.SteadyAfter);
         foreach (var name in names)
         {
@@ -75,17 +66,20 @@ public sealed class ClientRolloutTests : IDisposable
         Add(Windows, false, "PC-1", "PC-2", "PC-3", "PC-4", "PC-5");
 
         Assert.Equal(Old, Told("FILE-01"));
+
         Works("PC-1", "PC-2", "PC-3");
         Assert.Equal(Old, Told("PC-4"));
         Assert.Equal(ClientRollout.Turn, View("PC-4"));
 
         Later(TimeSpan.FromHours(23));
         Assert.Equal(Old, Told("PC-4"));
+
         Later(TimeSpan.FromHours(1));
         Assert.Equal(New, Told("PC-4"));
         Assert.Equal(New, Told("PC-5"));
         Assert.Equal(ClientRollout.Updating, View("PC-5"));
         Assert.Equal(Old, Told("FILE-01"));
+
         Told("PC-4", New);
         Told("PC-5", New);
 
@@ -105,6 +99,7 @@ public sealed class ClientRolloutTests : IDisposable
 
         Assert.Equal(Old, Told("PC-2")); // offered, not installed yet: taken back
         Assert.Equal(Old, Told("PC-3"));
+
         Later(TimeSpan.FromDays(30));
         Assert.Equal(Old, Told("PC-4"));
         Assert.Equal(ClientRollout.Back, View("PC-1"));
@@ -141,6 +136,7 @@ public sealed class ClientRolloutTests : IDisposable
 
         Assert.Equal(Old, Told("PC-3", Old, null, out var missing));
         Assert.Equal(2, missing);
+
         Told("PC-4", Old, null, out missing);
         Assert.Null(missing); // said once
         Assert.Equal(ClientRollout.Missing, View("PC-1"));
@@ -157,6 +153,7 @@ public sealed class ClientRolloutTests : IDisposable
         Told("PC-2");
         Told("PC-3");
         Assert.Equal(Old, Told("PC-4"));
+
         Told("PC-2", New);
         Told("PC-3", New);
 
@@ -182,6 +179,7 @@ public sealed class ClientRolloutTests : IDisposable
                     got.Add(name);
                 }
             }
+
             Later(TimeSpan.FromHours(1));
         }
 
@@ -194,16 +192,20 @@ public sealed class ClientRolloutTests : IDisposable
         Add(Server, true, "DC-01", "DC-02");
         Add(Server, false, "FILE-01", "FILE-02");
         Assert.Equal(Old, Told("DC-01"));
+
         Works("FILE-01");
         Assert.Equal(Old, Told("FILE-02"));
 
         Later(ClientRollout.Rest + ClientRollout.Rest);
         Assert.Equal(New, Told("FILE-02"));
+
         Told("FILE-02", New);
         Assert.Equal(New, Told("DC-01"));
         Assert.Equal(Old, Told("DC-02"));
+
         Told("DC-01", New);
         Assert.Equal(Old, Told("DC-02"));
+
         Later(ClientRollout.SteadyAfter);
         Told("DC-01", New);
         Assert.Equal(New, Told("DC-02"));
@@ -239,8 +241,10 @@ public sealed class ClientRolloutTests : IDisposable
         Later(ClientRollout.Rest);
 
         Assert.Equal(10, names.Skip(3).Count(n => Told(n) == New));
+
         Told("PC-04", New);
         Assert.Equal(Old, Told("PC-20"));
+
         Later(ClientRollout.SteadyAfter);
         Told("PC-04", New);
         Assert.Equal(New, Told("PC-20"));
@@ -249,9 +253,9 @@ public sealed class ClientRolloutTests : IDisposable
     [Fact]
     public void A_computer_waiting_for_approval_never_goes_first()
     {
-        var (c, _, _, _) = clients.Join(new JoiningComputer("PC-1", Windows, Old, "192.0.2.10"));
+        var (client, _, _, _) = clients.Join(new JoiningComputer("PC-1", Windows, Old, "192.0.2.10"));
 
-        Assert.Equal(Old, Rollout.VersionFor(c!, null, out _));
+        Assert.Equal(Old, Rollout.VersionFor(client!, null, out _));
     }
 
     [Fact]

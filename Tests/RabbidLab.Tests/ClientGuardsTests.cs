@@ -2,13 +2,16 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Rules the Windows client must keep, checked by reading its source (it is .NET Framework, so it can't run here). Each was found broken in the 1.1.435 audit and is easy to break again.</summary>
 public sealed partial class ClientGuardsTests
 {
     private static string ClientPath(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "RabbidLab.slnx"))) dir = dir.Parent;
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "RabbidLab.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
         var root = dir?.FullName ?? throw new InvalidOperationException("Can't find the repository.");
         return Path.Combine(new[] { root, "Src", "Client" }.Concat(parts).ToArray());
     }
@@ -30,9 +33,11 @@ public sealed partial class ClientGuardsTests
         // Whoever sits at a managed computer isn't told where its server is.
         var folder = ClientPath("RabbidLab.Client");
         var windows = Directory.GetFiles(folder, "*Window*.cs")
-            .Concat(new[] { "Connect.cs", "Tray.cs", "Toast.cs", "StatusText.cs", "ComputerFacts.cs" }.Select(name => Path.Combine(folder, name)))
+            .Concat(new[] { "Connect.cs", "Tray.cs", "Toast.cs", "StatusText.cs", "ComputerFacts.cs" }.Select(
+                name => Path.Combine(folder, name)))
             .ToList();
         Assert.True(windows.Count > 10);
+
         foreach (var file in windows)
         {
             Assert.False(Named().IsMatch(File.ReadAllText(file)), $"{Path.GetFileName(file)} puts the server's address in what it shows.");
@@ -90,8 +95,13 @@ public sealed partial class ClientGuardsTests
     {
         // The release the client last changed in, so never newer than this one.
         Assert.True(Version.Parse(RabbidLab.Server.Product.ClientVersion) <= Version.Parse(RabbidLab.Server.Product.Version));
+
         var build = File.ReadAllText(ClientPath("..", "..", "Installer", "build.ps1"));
-        Assert.True(build.IndexOf("check-client-version.ps1", StringComparison.Ordinal) is var check && check > 0 && check < build.IndexOf("dotnet restore", StringComparison.Ordinal), "The client's version has to be checked before anything is built.");
+        Assert.True(
+            build.IndexOf("check-client-version.ps1", StringComparison.Ordinal) is var check
+                && check > 0
+                && check < build.IndexOf("dotnet restore", StringComparison.Ordinal),
+            "The client's version has to be checked before anything is built.");
         Assert.DoesNotMatch(@"RabbidLab\.Client\.(csproj|Installer\.wixproj)'\) [^\n]*-p:Version=\$version", build);
     }
 
@@ -99,7 +109,9 @@ public sealed partial class ClientGuardsTests
     public void Every_build_checks_that_its_client_can_check_in()
     {
         var build = File.ReadAllText(ClientPath("..", "..", "Installer", "build.ps1"));
-        var (check, package) = (build.IndexOf("check-client.ps1", StringComparison.Ordinal), build.IndexOf("CreateFromDirectory($publish", StringComparison.Ordinal));
+        var (check, package) = (
+            build.IndexOf("check-client.ps1", StringComparison.Ordinal),
+            build.IndexOf("CreateFromDirectory($publish", StringComparison.Ordinal));
         Assert.True(check > 0 && check < package, "The client has to check in with the server before the installer is made.");
     }
 
@@ -130,25 +142,45 @@ public sealed partial class ClientGuardsTests
         // The installer leaves its own file name; the service takes a server from it only where there is none.
         Assert.Contains("Name=\"Package\" Type=\"string\" Value=\"[OriginalDatabase]\"", Client("Installer", "Package.wxs"));
         Assert.Contains("if (Settings.Adopt())", Client("RabbidLab.Client", "ClientService.cs"));
+
         var settings = Client("RabbidLab.Client", "Settings.cs");
-        Assert.Contains("var hasServer = Text(installed, ServerValue) is not null || (policy is not null && Text(policy, ServerValue) is not null);", settings);
+        Assert.Contains(
+            "var hasServer = Text(installed, ServerValue) is not null || (policy is not null && Text(policy, ServerValue) is not null);",
+            settings);
         Assert.Contains("if (hasServer || FromName(package) is not { } named)", settings);
 
         // The server's download name must be one the client can parse: the same pattern, taken from the client's source.
         var pattern = new Regex(NamedIn().Match(settings).Groups[1].Value);
         var key = new string('A', 62) + "1F";
-        var m = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("RabbidLab.contoso.com", 8421), key).Replace(".msi", " (1).msi")); // as a browser names a second download
-        Assert.True(m.Success);
-        Assert.Equal(("rabbidlab.contoso.com", "8421", key), (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value));
+
+        // as a browser names a second download
+        var match = pattern.Match(
+            RabbidLab.Server.ClientFiles
+                .DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("RabbidLab.contoso.com", 8421), key)
+                .Replace(".msi", " (1).msi"));
+        Assert.True(match.Success);
+        Assert.Equal(("rabbidlab.contoso.com", "8421", key), (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value));
+
         // The usual port is written too, and a server with no key of its own (behind a proxy) gives none.
-        m = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("lab.example.com"), null));
-        Assert.Equal(("lab.example.com", "443", false), (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Success));
+        match = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName(
+            "1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("lab.example.com"), null));
+        Assert.Equal(("lab.example.com", "443", false), (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Success));
+
         // Never over http, and never an address that can't be a file name: those get the plain name with no server in it.
-        Assert.Equal("RabbidLab-Client-1.1.439.msi", RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "http", new Microsoft.AspNetCore.Http.HostString("lab.example.com", 8420), key));
-        Assert.Equal("RabbidLab-Client-1.1.439.msi", RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("[::1]", 8421), key));
-        Assert.False(pattern.IsMatch("RabbidLab-Client-1.1.439.msi"));
+        Assert.Equal(
+            "RabbidLab-Client-1.1.439.msi",
+            RabbidLab.Server.ClientFiles.DownloadName(
+                "1.1.439",
+                "http",
+                new Microsoft.AspNetCore.Http.HostString("lab.example.com", 8420),
+                key));
+        Assert.Equal(
+            "RabbidLab-Client-1.1.439.msi",
+            RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("[::1]", 8421), key));
+        Assert.DoesNotMatch(pattern, "RabbidLab-Client-1.1.439.msi");
+
         // A fingerprint that is not whole names no server at all.
-        Assert.False(pattern.IsMatch("RabbidLab-Client-1.1.439@lab.example.com@8421@ABCDEF.msi"));
+        Assert.DoesNotMatch(pattern, "RabbidLab-Client-1.1.439@lab.example.com@8421@ABCDEF.msi");
     }
 
     [GeneratedRegex("public const string Named = @\"([^\"]+)\";")]
@@ -164,9 +196,18 @@ public sealed partial class ClientGuardsTests
             foreach (var line in File.ReadLines(file))
             {
                 var code = line.Trim();
-                if (code.StartsWith("#if DEBUG")) debug = true;
-                else if (code.StartsWith("#else") || code.StartsWith("#endif")) debug = false;
-                else if (code.Contains("GetEnvironmentVariable(")) Assert.True(debug, $"{Path.GetFileName(file)} reads the environment in a release build: {code}");
+                if (code.StartsWith("#if DEBUG"))
+                {
+                    debug = true;
+                }
+                else if (code.StartsWith("#else") || code.StartsWith("#endif"))
+                {
+                    debug = false;
+                }
+                else if (code.Contains("GetEnvironmentVariable("))
+                {
+                    Assert.True(debug, $"{Path.GetFileName(file)} reads the environment in a release build: {code}");
+                }
             }
         }
     }
