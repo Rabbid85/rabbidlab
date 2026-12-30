@@ -1,0 +1,251 @@
+/* pages with a list down the left: the list, the open page beside it, and the bar over that */
+
+/* one column in the middle, unless the page width is Full */
+section.page.dir-area, section.page.set-area {
+  max-width: 1264px;
+  padding: 52px 24px 40px;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 22px 16px;
+}
+
+.layout-wide section.page.dir-area, .layout-wide section.page.set-area { max-width: none; padding-left: 36px; padding-right: 36px; }
+.dir-area > .page-head, .set-area > .page-head { grid-column: 1 / -1; grid-row: 1; }
+.dir-area > .dnav, .set-area > .dnav { grid-column: 1; grid-row: 2; }
+.dir-area > .dmain, .set-area > .dmain { grid-row: 2; }
+
+/* a page with a top of its own */
+section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
+
+.dir-top > .dir-area {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 22px 16px;
+  align-content: start;
+  padding: 18px var(--side) 40px;
+}
+
+.dir-top > .dir-area > .dnav, .dir-top > .dir-area > .dmain { grid-row: 1; }
+.dhead h1 { font: 800 30px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; color: #fff; }
+
+.dhead p {
+  max-width: 680px;
+  margin-top: 10px;
+  color: #B4B8C8;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.dmain {
+  grid-column: 2;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  min-width: 0;
+}
+
+.dnav {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  max-height: calc(100vh - 90px);
+  padding-bottom: 8px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.dnav > .side-find {
+  flex: none;
+  height: 32px;
+  margin: 0;
+  border-radius: 7px;
+}
+
+/* in line with the tabs beside it */
+:is(#dir-rail, #dv-rail) > .side-find { margin-top: 10px; }
+
+.dnav .rail-label {
+  flex: none;
+  margin: 30px 0 8px 12px;
+  font-size: 11px;
+  color: #9DA1B3;
+}
+
+.dnav > .rail-label:first-child,
+.dnav > .dnav-sk + .rail-label,
+#dir-rail > p.rail-label:first-of-type,
+.dnav:not(.lists) > .side-find + .rail-label {
+  margin-top: 10px;
+}
+
+.dnav a {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px 0 14px;
+  color: #B8BCCB;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dnav a:hover { color: #fff; text-decoration: none; }
+
+.dnav a > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: #8B90A5;
+}
+
+.dnav a small {
+  margin-left: auto;
+  color: #6D7290;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* the open one */
+.dnav a[aria-current] { color: #fff; font-weight: 700; }
+
+.dnav a[aria-current]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+}
+
+.dnav a[aria-current] > svg:first-child { color: #fff; }
+
+.dkids {
+  display: grid;
+  flex: none;
+  margin: 2px 0 6px 22px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.dkids:empty { display: none; }
+
+.dkids a {
+  height: 28px;
+  padding-left: 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dkids a[aria-current] { font-weight: 650; }
+
+.dkids a[aria-current]::before {
+  top: 5px;
+  bottom: 5px;
+  left: -1px;
+  width: 2px;
+}
+
+.dkids a small.tone.red { color: var(--red); font-weight: 700; }
+.dkids a small.tone.amber { color: var(--amber); font-weight: 700; }
+.dkids i { height: 6px; }
+.dkids .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dnav .dir-acct { flex: none; margin: 10px 0 0 12px; }
+
+/* only for pages that list something */
+.dnav:not(.lists) > .side-find, .dnav:not(.lists) .dkids { display: none; }
+.dir-page .lib { grid-template-columns: minmax(0, 1fr); }
+
+.dbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* clear of the line under the tabs */
+.dbar + .dbar { margin-top: 14px; }
+.dbar .tabs2 { gap: 6px; margin: 0; border: 0; }
+
+.dbar .tabs2 a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px 10px;
+  color: #9DA1B3;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dbar .tabs2 a[aria-current] { color: #fff; }
+.dbar .tabs2 svg { width: 15px; height: 15px; }
+.dbar .tabs2 small { color: #6D7290; font-size: 12px; }
+.dbar .grow { flex: 1; }
+
+.dbar > select {
+  height: 34px;
+  margin-bottom: 8px;
+  padding-left: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background-color: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13px;
+}
+
+/* the one beside Refresh and Export lines up with that box instead */
+.dbar > .vswitch { margin: 0 0 8px; }
+
+.dbar > .primary, .dbar > .small {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  margin-bottom: 8px;
+}
+
+.dbar > .primary svg, .dbar > .small svg { width: 15px; height: 15px; }
+.dbar > .small svg.chev { width: 12px; height: 12px; margin-left: -2px; }
+
+/* a card to a row */
+.table.adt {
+  margin-top: 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.adt.drows:not(.dgrid) { display: grid; gap: 6px; }
+
+.adt.drows:not(.dgrid) .tr {
+  min-height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.adt.drows:not(.dgrid) .tr.th { min-height: 28px; border-color: transparent; background: none; }
+.adt.drows .who .pic { width: 36px; height: 36px; }
+.adt .empty { border: 1px dashed var(--line); border-radius: 12px; }
+
+@media (max-width: 900px) {
+  section.page.dir-area,
+  section.page.set-area,
+  .layout-wide section.page.dir-area,
+  .layout-wide section.page.set-area {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 30px 18px;
+  }
+
+  .dir-area > .dnav, .set-area > .dnav, .dmain { grid-column: 1; }
+  .dir-area > .dmain, .set-area > .dmain { grid-row: 3; }
+  .dir-top > .dir-area { grid-template-columns: minmax(0, 1fr); padding: 22px var(--side) 30px; }
+  .dir-top > .dir-area > .dmain { grid-row: 2; }
+  .dnav { position: static; max-height: none; }
+}

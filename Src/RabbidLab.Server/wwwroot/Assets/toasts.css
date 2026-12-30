@@ -1,0 +1,229 @@
+/* toasts, how they look and where they stand is up to each person */
+.toasts {
+  --dir: 1;
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+/* the newest is nearest the edge */
+.toasts.at-tl, .toasts.at-tc, .toasts.at-tr { top: var(--toast-t, 70px); }
+.toasts.at-bl, .toasts.at-bc, .toasts.at-br { bottom: 24px; flex-direction: column-reverse; --dir: -1; }
+.toasts.at-tl, .toasts.at-bl { left: var(--toast-l, 24px); align-items: flex-start; }
+.toasts.at-tc, .toasts.at-bc { left: var(--toast-m, 50%); align-items: center; transform: translateX(-50%); }
+.toasts.at-tr, .toasts.at-br { right: 24px; align-items: flex-end; }
+
+/* a fixed width, so other words never stretch it */
+.tst {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(620px, calc(100vw - 48px));
+  min-height: 48px;
+  padding: 8px 8px 8px 10px;
+  overflow: hidden;
+  border: 1px solid var(--win-edge);
+  border-radius: 16px;
+  background: var(--win);
+  color: #D7DAE8;
+  font-size: 14px;
+  pointer-events: auto;
+  animation: tst-in .22s ease-out;
+  transition: opacity .22s ease, transform .22s ease;
+}
+
+@keyframes tst-in {
+  from { opacity: 0; transform: translateY(calc(-6px * var(--dir))); }
+}
+
+.tst.out { opacity: 0; transform: translateY(calc(-4px * var(--dir))); }
+.tst-hide { display: none; }
+
+.tst-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .05);
+}
+
+.tst-ic svg { width: 16px; height: 16px; }
+.tst-ic .all-flask { width: 20px; height: 20px; color: var(--accent-soft); }
+.tst[data-tone="ok"] .tst-ic { background: rgba(95, 212, 160, .12); color: var(--ok); }
+.tst[data-tone="warn"] .tst-ic { background: rgba(242, 190, 107, .13); color: var(--amber); }
+.tst[data-tone="bad"] .tst-ic { background: rgba(255, 107, 125, .13); color: #FF8D9B; }
+.tst[data-tone="work"] .tst-ic { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.tst[data-tone="work"] .liquid { animation: sk-pulse 1.2s ease-in-out infinite; }
+.tst[data-tone="warn"] { border-color: rgba(242, 190, 107, .35); }
+.tst[data-tone="bad"] { border-color: rgba(255, 107, 125, .35); }
+.tst-tx { flex: 1; min-width: 0; line-height: 1.4; }
+.tst-tx b { color: #fff; font-weight: 650; }
+.tst-tx span { color: #A9ADC2; }
+
+/* a plain word after a thin line */
+.tst-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, .1);
+}
+
+.tst-act {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.tst-act:hover { background: rgba(255, 255, 255, .07); }
+
+.tst-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #858AA2;
+  cursor: pointer;
+}
+
+.tst-x:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.tst-x svg { width: 14px; height: 14px; }
+
+.tst-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+}
+
+.tst-bar i { display: none; height: 100%; background: color-mix(in srgb, var(--accent-soft) 70%, transparent); }
+.tst.timed .tst-bar i { display: block; width: 100%; animation: tst-time var(--toast-s, 8s) linear forwards; }
+.tst[data-tone="ok"] .tst-bar i { background: rgba(95, 212, 160, .6); }
+.tst:hover .tst-bar i, .toasts.t-deck:hover .tst-bar i { animation-play-state: paused; }
+
+@keyframes tst-time {
+  to { width: 0; }
+}
+
+/* long work that became its result */
+@keyframes tst-flash {
+  from { box-shadow: 0 0 0 1px rgba(95, 212, 160, .55); }
+}
+
+.tst.flash { animation: tst-flash 1.2s ease-out; }
+
+.tst-more {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--win-edge);
+  border-radius: 10px;
+  background: var(--win);
+  color: #C3C7D6;
+  font-size: 12.5px;
+  font-weight: 600;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* cards: the link on a line of its own */
+.t-cards .tst {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 26px;
+  align-items: start;
+  gap: 4px 12px;
+  width: min(380px, calc(100vw - 48px));
+  padding: 14px 10px 16px 14px;
+  border-radius: 14px;
+}
+
+.t-cards .tst-ic { width: 32px; height: 32px; }
+.t-cards .tst-tx { display: grid; gap: 2px; }
+.t-cards .tst-tx span { font-size: 13px; }
+
+.t-cards .tst-acts {
+  grid-column: 2;
+  margin: 6px 0 0 -8px;
+  padding: 0;
+  border: 0;
+}
+
+.t-cards .tst-x { grid-row: 1; grid-column: 3; }
+
+/* a deck: two behind the newest, each a step out, narrower and darker. Pointing at it fans them out */
+.toasts.t-deck {
+  display: block;
+  width: min(640px, calc(100vw - 48px));
+  height: var(--tst-h, 48px);
+  transition: height .25s ease;
+}
+
+.toasts.t-deck:hover { height: var(--tst-open, 200px); }
+
+.t-deck .tst {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  transform-origin: top center;
+  z-index: calc(10 - var(--i, 0));
+  transform: translateY(calc(var(--i, 0) * 10px * var(--dir))) scale(calc(1 - var(--i, 0) * .04));
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s ease;
+  animation-name: tst-fade;
+}
+
+.toasts.t-deck.up .tst { top: auto; bottom: 0; transform-origin: bottom center; }
+
+@keyframes tst-fade {
+  from { opacity: 0; }
+}
+
+.toasts.t-deck:not(:hover) .tst.back { height: var(--tst-fh); }
+.toasts.t-deck:not(:hover) .tst.back > * { opacity: 0; }
+
+.t-deck .tst.back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(0, 0, 0, calc(var(--i, 0) * .2));
+  pointer-events: none;
+  transition: opacity .25s;
+}
+
+.toasts.t-deck:not(:hover) .tst:nth-child(n+4) { opacity: 0; }
+.toasts.t-deck:hover .tst { transform: translateY(calc(var(--y, 0px) * var(--dir))) scale(1); }
+.toasts.t-deck:hover .tst.back::after { opacity: 0; }
+
+.tst-n {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 28px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .09);
+  color: #D7DAE8;
+  font-size: 12px;
+  font-weight: 700;
+  transition: opacity .2s;
+}
+
+.toasts.t-deck:hover .tst-n { opacity: 0; }

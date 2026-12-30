@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Setup;
 
-/// <summary>the headlines the update page shows, from RELEASE_NOTES in the console's own script</summary>
+/// <summary>the headlines the update page shows, from RELEASE_NOTES in release-notes.js</summary>
 internal static class WhatsNew
 {
     private const int MostShown = 4;
@@ -22,7 +22,7 @@ internal static class WhatsNew
         try
         {
             using var payload = Payload.Program();
-            var script = payload?.Entries.FirstOrDefault(IsConsoleScript);
+            var script = payload?.Entries.FirstOrDefault(IsReleaseNotes);
             if (script == null)
             {
                 return new List<string>();
@@ -67,8 +67,8 @@ internal static class WhatsNew
         }
     }
 
-    private static bool IsConsoleScript(ZipArchiveEntry entry) =>
-        entry.FullName.Replace('\\', '/').EndsWith("wwwroot/Assets/console.js", StringComparison.OrdinalIgnoreCase);
+    private static bool IsReleaseNotes(ZipArchiveEntry entry) =>
+        entry.FullName.Replace('\\', '/').EndsWith("wwwroot/Assets/release-notes.js", StringComparison.OrdinalIgnoreCase);
 
     private static string Headline(string text)
     {

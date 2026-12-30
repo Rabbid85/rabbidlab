@@ -1,0 +1,124 @@
+/* what every page and the sign-in page start from: colors, text, links and what stays hidden */
+:root {
+  --night: #0B0C14;
+  --panel: #11131D;
+  --line: #1F2232;
+  --line-strong: #2A2D3E;
+  --text: #E6E8F2;
+  --title: #F2F3FA;
+  --muted: #8A8FA8;
+  --accent: #E8542F;
+  --accent-line: #FF6A45;
+  --accent-hover: #FF7452;
+  --accent-soft: #FF8A3D;
+  --ok: #5FD4A0;
+  --red: #FF6B7D;
+  --amber: #F2BE6B;
+  /* windows, menus, the side panel and toasts have the colors of a list on a page, --field is a box you type in */
+  --win: var(--panel);
+  --win-edge: var(--line-strong);
+  --win-on: #1A1D2B;
+  --field: #0C0E17;
+  /* a row or button under the mouse, the chosen one, and the small words on it */
+  --row-over: var(--win-on);
+  --row-on: #3A3E55;
+  --row-note: #C9CCDC;
+  --ember: linear-gradient(90deg, #FF8A3D, #E8542F);
+  /* the squares behind the sign-in page, from the accent */
+  --tile-a: var(--accent);
+  --tile-b: var(--accent-soft);
+  --tile-c: hsl(from var(--accent-soft) calc(h + 15) s l);
+  --tile-d: hsl(from var(--accent) calc(h + 270) s l);
+  --tile-e: hsl(from var(--accent) calc(h + 140) calc(s * .7) l);
+}
+
+/* pointing at the chosen one changes nothing, its words are white and its icon keeps its color */
+:is(
+  .hm-near.on,
+  .dp-row[aria-current="true"],
+  .ea-areas button[aria-current="true"],
+  .ea-ev[aria-current="true"],
+  .chan.on,
+  .gp-pages button[aria-current="page"],
+  .gby:has(:checked),
+  .gby:has(:checked) + .gby-pick,
+  .fchip.set,
+  .lfig[aria-expanded="true"],
+  .tl-quiet[aria-pressed="true"],
+  #page-links .dnav a[aria-current],
+  .pk-kind.on,
+  .pk-ln.on,
+  .pp-ropt:has(input:checked),
+  .pk-row:has(input:checked),
+  .tools-nav button.on,
+  .tools-ev.on,
+  .tools-node.on,
+  .tools-root.on
+) {
+  --row-over: var(--row-on);
+  --muted: var(--row-note);
+  --accent-soft: var(--title);
+  color: var(--title);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  background: var(--night);
+  color: var(--text);
+  font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  position: relative;
+}
+
+/* the long wait holds off the browser's own white or blue fill, !important beats an input's own transition */
+/* over the blue Chrome shows while its list is open */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text) !important;
+  caret-color: var(--text);
+  transition: background-color 600000s 0s, color 600000s 0s !important;
+  box-shadow: 0 0 0 1000px var(--field) inset !important;
+}
+
+/* Firefox tints it with a filter instead */
+input:autofill, textarea:autofill, select:autofill { filter: none; }
+a { color: #9E59CF; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+p a:not([class]) {
+  color: var(--title);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--night);
+}
+
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.problem { color: var(--red); }
+[hidden] { display: none !important; }
+
+/* what somebody's roles don't allow */
+.cant { display: none !important; }
+
+/* about the whole domain, for somebody who only sees part of it */
+body.ad-scoped [data-whole] { display: none !important; }

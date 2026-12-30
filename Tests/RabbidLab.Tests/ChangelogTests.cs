@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace RabbidLab.Tests;
 
-/// <summary>CHANGELOG.md and What's new (RELEASE_NOTES in console.js) must match, newest first, starting with this version.</summary>
+/// <summary>CHANGELOG.md and What's new (RELEASE_NOTES in release-notes.js) must match, newest first, starting with this version.</summary>
 public sealed partial class ChangelogTests
 {
     private static string Root()
@@ -26,7 +26,7 @@ public sealed partial class ChangelogTests
 
     private static List<(string Version, List<string> Notes)> WhatsNew()
     {
-        var script = File.ReadAllText(Path.Combine(Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets", "console.js"));
+        var script = File.ReadAllText(Path.Combine(Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets", "release-notes.js"));
         return Entry().Matches(script)
             .Select(m => (m.Groups[1].Value, Note().Matches(m.Groups[2].Value).Select(n => n.Groups[1].Value.Replace(@"\\", @"\")).ToList())) // a script writes \ twice
             .ToList();
@@ -58,7 +58,7 @@ public sealed partial class ChangelogTests
     public void Every_version_has_its_date_and_the_newest_a_kind_and_title()
     {
         var dates = Heading().Matches(File.ReadAllText(Path.Combine(Root(), "CHANGELOG.md"))).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
-        var script = File.ReadAllText(Path.Combine(Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets", "console.js"));
+        var script = File.ReadAllText(Path.Combine(Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets", "release-notes.js"));
         var info = Info().Matches(script).ToDictionary(m => m.Groups[1].Value, m => m);
         Assert.Equal(Changelog().Count, dates.Count);
         foreach (var (version, date) in dates)
@@ -68,6 +68,13 @@ public sealed partial class ChangelogTests
         }
         var newest = info[Changelog()[0].Version];
         Assert.True(newest.Groups[3].Success && newest.Groups[4].Success, "The newest version needs a kind and a title in RELEASE_INFO");
+    }
+
+    [Fact]
+    public void Setup_reads_the_notes_from_the_same_file()
+    {
+        var setup = File.ReadAllText(Path.Combine(Root(), "Installer", "Setup", "WhatsNew.cs"));
+        Assert.Contains("wwwroot/Assets/release-notes.js", setup);
     }
 
     [Fact]

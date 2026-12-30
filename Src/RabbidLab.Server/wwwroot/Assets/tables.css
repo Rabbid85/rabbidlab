@@ -1,0 +1,97 @@
+/* tables and the state in their rows */
+.table {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow-x: auto;
+}
+
+.tr {
+  display: grid;
+  grid-template-columns: 96px minmax(140px, 1.3fr) minmax(120px, 1.1fr) 64px 110px 96px 190px;
+  align-items: center;
+  gap: 12px;
+  min-width: 820px;
+  min-height: 50px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.tr:first-child { border-top: 0; }
+
+.tr.th {
+  min-height: 36px;
+  background: #0F111A;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #5E6380;
+}
+
+.tr b {
+  display: block;
+  overflow: hidden;
+  color: var(--title);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tr small {
+  display: block;
+  overflow: hidden;
+  color: #5E6380;
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tr .acts { display: flex; justify-content: flex-end; gap: 6px; }
+.tr .small { padding: 5px 11px; font-size: 12.5px; }
+.tr .old { color: var(--amber); font-weight: 600; }
+.tr .nobody { color: #5E6380; font-style: italic; }
+
+/* a round mark in its color, then the word */
+.state {
+  --mark: var(--ok);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.state::before {
+  content: "✓";
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--mark);
+  color: var(--night);
+  font: 800 10px/15px "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+}
+
+.state.offline { --mark: #5E6380; }
+.state.offline::before { content: "–"; }
+.state.waiting { --mark: var(--amber); }
+.state.waiting::before { content: "!"; }
+.state.rejected { --mark: var(--red); }
+.state.rejected::before { content: "×"; }
+
+/* how a job went */
+.state.bad { --mark: var(--red); }
+.state.bad::before { content: "!"; }
+.state.run { --mark: var(--accent-soft); }
+.state.run::before { content: "›"; }
+
+.empty {
+  padding: 26px 18px;
+  color: var(--muted);
+  font-size: 13.5px;
+  text-align: center;
+}

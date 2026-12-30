@@ -1,4 +1,4 @@
-// Preview as: the console as a role or a person has it (Previews.cs). R.preview.choose opens the list under a button; Overview, Roles and people, and Settings use it. The bar at the top is console.js's.
+// Preview as: the console as a role or a person has it (Previews.cs). R.preview.choose opens the list under a button; Overview, Roles and people, and Settings use it. The bar at the top is start.js's.
 (() => {
   const R = window.RabbidLab;
   // hash: the page a preview starts on. Without it, the one that is open.

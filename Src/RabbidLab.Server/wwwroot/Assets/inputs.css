@@ -1,0 +1,102 @@
+/* number boxes, password boxes, and the box with two icons */
+
+/* rows or tiles, the one in use lit */
+.vswitch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: #0F111A;
+}
+
+.vswitch button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #6D7290;
+}
+
+.vswitch button:hover { background: #151826; color: var(--title); }
+.vswitch button[aria-pressed="true"] { background: #232637; color: var(--title); }
+.vswitch svg { width: 16px; height: 16px; }
+
+/* no arrows of the browser's own, stepper.js has a minus and a plus */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  height: 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  overflow: hidden;
+}
+
+.stepper:focus-within { border-color: var(--accent-line); }
+
+.stepper input[type="number"] {
+  width: 64px;
+  height: auto;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--title);
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+}
+
+.stepper input[type="number"]:focus { outline: none; }
+
+.stepper button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #8B90A5;
+}
+
+.stepper button:hover { background: var(--win-on); color: var(--title); }
+.stepper button svg { width: 14px; height: 14px; }
+
+/* reveal.js adds it, the browser's own is hidden so there's one */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap:has(> input[hidden]) { display: none; }
+.pw-wrap > input[type] { width: 100%; padding-right: 40px; }
+
+.pw-eye {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #6D7290;
+}
+
+.pw-eye:hover { background: var(--win-on); color: var(--text); }
+.pw-eye svg { width: 16px; height: 16px; }
+input::-ms-reveal { display: none; }

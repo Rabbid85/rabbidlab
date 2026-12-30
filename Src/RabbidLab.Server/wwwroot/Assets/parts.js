@@ -1,7 +1,7 @@
-// Small parts and wording every page shares. One copy, here, on RabbidLab next to what console.js provides (dates are there, with when). Pages use these and never keep their own.
+// Small parts and wording every page shares. Pages use these and never keep their own.
 (() => {
   const R = window.RabbidLab;
-  const { esc, svg, toast, closeX } = R;
+  const { esc, svg, toast, closeX, saved, save } = R;
   const COLOURS = R.palette.slice(0, 9); // the grey at the end is left to roles
 
   // Side panel parts: head (picture, name, subtitle), a section with heading, a strip of label/value pairs, a facts list, a quick action, and the empty-list line.
@@ -91,18 +91,6 @@
   const names = (list) => (list.length <= 4 ? list.map((c) => c.computer).join(', ') : many(list.length));
   const listed = (xs, word = 'and') => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`);
   const mins = (m) => (m === 60 ? '1 hour' : m === 1 ? '1 minute' : `${m} minutes`);
-  // -1 is yesterday, 0 today, 1 tomorrow
-  const midnight = (date) => new Date(date).setHours(0, 0, 0, 0);
-  const daysFromToday = (date) => Math.round((midnight(date) - midnight(Date.now())) / 86400000);
-  // Today, Yesterday or Nov 3
-  function dayWord(iso) {
-    const date = new Date(iso);
-    const isThisYear = date.getFullYear() === new Date().getFullYear();
-    const written = { month: 'short', day: 'numeric', year: isThisYear ? undefined : 'numeric' };
-    return { 0: 'Today', '-1': 'Yesterday' }[daysFromToday(date)] || date.toLocaleDateString([], written);
-  }
-
-  const dayAndTime = (iso) => `${dayWord(iso)} ${R.clock(iso)}`;
   const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   const sameText = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -129,31 +117,6 @@
     for (const button of row.querySelectorAll(`[data-${name}]`)) {
       button.setAttribute('aria-pressed', String(button.dataset[name] === String(value)));
     }
-  }
-
-  // browsers have no clipboard over plain http, the old way still works there
-  function copyOldWay(text) {
-    const box = document.createElement('textarea');
-    box.value = text;
-    // nothing behind an open window can be selected
-    const windows = document.querySelectorAll('dialog:modal');
-    (windows[windows.length - 1] || document.body).append(box);
-    box.select();
-    const isCopied = document.execCommand('copy');
-    box.remove();
-    return isCopied;
-  }
-
-  async function copyText(text, what) {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      if (!copyOldWay(text)) {
-        toast('Could not copy to the clipboard.', 'Select the text and press Ctrl+C.', { tone: 'warn' });
-        return;
-      }
-    }
-    toast(`Copied ${what}.`);
   }
 
   function saveFile(name, parts, type = 'application/octet-stream') {
@@ -186,12 +149,6 @@
   };
   const BRAKE = 10; // more computers than this, and how many has to be typed
 
-  // What this browser keeps: a plain value, or anything as JSON (nothing takes it away). Never an error.
-  const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
-  const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window, gone when it closes */ } };
-  const saved = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
-  const save = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* not kept, then */ } };
-
   // What this person opened last in this browser, the newest first: { id, name, ... }, with when. Nothing is kept during a preview.
   const recent = (kind) => {
     const key = () => `rabbidlab.recent.${kind}.${R.me()?.username || ''}`;
@@ -205,7 +162,7 @@
   // A change that failed says so, unless it was only cancelled.
   const oops = (e) => { if (!e.cancelled) toast('The operation failed.', e.message, { tone: 'warn' }); };
 
-  // The Off and On box (input.switch, console.css) is one checkbox drawn as two buttons: a click on the half already pressed changes nothing.
+  // The Off and On box (input.switch, check-boxes.css) is one checkbox drawn as two buttons: a click on the half already pressed changes nothing.
   let pressedHalf = null; // [the box, whether the press was on its On half]
   document.addEventListener('pointerdown', (e) => {
     const box = e.target.closest?.('input.switch');
@@ -217,5 +174,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, pictureHead, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, dayWord, dayAndTime, lowerFirst, upperFirst, sameText, below, BRAKE, stored, store, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, newChoice, halfHours, software, nameCell, modified, manyOrNone, copyName, duration, press, copyText, saveFile, saveCsv });
+  Object.assign(R, { head, pictureHead, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, lowerFirst, upperFirst, sameText, below, BRAKE, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, newChoice, halfHours, software, nameCell, modified, manyOrNone, copyName, duration, press, saveFile, saveCsv });
 })();

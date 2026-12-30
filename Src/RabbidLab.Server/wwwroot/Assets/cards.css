@@ -1,0 +1,48 @@
+/* cards, hints and lists of words */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: var(--title);
+  font-weight: 600;
+}
+
+.hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+
+/* something went wrong */
+.hint.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 14px;
+  border: 1px solid rgba(255, 107, 125, .5);
+  border-radius: 10px;
+  background: rgba(255, 107, 125, .1);
+  color: #FFD3D9;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.hint.problem::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FF6B7D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l10 18H2z'/%3E%3Cpath d='M12 10v5M12 18h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.muted { color: var(--muted); }
+.mono { font: 12.5px Consolas, "Cascadia Mono", monospace; color: var(--text); }
+.notes { margin: 0; padding-left: 0; list-style: none; }
+.notes > li { margin-bottom: 10px; }
+.notes b { color: var(--title); }
+.notes ul { margin: 4px 0 0; padding-left: 18px; color: var(--text); }

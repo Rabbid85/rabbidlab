@@ -1,0 +1,83 @@
+/* the frame of the app: the top bar across, the sidebar down the left and the open page beside it */
+body.app {
+  display: grid;
+  grid-template: "top top" 52px "rail main" 1fr / 224px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
+
+/* only .main scrolls, so nothing gets narrower when a scroll bar appears */
+.main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.page {
+  width: 100%;
+  max-width: 1040px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 30px 36px 24px;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+
+.page-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font: 750 28px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.01em;
+  color: var(--title);
+}
+
+.page-head p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+.backlink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  margin: 0 0 18px;
+  color: var(--title);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+button.backlink, button.backlink:hover {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  line-height: 22px;
+  text-align: left;
+}
+
+.backlink svg { flex: none; width: 18px; height: 18px; }
+.backlink:hover { text-decoration: none; }
+.backlink:hover span { text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 700px) {
+  .page { padding: 22px 18px 20px; }
+}
+
+/* pages that run edge to edge under their top */
+.page.home { max-width: none; padding: 0; gap: 0; }
+
+/* Settings, Appearance, Page width */
+body.layout-wide .page { max-width: none; margin-left: 0; margin-right: 0; }
+.home { --side: max(24px, calc((100% - 1216px) / 2)); }
+.layout-wide .home { --side: 24px; }
+
+@media (max-width: 700px) {
+  .home, .layout-wide .home { --side: 12px; }
+}

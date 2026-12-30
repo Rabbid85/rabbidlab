@@ -1,0 +1,184 @@
+/* Settings, Console address, and the window that adds a name */
+.ca-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 9px 0;
+}
+
+.ca-row .t {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ca-row .t b {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ca-row .t > span { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.ca-row .t .ds-code { font-size: 12px !important; }
+.ca-row > .ds-v, .ca-row > .ds-btn, .ca-row > .ds-pair { flex: none; margin-left: auto; }
+.ca-row > .ds-v + .ds-btn { margin-left: 14px; }
+
+.ca-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #161926;
+  color: #9DA1B3;
+}
+
+.ca-ic svg { width: 18px; height: 18px; }
+.ca-ic.warn { background: rgba(242, 190, 107, .1); color: var(--amber); }
+.ca-ic.ok { background: rgba(95, 212, 160, .1); color: var(--ok); }
+.ca-ic.bad { background: rgba(255, 107, 125, .1); color: var(--red); }
+
+.ca-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.t b .ca-tag { margin-left: 8px; vertical-align: 2px; }
+.ca-tag.warn { background: rgba(242, 190, 107, .12); color: var(--amber); }
+.nm-dialog { width: min(720px, calc(100vw - 32px)); }
+.nm-dialog .dialog-foot { align-items: center; }
+.nm-dialog .grow { flex: 1; }
+
+/* the whole name, and whether it can be added */
+.nm-full {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  color: #B8BCCB;
+  font-size: 14.5px;
+}
+
+.nm-full > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nm-full > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.nm-full.ok { border-style: solid; border-color: rgba(95, 212, 160, .55); }
+.nm-full.ok > svg { color: var(--ok); }
+.nm-full.bad { border-style: solid; border-color: rgba(255, 107, 125, .55); }
+.nm-full.bad > svg { color: var(--red); }
+#nm-name.ok:not(:focus) { border-color: rgba(95, 212, 160, .55); }
+#nm-name.bad:not(:focus) { border-color: rgba(255, 107, 125, .55); }
+
+.nm-spin {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--accent-soft) 25%, transparent);
+  border-top-color: var(--accent-soft);
+  border-radius: 50%;
+  animation: spin .9s linear infinite;
+}
+
+#nm-look { margin-top: -6px; }
+#nm-look:empty { display: none; }
+
+.nm-say {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.nm-say svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+
+.nm-say.ok svg { color: var(--ok); }
+.nm-say.bad { color: #E9A3AC; }
+.nm-say.bad svg { color: var(--red); }
+.nm-say.warn svg { color: var(--amber); }
+.nm-dialog .nm-rec > .ds-btn.ds-ibtn { width: 42px; }
+.nm-dialog .al-rows .ds-row { border-bottom: 0; }
+
+.nm-dialog .ds-note {
+  display: flex;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.nm-dialog .ds-note svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+.nm-warn svg { color: var(--amber) !important; }
+.nm-dialog .form > .nm-rec { display: flex; align-items: center; gap: 8px; }
+
+.nm-rec code {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--title);
+  font: 13.5px Consolas, "Cascadia Mono", monospace;
+  white-space: pre;
+}
+
+.nm-dialog .nm-rec > .ds-btn { flex: none; width: auto; height: 42px; }
+.nm-steps { margin: 6px 0 14px; }
+.nm-step { align-items: center; }
+
+.nm-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(95, 212, 160, .14);
+  color: var(--ok);
+}
+
+.nm-ic svg { width: 15px; height: 15px; }
+.nm-step.warn .nm-ic { background: rgba(242, 190, 107, .14); color: var(--amber); }
+.nm-step .t b { font-size: 14px; }
+.nm-cert-dl { display: inline-flex; align-items: center; gap: 7px; }
+.nm-cert-dl svg { width: 15px; height: 15px; }

@@ -1,0 +1,87 @@
+/* tick boxes, and the Off and On box of a setting */
+input[type="checkbox"]:not(.switch) {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid #464B66;
+  border-radius: 4px;
+  background: #12141F;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+
+input[type="checkbox"]:not(.switch)::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: white;
+  transform: scale(0);
+  transition: transform .12s;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.6 2.6' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+input[type="checkbox"]:not(.switch):indeterminate::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5h6' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+input[type="checkbox"]:not(.switch):hover { border-color: #6B7090; }
+input[type="checkbox"]:not(.switch):is(:checked, :indeterminate) { border-color: var(--accent); background: var(--accent); }
+input[type="checkbox"]:not(.switch):is(:checked, :indeterminate)::before { transform: scale(1); }
+input[type="checkbox"]:not(.switch):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+input[type="checkbox"]:not(.switch):disabled { opacity: .45; cursor: default; }
+
+/* the half that is pressed in is how it is now */
+input.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--win-on);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input.switch::before, input.switch::after {
+  position: absolute;
+  top: 3px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+input.switch::before { content: "Off"; left: 3px; }
+input.switch::after { content: "On"; right: 3px; }
+input.switch:not(:checked)::before, input.switch:checked::after { background: var(--night); color: var(--title); }
+
+input.switch:hover:not(:disabled):not(:checked)::after,
+input.switch:hover:not(:disabled):checked::before {
+  color: var(--title);
+}
+
+input.switch:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+input.switch:disabled { opacity: .45; cursor: default; }
+
+/* a form styles every input like a text box, this puts the switch back */
+.form input.switch, .ds-r input.switch {
+  width: 104px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+}

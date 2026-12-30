@@ -6,7 +6,7 @@
 
   const RANGES = { 1: 'today', 7: 'in the last 7 days', 30: 'in the last 30 days', 0: 'in total' };
 
-  // the log's own filters, from console.js
+  // the log's own filters, from activity-log.js
   let filters = null;
   let totals = null;
   let users = [];

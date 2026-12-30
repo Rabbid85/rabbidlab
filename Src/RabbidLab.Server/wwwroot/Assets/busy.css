@@ -1,0 +1,90 @@
+/* the flask over a part of the page that is being worked on */
+
+/* its contents take the accent */
+.all-flask {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.all-flask .liquid { fill: var(--accent-line); stroke: none; }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.flask { width: 96px; height: 96px; overflow: visible; }
+.flask-a { stop-color: var(--accent-soft); }
+.flask-b { stop-color: var(--accent); }
+.flask-fizz, .flask-foam, .flask-pop { fill: var(--foam, #F2BE6B); }
+.flask-wave { animation: flask-wave 1.5s linear infinite; }
+.flask-foam circle { transform-box: fill-box; transform-origin: center; animation: flask-puff 1.3s ease-in-out infinite; }
+.flask-foam circle:nth-child(2) { animation-delay: -.45s; }
+.flask-foam circle:nth-child(3) { animation-delay: -.9s; }
+.flask-fizz circle { animation: flask-fizz 1.5s ease-in infinite; }
+.flask-fizz circle:nth-child(2) { animation-delay: -.5s; }
+.flask-fizz circle:nth-child(3) { animation-delay: -1s; }
+.flask-pop circle { animation: flask-pop 1.7s ease-out infinite; }
+.flask-pop circle:nth-child(2) { animation-delay: -.85s; }
+
+@keyframes flask-wave {
+  to { transform: translateX(-32px); }
+}
+
+@keyframes flask-puff {
+  50% { transform: scale(1.16); }
+}
+
+@keyframes flask-fizz {
+  0% { transform: translateY(4px); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: translateY(-6px); opacity: 0; }
+}
+
+@keyframes flask-pop {
+  0% { transform: translateY(6px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-7px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flask * { animation: none; }
+}
+
+.busy-host { position: relative; }
+
+/* a window stays where it is under its cover */
+dialog.busy-host { position: fixed; }
+
+.busy-host > .busy-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  border-radius: inherit;
+  background: rgba(14, 16, 25, .9);
+  color: var(--text);
+  font-size: 13.5px;
+  animation: busy-in .15s ease-out;
+}
+
+.busy-cover small {
+  max-width: min(520px, 92%);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.busy-cover small:empty { display: none; }
+
+@keyframes busy-in {
+  from { opacity: 0; }
+}

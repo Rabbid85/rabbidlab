@@ -88,8 +88,8 @@ public sealed class PageFilesTests : IDisposable
 
     [Theory]
     [InlineData("/signin.html", true)]
-    [InlineData("/Assets/console.js", true)]
-    [InlineData("/Assets/console.css", true)]
+    [InlineData("/Assets/start.js", true)]
+    [InlineData("/Assets/base.css", true)]
     [InlineData("/api/signin", false)]
     public async Task Files_come_zipped_and_answers_do_not(string address, bool zipped)
     {

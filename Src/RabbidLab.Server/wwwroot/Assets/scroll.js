@@ -1,4 +1,4 @@
-// .main's scroll bar: a thin thumb drawn over its right edge, so the page never changes width when it appears. The native bar is hidden there (console.css); scrolling is still the browser's (wheel, keys, touch).
+// .main's scroll bar: a thin thumb drawn over its right edge, so the page never changes width when it appears. The native bar is hidden there (scroll-bars.css); scrolling is still the browser's (wheel, keys, touch).
 (() => {
   const main = document.querySelector('.main');
   if (!main) return;

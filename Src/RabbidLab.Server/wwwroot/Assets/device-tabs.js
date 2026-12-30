@@ -5,7 +5,7 @@
   const ORDER = ['activity', 'jobs', 'accounts', 'printers', 'gp', 'notes', 'tools'];
   const tabs = [];
 
-  // the open computer's inventory, console.js reads it
+  // the open computer's inventory, device-inventory.js reads it
   let answer = null;
   const inventoryOf = (computer) => (answer?.id === computer.id ? answer : null);
 

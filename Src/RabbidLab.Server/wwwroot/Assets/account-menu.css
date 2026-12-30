@@ -1,0 +1,74 @@
+/* the menu of your own account in the top bar */
+.account-menu {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 320px;
+  overflow: hidden;
+  background: var(--win);
+  border: 1px solid var(--win-edge);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+}
+
+/* over the toasts while its menu is open, so none lies on the line you press */
+.top:has(.account-menu:not([hidden])) { z-index: 901; }
+
+.am-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 18px 14px;
+}
+
+.am-who { min-width: 0; }
+
+.am-who b, .am-who small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.am-who b { color: #fff; font-size: 16px; font-weight: 700; }
+.am-who small { color: var(--muted); font-size: 13px; }
+
+.am-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.am-chips:empty { display: none; }
+
+.am-how {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 14px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0E1019;
+}
+
+.am-how svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-soft);
+}
+
+.am-how span { min-width: 0; }
+
+.am-how b, .am-how small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.am-how b { color: var(--text); font-size: 13px; font-weight: 600; }
+.am-how small { color: var(--muted); font-size: 12.5px; }

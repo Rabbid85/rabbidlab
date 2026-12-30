@@ -1,0 +1,78 @@
+/* the windows to run and write a script, and a script's own details */
+.form-in { display: grid; gap: 6px; }
+.form-in > :first-child, .form.two > div > .form-label { margin-top: 0; }
+.script-dialog .seg.pw-mode { margin: 0; }
+.dialog.script-dialog { width: min(820px, calc(100vw - 32px)); }
+.script-dialog .form textarea { min-height: 300px; }
+#run-form textarea { min-height: 150px; }
+
+/* plain words, not code, in a short box */
+#run-form #run-message {
+  min-height: 0;
+  height: 84px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#run-form .code-box { max-height: 200px; margin: 8px 0 0; }
+
+.run-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.run-save-form { display: inline-flex; align-items: center; gap: 8px; }
+.run-save-form input { width: 220px; }
+.run-save .small, .run-test-row .small { display: inline-flex; align-items: center; gap: 7px; }
+.run-save .small svg, .run-test-row .small svg { width: 14px; height: 14px; }
+
+.run-copy {
+  justify-self: start;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.run-test { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.run-test-row { display: flex; gap: 8px; }
+.run-test-row select { flex: 1; min-width: 0; }
+#run-form .run-test-out { max-height: 240px; white-space: pre-wrap; }
+.run-test-out.bad { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+
+.sc-min {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sc-also {
+  flex: none;
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.sc-own {
+  flex: none;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-soft);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sc-set { margin: 0 0 10px; }
+.pp-lv.sc-box { width: auto; min-width: 220px; max-width: 100%; }
+.sc-said { flex: none; color: var(--text); font-size: 13px; }

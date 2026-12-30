@@ -1,6 +1,9 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
 namespace RabbidLab.Tests;
 
-/// <summary>Shared page parts are defined once (parts.js, console.js, grid-ticks.js) and never redefined in a page's own script.</summary>
+/// <summary>Shared page parts are defined once (parts.js, side-panel.js, grid-ticks.js) and never redefined in a page's own script.</summary>
 public sealed class SharedPartsTests
 {
     private static readonly string Web = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot");
@@ -19,7 +22,7 @@ public sealed class SharedPartsTests
             "=> `<section class=\"jb-part\"", "<div class=\"ds-r\">${right}</div>",
             "<div class=\"who\"><span class=\"pic\">${svg(", "(iso ? new Date(iso).getTime() : 0);",
         ];
-        string[] owners = ["parts.js", "console.js", "grid-ticks.js"];
+        string[] owners = ["parts.js", "side-panel.js", "grid-ticks.js"];
         foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js").Where(f => !owners.Contains(Path.GetFileName(f))))
         {
             var text = File.ReadAllText(file);
@@ -31,25 +34,88 @@ public sealed class SharedPartsTests
     }
 
     [Fact]
-    public void The_page_loads_the_shared_parts_right_after_the_console_script()
+    public void The_page_loads_what_every_script_uses_before_the_scripts_of_its_pages()
     {
-        var page = File.ReadAllText(Path.Combine(Web, "index.html")).ReplaceLineEndings("\n");
-        Assert.Contains("<script src=\"Assets/console.js\" defer></script>\n<script src=\"Assets/parts.js\" defer></script>\n", page);
-        // Each name is on RabbidLab once: parts.js adds to what console.js made, and never replaces one of its own.
-        var parts = File.ReadAllText(Path.Combine(Web, "Assets", "parts.js"));
-        var added = System.Text.RegularExpressions.Regex.Match(parts, @"Object\.assign\(R, \{([^}]*)\}\)").Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        var console = File.ReadAllText(Path.Combine(Web, "Assets", "console.js"));
-        var given = System.Text.RegularExpressions.Regex.Match(console, @"window\.RabbidLab = \{([^\n]*)").Groups[1].Value;
-        Assert.NotEmpty(added);
-        Assert.All(added, name => Assert.DoesNotMatch($@"(?<![\w$]){System.Text.RegularExpressions.Regex.Escape(name)}(?![\w$:(])\s*,", given));
+        var scripts = ScriptsOfThePage();
+        string[] first = ["palette.js", "backdrop-kinds.js", "backdrop.js", "skeleton.js", "release-notes.js", "basics.js"];
+        // later scripts take what these give from RabbidLab while they load
+        string[] forAll =
+        [
+            "dates.js", "requests.js", "session.js", "access.js", "pages.js", "busy.js", "toasts.js", "undo.js", "sure.js", "page-top.js",
+            "drop-list.js", "copy.js", "side-panel.js", "stepper.js", "live.js",
+        ];
+
+        Assert.Equal(first, scripts.Take(first.Length));
+        var parts = scripts.IndexOf("parts.js");
+        Assert.All(forAll, name => Assert.InRange(scripts.IndexOf(name), first.Length, parts - 1));
+        Assert.True(parts < scripts.IndexOf("grid.js"));
+    }
+
+    [Fact]
+    public void Every_shared_name_is_given_once()
+    {
+        // the later one would quietly take the place of the first
+        var given = ScriptsOfThePage()
+            .SelectMany(file => NamesGiven(File.ReadAllText(Path.Combine(Web, "Assets", file))).Select(name => (Name: name, File: file)))
+            .ToList();
+        var twice = given
+            .GroupBy(x => x.Name)
+            .Where(g => g.Count() > 1)
+            .Select(g => $"{g.Key} in {string.Join(", ", g.Select(x => x.File))}");
+
+        Assert.True(given.Count > 100);
+        Assert.Empty(twice);
+    }
+
+    private static List<string> ScriptsOfThePage()
+    {
+        var page = File.ReadAllText(Path.Combine(Web, "index.html"));
+        return Regex.Matches(page, @"<script src=""Assets/([\w-]+\.js)"" defer></script>").Select(script => script.Groups[1].Value).ToList();
+    }
+
+    /// <summary>The names a script puts on window.RabbidLab, one alone or several in an object.</summary>
+    private static List<string> NamesGiven(string script)
+    {
+        var names = Regex.Matches(script, @"^  R\.(\w+) = ", RegexOptions.Multiline).Select(alone => alone.Groups[1].Value).ToList();
+        foreach (Match several in Regex.Matches(script, @"^  (Object\.assign\(R, |window\.RabbidLab = )\{", RegexOptions.Multiline))
+        {
+            names.AddRange(KeysOf(script[(several.Index + several.Length)..]));
+        }
+        return names;
+    }
+
+    /// <summary>The keys of an object, from the text after its first brace.</summary>
+    private static List<string> KeysOf(string text)
+    {
+        var keys = new List<string>();
+        var depth = 0;
+        var start = 0;
+        for (var i = 0; depth >= 0; i++)
+        {
+            if (depth == 0 && text[i] is ',' or '}')
+            {
+                keys.Add(Regex.Match(text[start..i], @"^\s*(\w*)").Groups[1].Value);
+                start = i + 1;
+            }
+
+            if (text[i] is '{' or '(' or '[')
+            {
+                depth++;
+            }
+            else if (text[i] is '}' or ')' or ']')
+            {
+                depth--;
+            }
+        }
+        return keys.Where(key => key.Length > 0).ToList();
     }
 
     [Fact]
     public void An_id_is_used_in_one_place_only()
     {
         // A button with an id that another window also has gets no clicks: the page gives them to the first one.
-        var page = new System.Text.RegularExpressions.Regex(@"(?<![\w-])id=""([a-z][\w-]*)""|\.id = '([\w-]+)'");
-        string Id(System.Text.RegularExpressions.Match m) => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+        var page = new Regex(@"(?<![\w-])id=""([a-z][\w-]*)""|\.id = '([\w-]+)'");
+        string Id(Match m) => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
         var index = page.Matches(File.ReadAllText(Path.Combine(Web, "index.html"))).Select(Id).ToList();
         Assert.True(index.Count > 1000);
         Assert.Empty(index.GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key));
@@ -74,10 +140,13 @@ public sealed class SharedPartsTests
     [Fact]
     public void Nothing_marks_a_state_with_a_small_dot()
     {
-        var small = new System.Text.RegularExpressions.Regex(@"(?<![\w-])width:\s*(\d+)px");
+        var small = new Regex(@"(?<![\w-])width:\s*(\d+)px");
         foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))
         {
-            var dots = File.ReadAllLines(file).Where(l => l.Contains("border-radius: 50%", StringComparison.Ordinal) && small.Match(l) is { Success: true } m && int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) <= 14);
+            var dots = Regex.Matches(File.ReadAllText(file), @"[^{}]*\{[^{}]*\}")
+                .Select(rule => rule.Value)
+                .Where(rule => rule.Contains("border-radius: 50%", StringComparison.Ordinal))
+                .Where(rule => small.Match(rule) is { Success: true } width && int.Parse(width.Groups[1].Value, CultureInfo.InvariantCulture) <= 14);
             Assert.Empty(dots);
         }
     }

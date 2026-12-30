@@ -1,0 +1,35 @@
+/* scroll bars, one thin dark kind everywhere */
+
+/* Chrome and Edge would take the standard ones over these, so those are for other browsers */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: #2B2F44 transparent; }
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { border-radius: 4px; background: #2B2F44; }
+::-webkit-scrollbar-thumb:hover { background: #3A3F58; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+
+/* scroll.js draws this one over the page's edge, so nothing moves when it appears */
+.main { scrollbar-width: none; }
+.main::-webkit-scrollbar { display: none; }
+
+.sbar {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  width: 12px;
+  padding: 3px 3px;
+}
+
+.sbar > i {
+  display: block;
+  width: 6px;
+  margin-left: auto;
+  border-radius: 3px;
+  background: #2B2F44;
+  transition: background .15s, width .15s;
+}
+
+.sbar:hover > i, .sbar.drag > i { width: 8px; background: #3A3F58; }

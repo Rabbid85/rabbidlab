@@ -1,0 +1,109 @@
+/* the buttons at the end of a page's top, and the tools at the right end of its tabs */
+
+/* hidden for whoever can do nothing here */
+.cmdbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmdbar:not(:has(> :not(.cant, [hidden], .cmd-set:empty))) { display: none; }
+
+/* what a page draws itself, Group Policy */
+.cmdbar .cmd-set { display: contents; }
+
+/* the open list's tools at the right end of its tabs */
+.cmd-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.cmd-side .cmd-l { margin-right: 2px; }
+
+/* so the switch lines up with the box beside it, not on the text */
+#dir-rows, #dv-rows, #gpo-rows { display: contents; }
+
+.cmdbar .cmd {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cmdbar .cmd:disabled { opacity: .45; }
+.cmdbar .cmd:hover:not(:disabled) { background: rgb(255 255 255 / .07); }
+
+.cmdbar .cmd svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--accent-soft);
+}
+
+/* Refresh while it works */
+.cmdbar .cmd.turning svg { animation: spin .8s linear infinite; }
+
+/* what it makes for the open list, and an arrow with everything the page can make */
+.cmdbar .cmd-pair { display: inline-flex; flex: none; align-items: center; }
+
+.cmd-pair > .cmd-rule {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: rgb(255 255 255 / .14);
+}
+
+.cmdbar .cmd-pair > .cmd-arrow { width: 28px; padding: 0; }
+
+.cmdbar .cmd-pair > .cmd-arrow svg {
+  width: 12px;
+  height: 12px;
+  color: #9EA3B8;
+  stroke: currentColor;
+}
+
+.cmdbar .cmd-pair > .cmd-arrow:hover:not(:disabled) svg { color: #fff; }
+
+/* the page's settings, at the very end */
+.cmdbar .cmd-gear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #9EA3B8;
+}
+
+.cmdbar .cmd-gear:hover, .cmdbar .cmd-gear:has(+ .gear-menu:popover-open) { background: rgb(255 255 255 / .07); color: #fff; }
+.cmdbar .cmd-gear svg { width: 15px; height: 15px; }
+
+/* a page with nothing on it yet has Add on its empty card */
+.cmdbar.bare > * { display: none; }
+
+.cmd-l {
+  margin-right: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .cmd-l { display: none; }
+}

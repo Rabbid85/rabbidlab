@@ -1,0 +1,73 @@
+/* a card with rows, and the boxes and buttons in them */
+.rows {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.row:first-child { border-top: 0; }
+.row:hover { background: #151827; text-decoration: none; }
+.row.still { cursor: default; }
+.row.still:hover { background: none; }
+
+.row > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #6D7290;
+}
+
+.row .t { flex: 1; min-width: 0; }
+
+.row .t b {
+  display: block;
+  color: var(--title);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.row .t > span {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.row svg.chev { width: 16px; height: 16px; color: #5E6380; }
+
+input.pick, .row select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+input.pick { width: 260px; }
+input.pick:focus { outline: none; border-color: var(--accent); }
+.row .small { padding: 6px 12px; font-size: 12.5px; }
+
+.row b small {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--win-on);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}

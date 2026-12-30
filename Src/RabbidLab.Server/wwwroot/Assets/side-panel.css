@@ -452,10 +452,6 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dw-strip .ubadge.amber::before { content: "!"; background: var(--amber); }
 .dw-strip .ubadge.grey::before { content: "–"; background: #5E6380; }
 
-/* too many tabs move closer, then onto a second line */
-.dw-tabs.tight { column-gap: 16px; }
-.dw-tabs.tight a small { margin-left: 5px; padding: 1px 6px; }
-
 /* a count keeps its width while it loads */
 .dw-tabs a small {
   display: inline-block;

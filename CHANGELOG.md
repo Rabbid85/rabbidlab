@@ -2,6 +2,21 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.668 (2026-12-29)
+
+- The console itself is rewritten to our code rules: the top bar, the sidebar, Settings, Devices, the side panel, toasts and the opening screen. It looks and works as before, except for the fixes below.
+- Pages with a large list react faster to every change. Before, each change on Overview cost about 10 ms more.
+- The Activity log always shows the result of the last search. Before, a slow earlier answer could replace it.
+- The uninstall code of one computer no longer appears in the panel of another computer.
+- Group Policy and Imaging no longer open by address for somebody who may not see them.
+- Somebody without access to any of the main pages gets the Wiki. Before, the page was empty.
+- Escape no longer closes the screen of a running update, and that screen no longer switches back to Downloading after the connection was lost.
+- Settings that could not be saved go back to their earlier value and say why: automatic updates, the approval of new computers, idle time and lock-out.
+- Copying works in a window when the console is opened over plain HTTP.
+- A computer that is open in the side panel over another page stays up to date.
+- When unlocking an account or ending a session fails, the reason stays on the page.
+- Times read 1 hour ago instead of 1 hours ago, and yesterday evening is Yesterday instead of Today.
+
 ## 1.1.667 (2026-12-29)
 
 - The Windows client is rewritten to our code rules and has a new version, 1.1.667. It looks and works as before, except for the fixes below.

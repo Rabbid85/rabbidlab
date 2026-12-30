@@ -9,7 +9,40 @@
 <link rel="icon" id="favicon" href="favicon.svg" type="image/svg+xml">
 <script src="Assets/brand.js"></script>
 <script src="Assets/theme.js"></script>
-<link rel="stylesheet" href="Assets/console.css">
+<link rel="stylesheet" href="Assets/base.css">
+<link rel="stylesheet" href="Assets/frame.css">
+<link rel="stylesheet" href="Assets/top-bar.css">
+<link rel="stylesheet" href="Assets/sidebar.css">
+<link rel="stylesheet" href="Assets/settings.css">
+<link rel="stylesheet" href="Assets/appearance.css">
+<link rel="stylesheet" href="Assets/activity-log.css">
+<link rel="stylesheet" href="Assets/updates.css">
+<link rel="stylesheet" href="Assets/busy.css">
+<link rel="stylesheet" href="Assets/opening.css">
+<link rel="stylesheet" href="Assets/rows.css">
+<link rel="stylesheet" href="Assets/check-boxes.css">
+<link rel="stylesheet" href="Assets/devices.css">
+<link rel="stylesheet" href="Assets/wmi-query.css">
+<link rel="stylesheet" href="Assets/run-script.css">
+<link rel="stylesheet" href="Assets/tables.css">
+<link rel="stylesheet" href="Assets/windows.css">
+<link rel="stylesheet" href="Assets/menus.css">
+<link rel="stylesheet" href="Assets/account-menu.css">
+<link rel="stylesheet" href="Assets/buttons.css">
+<link rel="stylesheet" href="Assets/cards.css">
+<link rel="stylesheet" href="Assets/command-bar.css">
+<link rel="stylesheet" href="Assets/tips.css">
+<link rel="stylesheet" href="Assets/scroll-bars.css">
+<link rel="stylesheet" href="Assets/section-layout.css">
+<link rel="stylesheet" href="Assets/service-account-cover.css">
+<link rel="stylesheet" href="Assets/drop-list.css">
+<link rel="stylesheet" href="Assets/inputs.css">
+<link rel="stylesheet" href="Assets/toasts.css">
+<link rel="stylesheet" href="Assets/console-address.css">
+<link rel="stylesheet" href="Assets/deploy.css">
+<link rel="stylesheet" href="Assets/printers.css">
+<link rel="stylesheet" href="Assets/dock.css">
+<link rel="stylesheet" href="Assets/alarm.css">
 <link rel="stylesheet" href="Assets/skeleton.css">
 <link rel="stylesheet" href="Assets/grid.css">
 <link rel="stylesheet" href="Assets/grid-columns.css">
@@ -110,7 +143,35 @@
 <script src="Assets/backdrop-kinds.js" defer></script>
 <script src="Assets/backdrop.js" defer></script>
 <script src="Assets/skeleton.js" defer></script>
-<script src="Assets/console.js" defer></script>
+<script src="Assets/release-notes.js" defer></script>
+<script src="Assets/basics.js" defer></script>
+<script src="Assets/dates.js" defer></script>
+<script src="Assets/requests.js" defer></script>
+<script src="Assets/session.js" defer></script>
+<script src="Assets/access.js" defer></script>
+<script src="Assets/lab-brand.js" defer></script>
+<script src="Assets/pages.js" defer></script>
+<script src="Assets/sidebar.js" defer></script>
+<script src="Assets/busy.js" defer></script>
+<script src="Assets/opening.js" defer></script>
+<script src="Assets/connection-lost.js" defer></script>
+<script src="Assets/toasts.js" defer></script>
+<script src="Assets/undo.js" defer></script>
+<script src="Assets/sure.js" defer></script>
+<script src="Assets/page-top.js" defer></script>
+<script src="Assets/drop-list.js" defer></script>
+<script src="Assets/copy.js" defer></script>
+<script src="Assets/side-panel.js" defer></script>
+<script src="Assets/side-panel-layout.js" defer></script>
+<script src="Assets/stepper.js" defer></script>
+<script src="Assets/live.js" defer></script>
+<script src="Assets/update-screen.js" defer></script>
+<script src="Assets/updates.js" defer></script>
+<script src="Assets/activity-log.js" defer></script>
+<script src="Assets/activity-entry.js" defer></script>
+<script src="Assets/appearance.js" defer></script>
+<script src="Assets/brand-settings.js" defer></script>
+<script src="Assets/dev-tools.js" defer></script>
 <script src="Assets/parts.js" defer></script>
 <script src="Assets/scroll.js" defer></script>
 <script src="Assets/tips.js" defer></script>
@@ -138,6 +199,26 @@
 <script src="Assets/filter-values.js" defer></script>
 <script src="Assets/filter-saved.js" defer></script>
 <script src="Assets/filter.js" defer></script>
+<script src="Assets/devices-data.js" defer></script>
+<script src="Assets/devices-page.js" defer></script>
+<script src="Assets/devices-computers.js" defer></script>
+<script src="Assets/devices-sessions.js" defer></script>
+<script src="Assets/device-panel.js" defer></script>
+<script src="Assets/device-summary.js" defer></script>
+<script src="Assets/device-inventory.js" defer></script>
+<script src="Assets/add-computers.js" defer></script>
+<script src="Assets/group-drag.js" defer></script>
+<script src="Assets/group-headings.js" defer></script>
+<script src="Assets/whats-new.js" defer></script>
+<script src="Assets/client-offer.js" defer></script>
+<script src="Assets/support-info.js" defer></script>
+<script src="Assets/console-address.js" defer></script>
+<script src="Assets/console-port.js" defer></script>
+<script src="Assets/console-names.js" defer></script>
+<script src="Assets/my-account.js" defer></script>
+<script src="Assets/mfa.js" defer></script>
+<script src="Assets/idle-and-lockouts.js" defer></script>
+<script src="Assets/start.js" defer></script>
 <script src="Assets/signwith.js" defer></script>
 <script src="Assets/people-data.js" defer></script>
 <script src="Assets/role-levels.js" defer></script>
@@ -447,7 +528,7 @@
 <script src="Assets/home.js" defer></script>
 <script src="Assets/ovinfo.js" defer></script>
 </head>
-<!-- The console: top bar, left rail, and one page at a time (console.js picks it from the hash). -->
+<!-- The console: top bar, left rail, and one page at a time (pages.js picks it from the address). -->
 <body class="app booting">
 <!-- up before any script loads, a reload was just black -->
 <div class="boot-wait" id="boot-wait" role="status">
@@ -591,7 +672,7 @@
     <!-- Search: the Ctrl+K window (search.js). -->
     <button type="button" class="top-search" id="top-search" aria-keyshortcuts="Control+K"><svg><use href="#i-search"/></svg><span>Search</span><span class="srch-keys"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></span></button>
     <span class="top-version" data-tip="Installed version"><svg><use href="#i-tag"/></svg><span id="top-version"></span></span>
-    <!-- Updates: with a version to install, it says which, in the accent (console.js). -->
+    <!-- Updates: with a version to install, it says which, in the accent. -->
     <!-- Only people who can install updates are told of one here; anyone else would only ask an admin about it. -->
     <a class="top-updates" id="top-updates" href="#settings/updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span id="top-updates-text">Updates</span></a>
     <a href="#settings/activity" data-can="activity.view"><svg><use href="#i-activity"/></svg><span>Activity</span></a>
@@ -671,7 +752,7 @@
 </nav>
 
 <main class="main">
-  <!-- Back link to the page you came from, when you got here from a link in it and not the sidebar (console.js moves it into the page). -->
+  <!-- Back link to the page you came from, when you got here from a link in it and not the sidebar (pages.js moves it into the page). -->
   <a class="backlink" id="backlink" hidden><svg><use href="#i-back"/></svg><span id="backlink-text"></span></a>
   <!-- Role preview (Previews.cs): the console as a role or a person has it, until Stop. -->
   <div class="viewas" id="viewas" hidden><svg><use href="#i-eye"/></svg><span>Previewing as <b id="viewas-name"></b><span id="viewas-what"></span>. You see what they see. Changes you make are real, and logged under your name.</span><button type="button" id="viewas-stop">Stop</button></div>
@@ -971,7 +1052,7 @@
       </section>
     </section>
 
-    <!-- Sign-in: how long people stay signed in (console.js, SignIn.cs). -->
+    <!-- Sign-in: how long people stay signed in (idle-and-lockouts.js, SignIn.cs). -->
     <!-- Roles and people: roles in a grid by tier, every assignment, people who have signed in, and local accounts. The lists and their views are down the left (#pp-nav); the open one has the filter bar over it. A role, assignment or person opens in the side panel (people.js). -->
     <section class="sub people-sub" data-sub="people" data-title="Roles and people" id="set-people" hidden>
       <div class="pp-cmds">
@@ -1134,7 +1215,7 @@
       <p class="hint problem" id="ah-problem" hidden></p>
     </section>
 
-    <!-- Activity log: found on the server; the sub-menu picks a kind, the bar narrows it further (console.js). -->
+    <!-- Activity log: found on the server; the sub-menu picks a kind, the bar narrows it further. -->
     <section class="sub" data-sub="activity" data-title="Activity log" data-filters="signins accounts lab seats admin" hidden>
       <header class="sub-head"><h2>Activity log</h2><p>Every change and event, who made it and when.</p></header>
       <div class="al-tools">
@@ -1220,7 +1301,7 @@
       <p class="hint problem" id="sn-set-problem" hidden></p>
     </section>
 
-    <!-- Devices: whether new computers wait, and getting the client onto computers (console.js). -->
+    <!-- Devices: whether new computers wait, and getting the client onto computers. -->
     <section class="sub" data-sub="seats" data-title="Devices" hidden>
       <header class="sub-head"><h2>Devices</h2><p>Approval of new computers, the groups they are in, and installation of the <span data-app>Rabbid Lab</span> client.</p></header>
       <section class="ds-sec" data-sec="new" data-can="seats.settings"><h3 class="ds-h">New computers</h3>
@@ -1381,7 +1462,7 @@
       <p class="hint problem" id="dev-problem" hidden></p>
     </section>
 
-    <!-- Console address: where to open Rabbid Lab, its HTTPS certificate, and its port and firewall (console.js). -->
+    <!-- Console address: where to open Rabbid Lab, its HTTPS certificate, and its port and firewall. -->
     <section class="sub" data-sub="address" data-title="Console address" id="ca-page" hidden>
       <header class="sub-head"><h2>Console address</h2><p>The addresses for opening the console in a browser, from this computer or any other computer on your network.</p></header>
       <p class="hint problem" id="ca-problem" hidden></p>
@@ -1435,7 +1516,7 @@
       </div>
     </header>
     <div class="dir-area">
-      <!-- The Devices lists down the left. Computers has its own views under it (console.js) and Local admins as a tab next to it (accounts.js). -->
+      <!-- The Devices lists down the left. Computers has its own views under it and Local admins as a tab next to it (accounts.js). -->
       <nav class="dnav lists" id="dv-rail" aria-label="Devices">
         <p class="rail-label" data-can="seats.view">Browse</p>
         <a href="#seats" data-dv="computers" data-can="seats.view"><svg><use href="#i-monitor"/></svg><span>Computers</span><small id="dv-n-computers"></small></a>
@@ -1699,7 +1780,7 @@
 
   <!-- Active Directory: users, groups and computers, each with its views down the left, changed as Rabbid Lab's AD account. -->
   <section class="page home dir-top people-page dir-page" id="page-ad" data-page="ad" data-title="Active Directory" hidden>
-    <!-- The top of every directory page (Active Directory, Domain health, Org chart, Attribute browser). console.js moves it to the open one and directory-top.js fills it. -->
+    <!-- The top of every directory page (Active Directory, Domain health, Org chart, Attribute browser). pages.js moves it to the open one and directory-top.js fills it. -->
     <header class="ptop" id="dir-top">
       <h1 id="dir-title">Active Directory</h1>
       <div class="ptop-nums" id="dir-stats"></div>
@@ -1713,9 +1794,9 @@
     </header>
   <div class="dir-area">
     <div class="dgate" id="dir-setup" hidden></div>
-    <!-- Active Directory's pages, down the left of whichever is open (console.js moves this there), then the open page's views. -->
+    <!-- Active Directory's pages, down the left of whichever is open (pages.js moves this there), then the open page's views. -->
     <nav class="dnav" id="dir-rail" aria-label="Active Directory">
-      <!-- Placeholders while the setup cover is up (console.css), like the page behind it. -->
+      <!-- Placeholders while the setup cover is up, like the page behind it. -->
       <div class="dnav-sk" aria-hidden="true"><i class="sk sk-head"></i><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><i class="sk sk-head"></i><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span></div>
       <!-- the Attribute browser's Find, over the tree (attribute-browser.js) -->
       <label class="side-find rail-own" data-on="attrs"><svg><use href="#i-search"/></svg><input type="search" id="at-obj" placeholder="Find" aria-label="Find a user, group, computer or OU" autocomplete="off" spellcheck="false"></label>
@@ -2159,7 +2240,7 @@
 
   <section class="page" id="page-whats-new" data-page="whats-new" data-title="What's new" hidden>
     <header class="page-head"><h1>What's new</h1><p>Release notes for each version.</p></header>
-    <!-- A timeline down the left, a card per version (console.js, notes()). -->
+    <!-- A timeline down the left, a card per version (whats-new.js). -->
     <div class="nw-tl" id="notes"></div>
   </section>
 
@@ -2239,7 +2320,7 @@
 </dialog>
 
 <!-- Your own password, for Rabbid Lab accounts: the current one first. Every session of the account ends. -->
-<!-- Your own MFA (console.js): enrolling shows the QR code and takes the first code; turning it off takes a code too. -->
+<!-- Your own MFA: enrolling shows the QR code and takes the first code; turning it off takes a code too. -->
 <dialog class="dialog" id="mfa-dialog" aria-labelledby="mfa-title">
   <h2 id="mfa-title">Set up MFA</h2>
   <p class="dialog-lead" id="mfa-lead"></p>
@@ -2722,7 +2803,7 @@
   <div class="dialog-foot"><button type="button" id="de-cancel">Cancel</button><button type="button" class="primary" id="de-save">Save</button></div>
 </dialog>
 
-<!-- A console address: add it (with its DNS alias when there is a domain), see what that did, or remove it (console.js, ConsoleNames.cs). -->
+<!-- A console address: add it (with its DNS alias when there is a domain), see what that did, or remove it (console-names.js, ConsoleNames.cs). -->
 <dialog class="dialog nm-dialog" id="name-dialog" aria-labelledby="nm-title">
   <h2 id="nm-title">Add an address</h2>
   <p class="dialog-lead" id="nm-lead"></p>
@@ -2889,7 +2970,7 @@
   <div class="dialog-foot"><button type="button" id="about-close">Close</button><button type="button" class="primary" id="about-copy">Copy</button></div>
 </dialog>
 
-<!-- Update in progress: the opening screen's icon and line, filled by console.js bar. -->
+<!-- Update in progress: the opening screen's icon and line, filled by update-screen.js. -->
 <dialog class="update-screen" id="update-dialog" aria-labelledby="updlg-title">
   <span class="updlg-icon" id="updlg-icon"></span>
   <div class="boot-line"><i></i></div>
@@ -3337,7 +3418,7 @@
   <div class="dialog-foot"><button type="button" id="sc-cancel">Cancel</button><button type="button" class="primary" id="sc-save">Save</button></div>
 </dialog>
 
-<!-- Sign out when idle (console.js): a minute's warning, then the sign-in page. -->
+<!-- Sign out when idle: a minute's warning, then the sign-in page. -->
 <dialog class="dialog" id="idle-dialog" aria-labelledby="idle-title">
   <h2 id="idle-title">Are you still there?</h2>
   <p class="dialog-lead" id="idle-lead"></p>
@@ -3364,7 +3445,7 @@
   <div class="dialog-foot"><button type="button" id="gpo-l-cancel">Cancel</button><button type="button" class="primary" id="gpo-l-go">Sign in</button></div>
 </dialog>
 <div class="gear-menu" id="gpo-menu" popover role="menu"></div>
-<!-- The Activity log's Actions over the ticked entries: Undo, export and clear (console.js). -->
+<!-- The Activity log's Actions over the ticked entries: Undo, export and clear. -->
 <div class="gear-menu" id="al-menu" popover role="menu"></div>
 
 <!-- Company accounts: set up Microsoft 365 or Google Workspace sign-in, try it with your own account, then turn it on (company.js). -->

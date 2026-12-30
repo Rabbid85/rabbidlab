@@ -13,7 +13,7 @@
     passwordBox.value = '';
   }
 
-  // send() in console.js calls this and tries again, nobody else has to
+  // send() in requests.js calls this and tries again, nobody else has to
   function askConfirm(how) {
     // two requests can be refused at once, there's only one window
     if (asking) {

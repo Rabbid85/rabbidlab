@@ -1,4 +1,4 @@
-// The lab's branding on the console and sign-in page: the accent colour everywhere (buttons, bars, flask, logo dot, favicon) and the lab's icon in the tab. The last look is cached in this browser and applied before first paint, so a reload never flashes the default; the server's value follows.
+// The lab's accent, name and icon, kept in this browser and set before the first paint, so a reload never flashes the standard ones.
 (() => {
   // name, light shade for lines, main shade for buttons
   const ACCENTS = [
@@ -9,21 +9,65 @@
     ['Ember', '#FF8A3D', '#E8542F'],
   ];
   const KEY = 'rabbidlab.brand';
-  const lighter = (hex, by) => `#${[1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16); return Math.round(c + (255 - c) * by).toString(16).padStart(2, '0'); }).join('')}`;
-  // undefined for a custom colour
+  const TAG = 'Lab console';
+  const ICON_DOT = /#FF6A45/gi; // in favicon.svg
+  const root = document.documentElement;
+  const STANDARD = {
+    name: null,
+    clientName: null,
+    icon: null,
+    accent: null,
+    tagline: null,
+    background: null,
+    card: 'whole',
+    size: 'larger',
+    quote: 'visit',
+    quoteKind: 'motivational',
+    quotes: [],
+    look: null, // for whoever is on System
+  };
+
+  let now = { ...STANDARD, ...kept() };
+
+  function kept() {
+    try {
+      return JSON.parse(localStorage.getItem(KEY) || '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  function keep() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(now));
+    } catch {
+      // too big or no storage, the server says it again next time
+    }
+  }
+
+  function lighter(hex, share) {
+    const parts = [1, 3, 5].map((start) => {
+      const part = parseInt(hex.slice(start, start + 2), 16);
+      return Math.round(part + (255 - part) * share).toString(16).padStart(2, '0');
+    });
+    return `#${parts.join('')}`;
+  }
+
+  // undefined for a custom color
   function findAccent(hex) {
     if (!hex) {
       return ACCENTS.find(([name]) => name === 'Ember');
     }
 
-    // the red before 1.1.21
+    // an older red some labs still have
     if (hex.toLowerCase() === '#e0405a') {
       return ACCENTS.find(([name]) => name === 'Red');
     }
 
     return ACCENTS.find(([, , main]) => main.toLowerCase() === hex.toLowerCase());
   }
-  // An accent's light and main shades; nothing for Rabbid Lab's own.
+
+  // light and main, nothing for the standard one
   function shades(hex) {
     if (!/^#[0-9a-f]{6}$/i.test(hex || '')) {
       return [];
@@ -32,112 +76,163 @@
     const accent = findAccent(hex);
     return accent ? accent.slice(1) : [lighter(hex, 0.15), hex];
   }
-  // Sign-in card defaults (Settings > Appearance > Sign-in page), and the lab's look for people on System.
-  const SIGNIN = { card: 'whole', size: 'larger', quote: 'visit', quoteKind: 'motivational', quotes: [] };
-  let now = { name: null, icon: null, accent: null, tagline: null, background: null, ...SIGNIN, look: null };
-  try {
-    now = { ...now, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
-  } catch {
-    // Rabbid Lab's own look until the page says otherwise.
-  }
-  const colours = () => {
+
+  function setColors() {
     const [light, main] = shades(now.accent);
-    const set = { '--accent': main, '--accent-line': light, '--accent-hover': light, '--accent-soft': light,
-      '--ember': main && `linear-gradient(90deg, ${light}, ${main})`, '--foam': light && lighter(light, 0.5) };
-    for (const [k, v] of Object.entries(set)) {
-      if (v) document.documentElement.style.setProperty(k, v);
-      else document.documentElement.style.removeProperty(k);
-    }
-  };
-  // A lab icon that isn't square, in the middle of a square one, so the tab can't stretch it.
-  const squared = (src) => new Promise((done) => {
-    const img = new Image();
-    img.onload = () => {
-      const w = img.naturalWidth;
-      const h = img.naturalHeight;
-      if (!w || !h || w === h) return done(src);
-      try {
-        const side = Math.min(Math.max(w, h), 128);
-        const k = side / Math.max(w, h);
-        const c = document.createElement('canvas');
-        c.width = side;
-        c.height = side;
-        c.getContext('2d').drawImage(img, (side - w * k) / 2, (side - h * k) / 2, w * k, h * k);
-        done(c.toDataURL('image/png'));
-      } catch {
-        done(src);
-      }
+    const colors = {
+      '--accent': main,
+      '--accent-line': light,
+      '--accent-hover': light,
+      '--accent-soft': light,
+      '--ember': main && `linear-gradient(90deg, ${light}, ${main})`,
+      '--foam': light && lighter(light, 0.5),
     };
-    img.onerror = () => done(src);
-    img.src = src;
-  });
-  // The tab's icon: the lab's own, or Rabbid Lab's with its dot in the accent.
-  let asked = 0;
-  const tabIcon = async () => {
-    const link = document.querySelector('link[rel="icon"]');
-    if (!link) return;
-    const [, main] = shades(now.accent);
-    const mine = ++asked;
-    let href = now.icon ? await squared(now.icon) : 'favicon.svg';
-    if (!now.icon && main) {
-      try {
-        const svg = await (await fetch('favicon.svg')).text();
-        href = `data:image/svg+xml,${encodeURIComponent(svg.replace(/#FF6A45/gi, main))}`;
-      } catch {
-        // The plain one will do.
+    for (const [name, color] of Object.entries(colors)) {
+      if (color) {
+        root.style.setProperty(name, color);
+      } else {
+        root.style.removeProperty(name);
       }
     }
-    if (mine === asked) link.href = href;
-  };
-  // Sets the sign-in card's look on <html> before first paint: card and size (signin.css).
-  const card = () => {
-    const d = document.documentElement;
-    d.dataset.siCard = now.card || SIGNIN.card;
-    d.dataset.siSize = now.size || SIGNIN.size;
-  };
-  const apply = (brand) => {
-    now = { name: brand?.name || null, clientName: brand?.clientName || null, icon: brand?.icon || null, accent: brand?.accent || null, tagline: brand?.tagline || null,
-      background: brand?.background || null, card: brand?.card || SIGNIN.card,
-      size: brand?.size || SIGNIN.size, quote: brand?.quote || SIGNIN.quote, quoteKind: brand?.quoteKind || SIGNIN.quoteKind,
-      quotes: Array.isArray(brand?.quotes) ? brand.quotes : [], look: brand?.look || null };
+  }
+
+  // an icon that isn't square goes in the middle of a square one, the tab would stretch it
+  async function squared(source) {
+    const image = new Image();
+    image.src = source;
     try {
-      localStorage.setItem(KEY, JSON.stringify(now));
+      await image.decode();
+      const { naturalHeight: height, naturalWidth: width } = image;
+      if (width === height) {
+        return source;
+      }
+
+      const longest = Math.max(width, height);
+      const side = Math.min(longest, 128);
+      const scale = side / longest;
+      const canvas = document.createElement('canvas');
+      canvas.width = side;
+      canvas.height = side;
+      const left = (side - width * scale) / 2;
+      const top = (side - height * scale) / 2;
+      canvas.getContext('2d').drawImage(image, left, top, width * scale, height * scale);
+      return canvas.toDataURL('image/png');
     } catch {
-      // Too big to keep, or no storage: it's asked for again next time.
+      return source;
     }
-    colours();
-    tabIcon();
-    card();
+  }
+
+  // Rabbid Lab's own icon with its dot in the accent
+  async function inAccent(main) {
+    try {
+      const drawing = await (await fetch('favicon.svg')).text();
+      return `data:image/svg+xml,${encodeURIComponent(drawing.replace(ICON_DOT, main))}`;
+    } catch {
+      return 'favicon.svg';
+    }
+  }
+
+  function makeTabIcon(main) {
+    if (now.icon) {
+      return squared(now.icon);
+    }
+    return main ? inAccent(main) : 'favicon.svg';
+  }
+
+  let iconFor = '';
+
+  async function setTabIcon() {
+    const [, main = ''] = shades(now.accent);
+    const wanted = now.icon || main;
+    if (wanted === iconFor) {
+      return;
+    }
+
+    iconFor = wanted;
+    const address = await makeTabIcon(main);
+    // another one was set meanwhile
+    if (wanted === iconFor) {
+      document.querySelector('link[rel="icon"]').href = address;
+    }
+  }
+
+  // signin.css reads the card's look here
+  function setCard() {
+    root.dataset.siCard = now.card;
+    root.dataset.siSize = now.size;
+  }
+
+  function show() {
+    setColors();
+    setTabIcon();
+    setCard();
+  }
+
+  // the server leaves out what the lab never changed
+  function apply(brand) {
+    const known = Object.entries(brand || {}).filter(([name, value]) => name in STANDARD && value);
+    now = { ...STANDARD, ...Object.fromEntries(known) };
+    keep();
+    show();
     window.dispatchEvent(new Event('rabbidlab:brand'));
     return now;
-  };
-  colours();
-  tabIcon();
-  card();
-  // The tagline with its tags filled in from what the page knows. Null if a tag has no value here (the sign-in page has no username), so the page shows "Lab console" instead of half a line.
-  const TAG = 'Lab console';
-  const fill = (tagline, known = {}) => {
-    if (!tagline) return null;
-    let missing = false;
-    const text = tagline.replace(/\{([a-z]+)\}/g, (all, k) => {
-      const v = known[k];
-      if (v == null || v === '') missing = true;
-      return v ?? '';
+  }
+
+  // null when a tag has no value here, half a line is worse than the standard one
+  function fill(tagline, values = {}) {
+    if (!tagline) {
+      return null;
+    }
+
+    let isMissing = false;
+    const text = tagline.replace(/\{([a-z]+)\}/g, (tag, name) => {
+      isMissing ||= !values[name];
+      return values[name];
     });
-    return missing ? null : text;
+    return isMissing ? null : text;
+  }
+
+  // brand-paint.js calls it as soon as the marked elements are there, before any other script
+  function paint() {
+    if (now.name) {
+      for (const element of document.querySelectorAll('[data-brand-name]')) {
+        element.textContent = now.name;
+      }
+    }
+
+    const tagline = fill(now.tagline);
+    if (tagline) {
+      for (const element of document.querySelectorAll('[data-brand-tag]')) {
+        element.textContent = tagline;
+      }
+    }
+
+    if (now.icon) {
+      for (const image of document.querySelectorAll('[data-brand-img]')) {
+        image.src = now.icon;
+        image.hidden = false;
+      }
+      for (const mark of document.querySelectorAll('[data-brand-mark]')) {
+        mark.classList.add('gone');
+      }
+    }
+  }
+
+  show();
+  if (now.name) {
+    document.title = now.name;
+  }
+
+  window.RabbidLabBrand = {
+    ACCENTS,
+    TAG,
+    findAccent,
+    shades,
+    apply,
+    paint,
+    fill,
+    get now() {
+      return now;
+    },
   };
-  // Runs before the page's own scripts: fills the lab's name and icon wherever marked (data-brand-name, data-brand-img, data-brand-mark) from the browser cache, so a reload never shows Rabbid Lab's first. brand-paint.js calls it right after those elements are parsed.
-  const paint = (root = document) => {
-    if (now.name) root.querySelectorAll('[data-brand-name]').forEach((e) => { e.textContent = now.name; });
-    const tag = fill(now.tagline);
-    if (tag) root.querySelectorAll('[data-brand-tag]').forEach((e) => { e.textContent = tag; });
-    if (!now.icon) return;
-    root.querySelectorAll('[data-brand-img]').forEach((e) => {
-      e.src = now.icon;
-      e.hidden = false;
-    });
-    root.querySelectorAll('[data-brand-mark]').forEach((e) => e.classList.add('gone'));
-  };
-  if (now.name) document.title = now.name;
-  window.RabbidLabBrand = { ACCENTS, findAccent, shades, apply, paint, fill, TAG, get now() { return now; } };
 })();

@@ -1,0 +1,55 @@
+/* buttons, and links that look like one */
+a.button, label.button {
+  display: inline-flex;
+  cursor: pointer;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: #1A1C28;
+  color: var(--text);
+  font-size: 14px;
+}
+
+a.button:hover, label.button:hover { background: #222536; text-decoration: none; }
+
+button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: #1A1C28;
+  color: var(--text);
+  cursor: pointer;
+}
+
+button:hover { background: #222536; }
+button:disabled { opacity: .5; cursor: default; }
+
+/* a ring and what it's doing, its own words wait out of sight */
+.btn-own { display: none !important; }
+.btn-doing { display: inline-flex; align-items: center; gap: 9px; }
+
+.btn-doing i {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin .9s linear infinite;
+}
+
+button:has(> .btn-doing) { justify-content: center; }
+
+/* orange wherever it is */
+button.primary, a.button.primary {
+  border: 0;
+  background: var(--ember);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.primary:hover { background: var(--accent-hover); }
+a.button.primary:hover { background: var(--ember); }

@@ -1,0 +1,63 @@
+/* Devices, Printers: what's wrong with one, and its ink */
+.pr-bad { color: var(--amber); }
+
+.pr-probs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pr-probs li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--text);
+}
+
+.pr-probs svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--amber);
+}
+
+/* a bar to each supply in the color of its ink */
+.pr-sups { display: grid; gap: 9px; margin-bottom: 14px; }
+
+.pr-sup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.pr-sup span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-sup b { color: var(--title); font-weight: 600; text-align: right; }
+.pr-sup.low b { color: var(--amber); }
+
+.pr-sup progress {
+  --ink: #8A8FA8;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--line);
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.pr-sup progress::-webkit-progress-bar { background: var(--line); }
+.pr-sup progress::-webkit-progress-value { border-radius: 6px; background: var(--ink); }
+.pr-sup progress::-moz-progress-bar { border-radius: 6px; background: var(--ink); }
+.pr-sup.k progress { --ink: #C9CCDA; }
+.pr-sup.c progress { --ink: #35C2D6; }
+.pr-sup.m progress { --ink: #DB5FA8; }
+.pr-sup.y progress { --ink: #E8C547; }

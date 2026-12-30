@@ -1,0 +1,280 @@
+/* full screens: the opening screen, the wait before it, connection lost and an update going in */
+
+/* hidden until the page has what it shows, so a reload never shows it half built */
+body.booting :is(.top, .rail, .main, .sbar) { visibility: hidden; }
+
+/* the flask fills as the first reads come back */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 24px;
+  overflow: hidden;
+  text-align: center;
+  background: radial-gradient(48% 70% at 88% 4%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), radial-gradient(40% 60% at 70% 100%, rgba(158, 89, 207, .10), transparent 70%), var(--night);
+  transition: opacity .45s ease;
+}
+
+.boot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .045;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.boot > * { position: relative; }
+.boot.out { opacity: 0; pointer-events: none; }
+.boot .flask { width: 104px; height: 104px; }
+.boot-level { transition: transform .7s cubic-bezier(.16, 1, .3, 1); }
+
+.boot-name {
+  margin: 12px 0 0;
+  font: 800 30px/.95 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.04em;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.boot-step {
+  min-height: 20px;
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.boot-step b { font-weight: 650; color: var(--title); }
+.boot-step span { color: var(--muted); }
+.boot.win { background: var(--night); }
+.boot.win::before { display: none; }
+
+.boot-bg {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* pops in where it stands, over the background that was there already */
+.boot.win .boot-box { animation: boot-in .26s cubic-bezier(.16, 1, .3, 1) both; }
+
+@keyframes boot-in {
+  from { opacity: 0; transform: scale(.96); }
+}
+
+@keyframes boot-fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot.win .boot-box { animation-name: boot-fade; }
+}
+
+.boot-box {
+  display: grid;
+  justify-items: center;
+  width: min(380px, calc(100vw - 32px));
+  padding: 30px 36px 26px;
+  border: 1px solid var(--win-edge);
+  border-radius: 20px;
+  background: var(--win);
+}
+
+.boot-note {
+  max-width: 420px;
+  margin: 14px 0 0;
+  color: #9DA2B8;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.boot-note b { color: #fff; font-weight: 650; }
+
+/* the icon and a line. Every part has a fixed size, so nothing moves when the words change */
+.boot-solo { display: grid; justify-items: center; animation: boot-rise .6s cubic-bezier(.16, 1, .3, 1) both; }
+
+@keyframes boot-rise {
+  from { opacity: 0; transform: translateY(6px) scale(.97); }
+}
+
+:is(.boot-solo, .update-screen) .mark {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  object-fit: contain;
+}
+
+.boot-line {
+  width: 168px;
+  height: 3px;
+  margin-top: 18px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .09);
+}
+
+.boot-line i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #E8E9F2;
+  transform: scaleX(var(--p, 0));
+  transform-origin: 0 50%;
+}
+
+/* by color and place, a fade put a box around them */
+.boot-words {
+  position: relative;
+  width: 260px;
+  height: 20px;
+  margin: 16px 0 0;
+}
+
+.boot-words span {
+  position: absolute;
+  inset: 0;
+  color: #8B90A5;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  animation: boot-word-in .32s ease both;
+}
+
+.boot-words span.gone { animation: boot-word-out .24s ease both; }
+.boot-words span.hi { color: #E8E9F2; }
+
+@keyframes boot-word-in {
+  from { color: transparent; top: 5px; }
+}
+
+@keyframes boot-word-out {
+  to { color: transparent; top: -5px; }
+}
+
+/* below, so the icon stands at the same height with or without it */
+.boot-solo .boot-note {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: min(420px, calc(100vw - 32px));
+  max-width: none;
+  margin-top: 18px;
+  translate: -50% 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-solo, .boot-words span { animation: none; }
+}
+
+/* on a reload, until the page or the opening screen takes over in the same spot */
+.boot-wait {
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+
+body:not(.booting) .boot-wait { opacity: 0; }
+.boot-wait:has(~ .boot.lost) { display: none; }
+.boot-wait .mark.gone { display: none; }
+.boot-wait .boot-line i { width: 40%; animation: boot-slide 1.1s ease-in-out infinite; }
+:is(.boot-wait, .boot.still) .boot-solo, .boot-wait .boot-words span { animation: none; }
+
+@keyframes boot-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-wait .boot-line i { width: 100%; animation: none; transform: none; }
+}
+
+/* connection lost: the seconds until the next attempt, then how much has loaded */
+.boot.lost { background: var(--night); animation: boot-fade .3s; }
+.boot.lost::before { display: none; }
+
+.lost-num {
+  height: 96px;
+  color: #fff;
+  font-size: 92px;
+  font-weight: 700;
+  line-height: 96px;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.boot.lost[data-state="try"] .lost-num { color: #6D7290; }
+
+.boot.lost[data-state="load"] .lost-num::after {
+  content: "%";
+  margin-left: 4px;
+  color: #8B90A5;
+  font-size: 34px;
+  letter-spacing: 0;
+}
+
+.boot.lost p { height: 20px; white-space: pre-line; }
+
+.boot-drop {
+  position: fixed;
+  top: -30px;
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  border-radius: 24%;
+  animation: boot-drop .75s cubic-bezier(.55, 0, .75, .4) forwards;
+}
+
+@keyframes boot-drop {
+  to { transform: translate(var(--dx), var(--dy)) rotate(200deg) scale(.4); opacity: .2; }
+}
+
+@media (max-width: 700px) {
+  .boot .flask { width: 88px; height: 88px; }
+  .boot-name { font-size: 26px; }
+}
+
+/* an update going in, in the same spot as the opening screen it runs into */
+.update-screen {
+  width: min(320px, calc(100vw - 32px));
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+
+.update-screen[open] { display: grid; justify-items: center; }
+.update-screen::backdrop { background: var(--night); }
+.update-screen:focus-visible { outline: none; }
+.update-screen .boot-bg { position: fixed !important; z-index: -1; }
+.updlg-icon { display: grid; }
+.update-screen .boot-line i { transition: transform .3s linear; }
+
+:is(.update-screen, .boot.lost) h2 {
+  min-height: 22px;
+  margin: 14px 0 0;
+  color: #E8E9F2;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.update-screen p { position: absolute; top: 100%; width: 100%; }
+
+:is(.update-screen, .boot.lost) p {
+  margin: 0;
+  color: #8B90A5;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}

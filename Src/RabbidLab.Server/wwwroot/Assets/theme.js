@@ -1,66 +1,112 @@
-// Theme (Settings > Appearance), per browser: Dark is the style sheets as they are; Light, Carbon, Mocha and Slate come from themes.css (Themes.cs), selected by data-theme on <html> before first paint. System follows Windows.
+// The theme, picked in this browser or the lab's. Dark is the style sheets as they are, the others come from themes.css.
 (() => {
   const KEY = 'rabbidlab.theme';
-  // Each one's name, and the colours its tile in Settings is drawn in: the page, the side, a card.
-  const THEMES = [['system', 'System'], ['dark', 'Dark', '#0B0C14', '#0D0E17', '#1A1C28'], ['light', 'Light', '#EFEFF3', '#E4E6EC', '#FFFFFF'],
-    ['carbon', 'Carbon', '#1B1B1B', '#1E1E1E', '#333333'], ['mocha', 'Mocha', '#201B17', '#231D19', '#3D342D'], ['slate', 'Slate', '#171B20', '#191E24', '#2C333D']];
-  const light = matchMedia('(prefers-color-scheme: light)');
-  // Someone who hasn't picked a theme (or picked System) gets the lab's (brand.js, look.theme), else Dark.
-  const lab = () => {
-    const t = window.RabbidLabBrand?.now?.look?.theme;
-    return THEMES.some(([k]) => k === t) ? t : 'dark';
-  };
-  let mine = null;
-  try {
-    mine = localStorage.getItem(KEY);
-  } catch {
-    // The lab's, this visit.
+  // name and label, then what its tile in Settings is drawn in: the page, the side and a card
+  const THEMES = [
+    ['system', 'System'],
+    ['dark', 'Dark', '#0B0C14', '#0D0E17', '#1A1C28'],
+    ['light', 'Light', '#EFEFF3', '#E4E6EC', '#FFFFFF'],
+    ['carbon', 'Carbon', '#1B1B1B', '#1E1E1E', '#333333'],
+    ['mocha', 'Mocha', '#201B17', '#231D19', '#3D342D'],
+    ['slate', 'Slate', '#171B20', '#191E24', '#2C333D'],
+  ];
+  const windowsLight = matchMedia('(prefers-color-scheme: light)');
+
+  let mine = readMine(); // null follows the lab's
+  let picked = mine || labTheme();
+
+  function isTheme(name) {
+    return THEMES.some(([each]) => each === name);
   }
-  if (!THEMES.some(([k]) => k === mine)) mine = null;
-  let picked = mine || lab();
-  const shown = () => (picked === 'system' ? (light.matches ? 'light' : 'dark') : picked);
-  const apply = () => {
-    const t = shown();
-    if (t === 'dark') delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = t;
-    // The browser's own bars (on a phone, say) in the theme's page colour.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEMES.find(([k]) => k === t)[2]);
+
+  function readMine() {
+    try {
+      const name = localStorage.getItem(KEY);
+      return isTheme(name) ? name : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function storeMine() {
+    try {
+      if (mine) {
+        localStorage.setItem(KEY, mine);
+      } else {
+        localStorage.removeItem(KEY);
+      }
+    } catch {
+      // this visit only
+    }
+  }
+
+  function labTheme() {
+    const name = window.RabbidLabBrand.now.look?.theme;
+    return isTheme(name) ? name : 'dark';
+  }
+
+  // System is what Windows is set to
+  function shownTheme() {
+    if (picked !== 'system') {
+      return picked;
+    }
+    return windowsLight.matches ? 'light' : 'dark';
+  }
+
+  function show() {
+    const name = shownTheme();
+    if (name === 'dark') {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = name;
+    }
+
+    // a phone's browser bars take the page's color
+    const [, , pageColor] = THEMES.find(([each]) => each === name);
+    document.querySelector('meta[name="theme-color"]').content = pageColor;
     window.dispatchEvent(new Event('rabbidlab:theme'));
-  };
-  light.addEventListener('change', () => { if (picked === 'system') apply(); });
-  // The lab's look came from the server: someone following it gets its theme.
-  window.addEventListener('rabbidlab:brand', () => {
-    if (mine || picked === lab()) return;
-    picked = lab();
-    apply();
+  }
+
+  function set(name) {
+    mine = isTheme(name) ? name : 'dark';
+    picked = mine;
+    storeMine();
+    show();
+  }
+
+  function follow() {
+    mine = null;
+    picked = labTheme();
+    storeMine();
+    show();
+  }
+
+  windowsLight.addEventListener('change', () => {
+    if (picked === 'system') {
+      show();
+    }
   });
-  apply();
+  window.addEventListener('rabbidlab:brand', () => {
+    if (!mine && picked !== labTheme()) {
+      picked = labTheme();
+      show();
+    }
+  });
+
+  show();
+
   window.RabbidLabTheme = {
     THEMES,
-    get picked() { return picked; },
-    get shown() { return shown(); },
-    // True when this person picked one themselves; false when it's the lab's.
-    get mine() { return !!mine; },
-    set(t) {
-      picked = THEMES.some(([k]) => k === t) ? t : 'dark';
-      mine = picked;
-      try {
-        localStorage.setItem(KEY, picked);
-      } catch {
-        // This visit only.
-      }
-      apply();
+    set,
+    follow,
+    get picked() {
+      return picked;
     },
-    // Back to the lab's (System in Appearance).
-    follow() {
-      mine = null;
-      try {
-        localStorage.removeItem(KEY);
-      } catch {
-        // This visit only.
-      }
-      picked = lab();
-      apply();
+    get shown() {
+      return shownTheme();
+    },
+    get mine() {
+      return !!mine;
     },
   };
 })();

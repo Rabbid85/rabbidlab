@@ -1,0 +1,245 @@
+/* Settings: a page's title, its sections and their rows, what it is on the left and its control on the right */
+
+/* or a wide list pushes the page past the window */
+.set-area .sub { min-width: 0; max-width: 860px; }
+.layout-wide .set-area .sub { max-width: none; }
+.sub > .sub-head { margin-bottom: 26px; padding: 0 2px 16px; border-bottom: 1px solid var(--line); }
+
+.sub-head h2 {
+  margin: 0;
+  font: 800 26px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.01em;
+  color: #fff;
+}
+
+.sub-head p { margin: 6px 0 0; color: #B4B8C8; font-size: 14px; }
+.ds-sec + .ds-sec { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--line); }
+
+.set-area .ds-sec {
+  padding: 18px 22px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.set-area .ds-sec + .ds-sec { margin-top: 16px; padding-top: 18px; border-top: 1px solid var(--line); }
+.set-area .ds-row + .ds-row { border-top: 1px solid var(--line); }
+.ds-l > span { max-width: 72ch; }
+.layout-wide .set-area .ds-sec:not(:has(.gcard, table)) { max-width: 1120px; }
+.ds-h { margin: 0 0 6px; font: 700 18px/1.25 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #fff; }
+.ds-h.danger { color: var(--red); }
+.ds-h.has-reset { display: flex; align-items: center; }
+.ds-h.has-reset .ds-btn { margin-left: auto; font: 600 14px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+
+.ds-pair {
+  display: inline-flex;
+  margin-left: auto;
+  border-radius: 8px;
+  background: #23263A;
+}
+
+.ds-pair .ds-btn, .ds-h.has-reset .ds-pair .ds-btn { margin-left: 0; background: none; }
+.ds-pair .ds-btn:first-child { border-radius: 8px 0 0 8px; }
+.ds-pair .ds-btn:last-child { border-radius: 0 8px 8px 0; box-shadow: inset 1px 0 0 #34384F; }
+.ds-pair .ds-btn:hover:not(:disabled), .ds-h.has-reset .ds-pair .ds-btn:hover:not(:disabled) { background: #2C3047; }
+
+/* an icon alone, its words are in data-tip */
+.ds-btn.ds-ibtn {
+  justify-content: center;
+  width: 40px;
+  min-width: 0;
+  padding: 0;
+}
+
+.ds-btn.ds-ibtn svg { width: 17px; height: 17px; }
+
+.ds-scope {
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #1C1F2D;
+  color: var(--muted);
+  font: 600 11px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  vertical-align: 2px;
+}
+
+.ds-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 54px;
+  padding: 10px 0;
+}
+
+.ds-l {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ds-l b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ds-l > span { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.ds-code { overflow-wrap: anywhere; color: #D7DAE8 !important; font: 12.5px/1.55 Consolas, "Cascadia Mono", monospace !important; }
+
+.ds-r {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
+  max-width: 60%;
+}
+
+.ds-v {
+  color: #D7DAE8;
+  font-size: 14.5px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #23263A;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ds-btn:hover { background: #2C3047; text-decoration: none; }
+.ds-btn:disabled { opacity: .45; cursor: default; }
+
+/* the buttons down the right line up */
+.ds-r .ds-btn { min-width: 104px; justify-content: center; }
+.ds-btn.danger { background: rgba(255, 107, 125, .14); color: var(--red); }
+.ds-btn svg { width: 15px; height: 15px; }
+
+.ds-r select {
+  width: 260px;
+  max-width: 100%;
+  height: 38px;
+  padding-left: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background-color: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.ds-r .seg { margin: 0; }
+.ds-r select:disabled { opacity: .45; cursor: default; }
+
+.ds-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #D7DAE8;
+  font-size: 14.5px;
+}
+
+.ds-link svg { width: 16px; height: 16px; color: #8B90A5; }
+.ds-add { margin-top: 12px; }
+
+.ds-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: #6D7290;
+  font-size: 12.5px;
+}
+
+.ds-note svg { flex: none; width: 14px; height: 14px; }
+.ds-empty { margin: 6px 0; color: var(--muted); font-size: 13.5px; }
+.ds-sec .ustatus, .ds-sec .uinstall { margin: 8px 0 6px; }
+.set-area .about-text { max-height: none; margin: 6px 0 0; }
+.set-none { margin: 14px 0 0 12px; }
+
+.ds-input {
+  width: 260px;
+  max-width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 14px;
+}
+
+.ds-input:focus { border-color: var(--accent-line); outline: 0; }
+
+.ds-l > .acc-mfa-warn {
+  display: block;
+  margin-top: 6px;
+  color: var(--amber);
+  font-size: 13px;
+}
+
+.sq-lead { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+
+@media (max-width: 700px) {
+  .ds-row { flex-wrap: wrap; }
+  .ds-r { max-width: none; justify-content: flex-start; }
+}
+
+.srail .dkids { display: none; }
+.srail .dkids.open { display: grid; }
+
+/* Dev only */
+.srail .dev-only { display: none; }
+.is-dev .srail a.dev-only:not([hidden]) { display: flex; }
+.is-dev .srail p.dev-only:not([hidden]) { display: block; }
+.srail.finding .dkids.open { display: none; }
+.ds-sec.gone { display: none !important; }
+.one-sec .ds-sec { margin-top: 0 !important; }
+
+/* your own quotes, one a line */
+.ds-area {
+  height: auto;
+  min-height: 120px;
+  padding: 9px 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.ds-row:has(.ds-area) { align-items: flex-start; }
+
+/* the recovery file's window */
+.rc-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 4px;
+}
+
+.rc-file .ds-btn { flex: none; white-space: nowrap; }
+
+.rc-file span {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.acc-pic { display: flex; align-items: center; gap: 12px; }
+.acc-pic select { min-width: 190px; }

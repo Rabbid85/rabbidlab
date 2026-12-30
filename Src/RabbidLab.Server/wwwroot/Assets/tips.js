@@ -1,4 +1,4 @@
-// Tooltips for every page. Give an element data-tip="A few words" and it shows in the console's own box (.tipbox in console.css) on hover or focus. Any title is converted to data-tip on first hover.
+// Tooltips for every page. Give an element data-tip="A few words" and it shows in the console's own box (.tipbox in tips.css) on hover or focus. Any title is converted to data-tip on first hover.
 (() => {
   // A popover, so it is in the top layer above any dialog and positioned against the screen.
   const box = document.createElement('div');

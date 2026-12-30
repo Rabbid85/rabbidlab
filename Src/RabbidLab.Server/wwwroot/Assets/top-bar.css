@@ -1,0 +1,180 @@
+/* the top bar: the lab's name and icon, the links, and your own account at the right */
+.dev-tag {
+  display: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.is-dev .dev-tag { display: inline-block; }
+
+.top {
+  grid-area: top;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 0 18px;
+  background: var(--night);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--title);
+  font-weight: 650;
+  font-size: 15.5px;
+}
+
+.brand:hover { text-decoration: none; }
+
+.brand .mark, .brand .mark-img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.brand-text {
+  display: grid;
+  gap: 2px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, .18);
+  line-height: 1.1;
+}
+
+.brand .name { font-size: 17px; font-weight: 700; }
+.brand-tag { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.mark { width: 28px; height: 28px; border-radius: 7px; }
+.account { position: relative; }
+
+.account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--title);
+}
+
+.account-chip:hover, .account-chip[aria-expanded="true"] { background: #1A1C28; }
+
+.account-name {
+  display: grid;
+  max-width: 200px;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.account-name > * { overflow: hidden; text-overflow: ellipsis; }
+.account-name small { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.account-name small:empty { display: none; }
+
+/* Settings, Account, Name in the top bar off */
+body.hide-name .account-name { display: none; }
+
+.chev {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .15s;
+}
+
+.account-chip[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ember);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.avatar.big { width: 52px; height: 52px; font-size: 17px; }
+
+@media (max-width: 560px) {
+  .account-name { display: none; }
+}
+
+.top .top-info {
+  width: 32px;
+  height: 32px;
+  margin: 0 8px 0 6px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.top .top-info svg { width: 19px; height: 19px; }
+
+/* only the icons on a narrow window */
+.top-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.top-links a, .top-version {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.top-links a:hover { background: var(--win-on); color: var(--title); text-decoration: none; }
+.top-links svg { flex: none; width: 15px; height: 15px; }
+.top-version { cursor: default; }
+
+/* a version is waiting */
+.top-links a.top-updates.ready, .top-links a.top-updates.ready svg { color: #fff; }
+.top-links a.top-updates.ready { background: var(--accent); font-weight: 650; }
+.top-links a.top-updates.ready:hover { background: var(--accent); filter: brightness(1.1); }
+.top-links a.top-updates.ready.bad, .top-links a.top-updates.ready.bad:hover { background: var(--red); }
+
+@media (max-width: 1100px) {
+  .top-links a span, .top-version svg { display: none; }
+  .top-links a, .top-version { padding: 0 9px; }
+  .top-links a.top-updates.ready span { display: inline; }
+}
+
+@media (max-width: 640px) {
+  .top-links { display: none; }
+  .top .top-info { margin-left: auto; }
+}
+
+/* the dot takes the accent, an icon of the lab stands whole in its place */
+.mark-dot { fill: var(--accent-line); }
+
+.brand .mark-img { object-fit: contain; }
+.brand .mark.gone { display: none; }
+
+/* a picture in place of the initials */
+.avatar.has-pic { background: var(--pic) center / cover no-repeat; color: transparent; }

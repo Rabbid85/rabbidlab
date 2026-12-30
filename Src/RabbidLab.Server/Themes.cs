@@ -12,11 +12,19 @@ public static partial class Themes
     public static readonly string[] Names = ["light", "carbon", "mocha", "slate"];
 
     /// <summary>The order the pages load the style sheets in, so a theme's rules overrule each other as the originals do.</summary>
-    public static readonly string[] Order = ["console.css", "grid.css", "grid-columns.css", "row-arrive.css", "list-bar.css", "filter.css", "picker.css",
+    public static readonly string[] Order =
+    [
+        "base.css", "frame.css", "top-bar.css", "sidebar.css", "settings.css", "appearance.css", "activity-log.css", "updates.css",
+        "busy.css", "opening.css", "rows.css", "check-boxes.css", "devices.css", "wmi-query.css", "run-script.css", "tables.css",
+        "windows.css", "menus.css", "account-menu.css", "buttons.css", "cards.css", "command-bar.css", "tips.css", "scroll-bars.css",
+        "section-layout.css", "service-account-cover.css", "drop-list.css", "inputs.css", "toasts.css", "console-address.css",
+        "deploy.css", "printers.css", "dock.css", "alarm.css",
+        "grid.css", "grid-columns.css", "row-arrive.css", "list-bar.css", "filter.css", "picker.css",
         "parts.css", "people.css", "new-role.css", "device-panel.css", "service-account.css", "ou-picker.css",
         "lists.css", "filter-window.css", "side-panel.css", "object-picker.css", "directory.css", "links.css", "sensors.css", "alerts.css",
         "wiki.css", "notes.css", "signin.css", "signin-form.css", "signin-where.css", "signin-look.css", "signin-notice.css",
-        "edition.css", "edition-dev.css"];
+        "edition.css", "edition-dev.css",
+    ];
 
     /// <summary>Not turned: this one is made here, and the fixes are already written for the themes.</summary>
     private static readonly string[] Skip = ["themes.css", "theme-fixes.css"];
