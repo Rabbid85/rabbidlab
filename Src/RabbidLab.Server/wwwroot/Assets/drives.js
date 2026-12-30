@@ -143,7 +143,7 @@
     every: 30000,
     noun: 'drive',
     about: 'Drives, disks and BitLocker, read as SYSTEM.',
-    foot: 'Free up space, Check for errors and Eject run as jobs, so their output is in the Jobs tab. '
+    foot: 'Free up space, Check for errors and Eject run as jobs, so their output is in the Run history tab. '
       + 'Every change is recorded in the activity log.',
     sort: { key: 'drive', dir: 1 },
     columns: COLUMNS,
@@ -158,7 +158,7 @@
     const computer = T.computer();
     try {
       await list.whileBusy(drive, 'Starting', () => computer.send('drives/do', { drive: drive.drive, ...body }));
-      toast(title, 'It runs as a job. Its result is in the Jobs tab.');
+      toast(title, 'It runs as a job. Its result is in the Run history tab.');
     } catch (error) {
       T.failed(`Could not start that on ${drive.drive}.`, error);
     }
@@ -181,7 +181,7 @@
               <span>${label}</span>
             </label>`).join('')}
         </div>
-        <p class="tools-foot">It runs as a job. When it ends, the Jobs tab says how much was freed.</p>`,
+        <p class="tools-foot">It runs as a job. When it ends, the Run history tab says how much was freed.</p>`,
       read: (dialog) => [...dialog.querySelectorAll(':checked')].map((box) => box.value),
     });
 

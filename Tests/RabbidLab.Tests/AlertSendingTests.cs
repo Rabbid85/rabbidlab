@@ -157,6 +157,8 @@ public sealed class AlertSendingTests : IDisposable
     [Fact]
     public async Task An_offline_computer_is_not_alerted_again_after_a_restart_and_our_own_downtime_does_not_count()
     {
+        // the app's own rounds would send some of these twice
+        await Watch.StopAsync(CancellationToken.None);
         var admin = await app.SignedIn();
         var me = await TestApp.Notification(admin);
         (await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true, back = true, to = new[] { me } })).EnsureSuccessStatusCode();
@@ -167,6 +169,7 @@ public sealed class AlertSendingTests : IDisposable
         Assert.Equal(["PC1 stopped checking in"], Subjects);
 
         Restart(downFor: TimeSpan.FromHours(3));
+        await Watch.StopAsync(CancellationToken.None);
         await Watch.Round(CancellationToken.None);
         Assert.Empty(Subjects);
 

@@ -1,4 +1,4 @@
-<!-- The wiki's articles, read by wiki.js: one <article> each, with its group, title and key (URL is #wiki/<key>). -->
+<!-- the wiki's articles, read by wiki.js. The key is in the address: #wiki/<key> -->
 
 <article data-key="install" data-group="Getting started" data-title="Install Rabbid Lab">
   <p><span data-app>Rabbid Lab</span> runs on one server, and admins use it in a browser. Install it on a computer that is always on.</p>
@@ -6,21 +6,33 @@
   <ol>
     <li>Download <code>RabbidLab-Setup-&lt;version&gt;.exe</code> from the latest release on GitHub.</li>
     <li>Run it and select Yes at the User Account Control prompt.</li>
-    <li>Select the installation folder and shortcuts, then the address (port 8420 by default), then the HTTPS certificate. Rabbid Lab can create its own certificate or use an existing one.</li>
+    <li>Accept the license agreement and the use-at-your-own-risk notice.</li>
+    <li>Set the port (8420 by default) and the host name, then select the HTTPS certificate. Rabbid Lab can create its own certificate or use an existing one.</li>
+    <li>Optionally enter the name people see on their computers, such as your company's. Then select the installation folder and shortcuts.</li>
     <li>Select <b>Install</b>. Rabbid Lab is installed as a Windows service and starts immediately.</li>
     <li>Open <code>https://localhost:8420</code> on the server, or <code>https://&lt;server name&gt;:8420</code> from another computer.</li>
   </ol>
   <p class="tip">Running Setup again updates Rabbid Lab. Its settings are kept.</p>
   <h3>In Docker</h3>
   <ol>
-    <li>Run <code>docker compose up -d</code> in the repository folder.</li>
-    <li>Open <code>http://&lt;host&gt;:8420</code>. All Rabbid Lab data is stored in the <code>rabbidlab</code> volume.</li>
+    <li>Run <code>docker compose up -d</code> in the repository folder. All data is stored in the <code>rabbidlab</code> volume.</li>
+    <li>Put a reverse proxy with HTTPS, such as Caddy, nginx or Traefik, in front of port 8420. Set <code>Proxy__Trusted</code> in <code>docker-compose.yml</code> to the proxy's address or network.</li>
+    <li>Open the proxy's https address and enter the setup code. <code>docker logs rabbidlab</code> shows it.</li>
   </ol>
+  <p>The container itself serves plain HTTP, and a password is not accepted over plain HTTP from another computer. On a network you trust completely, <code>AllowPlainHttp=true</code> in <code>docker-compose.yml</code> allows it. Passwords then cross the network unencrypted.</p>
   <p>Next: <a href="#wiki/setup">complete the first-time setup</a>.</p>
 </article>
 
 <article data-key="setup" data-group="Getting started" data-title="First sign-in and setup">
-  <p>The first time <span data-app>Rabbid Lab</span> is opened, it asks how users sign in. Complete this step immediately after installation. Until it is complete, anyone who can reach the port can complete it.</p>
+  <p>The first time <span data-app>Rabbid Lab</span> is opened, it asks how users sign in. The person who completes this step is the first Administrator.</p>
+  <h3>The setup code</h3>
+  <p>In a browser on the server itself, no code is needed. From any other computer, the page first asks for a setup code, so that nobody else on the network can set the server up. The code looks like <code>K7QX-M2PD-9FHT</code>, and you find it in any of these places:</p>
+  <ul>
+    <li>The file <code>setup-code.txt</code> in the <a href="#wiki/data">data folder</a>.</li>
+    <li>On Windows, run <code>"C:\Program Files\Rabbid Lab\RabbidLab.Server.exe" --setup-code</code> as administrator.</li>
+    <li>In Docker, run <code>docker logs rabbidlab</code>, or <code>docker exec rabbidlab dotnet RabbidLab.Server.dll --setup-code</code>.</li>
+  </ul>
+  <p>The code stops working once setup is complete.</p>
   <h3>With Active Directory</h3>
   <ol>
     <li>On the setup page, use the Active Directory form. If the local account form is shown, select <b>Use Active Directory instead</b>.</li>
@@ -38,21 +50,25 @@
 <article data-key="around" data-group="Getting started" data-title="Navigate the console">
   <p>All pages are in the navigation pane on the left. You see only the pages your roles allow.</p>
   <ul>
-    <li><b>Lab:</b> <a href="#overview">Overview</a>, <a href="#links">Links</a> (the sites in your lab), Sensors, <a href="#seats">Devices</a> (computers with the client, their local accounts and their local administrators) and <a href="#network">Network</a>.</li>
-    <li><b>Directory:</b> Active Directory (<a href="#ad/users">Users</a>, <a href="#ad/groups">Groups</a> and <a href="#ad/computers">Computers</a> in your domain), Group Policy, Domain health and Sync.</li>
-    <li><b>Alerts</b> and <b>Automation:</b> <a href="#alerts">Alerts</a> and <a href="#workflows">Workflows</a>.</li>
-    <li><b>Help:</b> this wiki. What's new and GitHub are in the top bar.</li>
+    <li><b>Lab:</b> <a href="#overview">Overview</a>, <a href="#links">Links</a> (the sites in your lab), <a href="#sensors">Sensors</a>, <a href="#seats">Devices</a> (computers with the client), <a href="#imaging">Imaging</a> and <a href="#network">Network</a>.</li>
+    <li><b>Directory:</b> Active Directory (<a href="#ad/users">Users</a>, <a href="#ad/groups">Groups</a> and <a href="#ad/computers">Computers</a> in your domain), <a href="#gpo">Group Policy</a>, <a href="#ad/domain">Domain health</a> and Sync.</li>
+    <li><b>Microsoft cloud:</b> <a href="#entra">Entra ID</a>, <a href="#exchange">Exchange</a>, <a href="#m365">Microsoft 365</a> and <a href="#azure">Azure</a>.</li>
+    <li><b>Apps:</b> <a href="#apps">Connected apps</a> and <a href="#bots">Bots</a>.</li>
+    <li><b>Alerts:</b> <a href="#alerts">Alerts</a>.</li>
+    <li><b>Automation:</b> <a href="#queue">Queue</a>, <a href="#jobs">Jobs</a>, <a href="#workflows">Workflows</a> and <a href="#scripts">Scripts</a>.</li>
+    <li><b>Help:</b> this wiki.</li>
     <li><b>Settings</b>, at the bottom: your account, updates, <a href="#settings/people">Roles and people</a>, sign-in, alerts, the activity log and server settings.</li>
   </ul>
-  <p>The top bar also has shortcuts to Updates and Activity. Your name in the top right shows how you signed in and has <b>Sign out</b>. <b>Collapse</b>, at the bottom of the navigation pane, reduces it to icons.</p>
+  <p>The top bar has <b>Search</b> (Ctrl+K), the version, the activity log, What's new, GitHub and Support info. The flask beside your name lists what needs you. Your name opens your account, your active sessions, Appearance and <b>Sign out</b>. <b>Collapse</b>, at the bottom of the navigation pane, reduces it to icons.</p>
 </article>
 
 <article data-key="overview" data-group="Getting started" data-title="Overview">
   <p>Overview shows how the computers in <a href="#seats">Devices</a> are doing and what is running. You see only the parts your roles allow.</p>
   <ul>
-    <li><b>Device health</b> sorts every computer into Problem, Needs attention, Healthy or Offline. Select a colour, or a problem under the bar such as <b>Disks almost full</b>, and the list below shows only those computers. Select it again to show them all.</li>
+    <li><b>What needs you</b> has a line for everything that is wrong or waiting: problems on computers, failed jobs, alerts, failed domain checks and new network devices. Select a line, such as <b>Disks almost full</b>, and the list shows only those computers. <b>All computers</b> shows them all again.</li>
     <li><b>Computers</b> lists them with what is wrong. Select one to open it in the side panel.</li>
     <li><b>Running now</b> shows how far each running job is. Select a job to open it in the <a href="#queue">Queue</a>.</li>
+    <li><b>Coming up</b> shows the jobs that run next.</li>
     <li><b>Recent activity</b> shows the latest entries of the activity log.</li>
   </ul>
   <h3>Dashboards</h3>
@@ -82,7 +98,7 @@
   <h3>From the computer (recommended)</h3>
   <ol>
     <li>On that computer, open <span data-app>Rabbid Lab</span> in a browser and sign in.</li>
-    <li>The bar at the top says <b>This computer is not connected.</b> Select <b>Download the client</b>.</li>
+    <li>The bar at the top says that this computer is not connected. Select <b>Download the client</b>.</li>
     <li>Run the MSI as it was downloaded, and select Yes at the User Account Control prompt. The download already knows this server: its address is in the file's name, so don't rename it.</li>
     <li><a href="#wiki/let-in">Approve the computer</a> under Devices.</li>
   </ol>
@@ -101,7 +117,7 @@
     <li>Open <a href="#seats/deploy">Devices &gt; Deploy the client</a>. This requires the Add computers and Create and edit GPOs permissions, and Group Policy Management on this server.</li>
     <li>Select the server address that computers connect to. A fully qualified name, such as helpdesk.yourdomain.com, works anywhere in the domain.</li>
     <li>Select <b>Deploy to all computers</b> and verify your identity. <span data-app>Rabbid Lab</span> creates the <b>Rabbid Lab Client</b> GPO, copies the installer to its SYSVOL folder, adds a task that silently installs the client as SYSTEM on computers that do not have it, excludes the client from Defender attack surface reduction rules, and links the GPO to the domain.</li>
-    <li>Each computer installs the client at its next Group Policy refresh, within about 90 minutes, with no restart. Signed-in users see nothing: no installer window, no tray icon and no messages (the installer runs with QUIET=1). New computers show as Pending approval under Computers.</li>
+    <li>Each computer installs the client at its next Group Policy refresh, within about 90 minutes, with no restart. No installer window opens, and the tray icon shows when it is done. New computers show as Pending approval under Computers.</li>
   </ol>
   <p><b>Deploy again</b> updates the installer in the GPO after a <span data-app>Rabbid Lab</span> update. <b>Stop deploying</b> stops the GPO from applying to the domain; computers keep the client. If Intune manages Defender, the page shows the exclusion to add to your attack surface reduction policy.</p>
   <h3>With your own GPO</h3>
@@ -111,11 +127,11 @@
 
 <article data-key="let-in" data-group="Computers" data-title="Approve or remove computers">
   <ol>
-    <li>Open <a href="#seats">Devices</a>. New computers show as <b>Pending</b>.</li>
+    <li>Open <a href="#seats">Devices</a>. New computers show as <b>Pending approval</b>.</li>
     <li>Select <b>Approve</b> on the computer's row. The computer stays connected after it is approved.</li>
     <li>To remove a computer, select it, then select <b>Actions</b> &gt; <b>Remove from Devices</b> in the panel on the right. If the client is still installed, the computer reconnects and needs approval again.</li>
   </ol>
-  <p>To approve new computers automatically, set <b>Require approval for new computers</b> to Off in <b>Add computers</b>. New computers then connect immediately.</p>
+  <p>To approve new computers automatically, turn off <b>Require approval for new computers</b> in <a href="#settings/seats/new">Settings &gt; Devices</a>. New computers then connect immediately.</p>
   <p class="tip">The views under Computers on the left (Online, Offline, Pending approval and others) filter the list.</p>
 </article>
 
@@ -142,26 +158,82 @@
 
 <article data-key="scripts" data-group="Computers" data-title="Scripts, restarts and updates on computers">
   <p>On <a href="#seats">Devices</a>, you can run scripts on computers, install missing Windows updates, or restart computers. Scripts are written in PowerShell or Command and run as SYSTEM.</p>
+  <h3>Choose the computers</h3>
   <ul>
-    <li><b>Several computers:</b> tick them, then select <b>Actions</b>. Shift-click selects a range.</li>
-    <li><b>One computer:</b> select it. <b>Actions</b> at the top of its panel has the same menu, and its <b>Run history</b> tab lists what ran on it.</li>
+    <li>For several computers, tick them, then select <b>Actions</b>. Shift-click selects a range.</li>
+    <li>For one computer, select it. <b>Actions</b> at the top of its panel has the same menu, and its <b>Run history</b> tab lists what ran on it.</li>
+    <li>An offline computer receives a job when it is back online, for up to one day. After that, the job status is Expired.</li>
+  </ul>
+  <h3>Actions</h3>
+  <ul>
+    <li><b>Restart</b> and <b>Shut down</b> run immediately or on a timer you pick, up to 8 hours. Signed-in users are warned as soon as the timer starts. To change a timer that is counting down, run the action again with a new time.</li>
+    <li><b>Lock</b> returns signed-in users to the sign-in screen with their apps still open. <b>Sign out all users</b> signs them out immediately. <b>Send a message</b> shows a message to signed-in users.</li>
+    <li>These actions are for now: a computer that is offline for more than 15 minutes does not receive them later.</li>
+    <li><b>Windows updates</b> installs missing updates but does not restart: computers that need a restart are listed under Needs restart. <b>Check for updates</b> only scans for them.</li>
+    <li><b>Wake</b> uses Wake-on-LAN to turn on a computer that is shut down or asleep. This server sends the packet to computers on its own network. For a computer on another network, an online computer on that network relays it. Wake-on-LAN must be enabled in the BIOS and in Windows: the computer panel shows which settings are missing, and the built-in script <b>Enable Wake-on-LAN</b> configures the Windows settings.</li>
+  </ul>
+  <h3>Scripts</h3>
+  <ul>
     <li><a href="#scripts">Scripts</a>, under Automation, is the script library. <b>New script</b> creates one, and <b>Start from</b> fills in a common script for you to edit. Each script has a time limit and is stopped when the limit is reached.</li>
-    <li><b>Run scripts:</b> tick scripts in the library and select <b>Run scripts</b>. The page has the scripts in the order they run, the computers, the schedule and what happens when a script fails: <b>Run the rest</b> or <b>Stop there</b>. A client older than 1.1.568 stops at the first script that fails. <b>Add scripts</b> adds more from the library.</li>
-    <li><b>Options:</b> some built-in scripts ask for something before they run, such as an action, an address or a number of days. <b>Restart, start or stop services</b> lists the services on the computers it runs on, with where they are stopped. Tick the ones you want, or type a service name that is not listed. The list needs the Services permission. Without it, or when no computer is online, common services are listed. Jobs and imaging setups ask for the same options.</li>
+    <li>To run scripts, tick them in the library and select <b>Run scripts</b>. The page has the scripts in the order they run, the computers, the schedule and what happens when a script fails: <b>Run the rest</b> or <b>Stop there</b>. A client older than 1.1.568 stops at the first script that fails. <b>Add scripts</b> adds more from the library.</li>
+    <li>Some built-in scripts ask for something before they run, such as an action, an address or a number of days. <b>Restart, start or stop services</b> lists the services on the computers it runs on, with where they are stopped. Tick the ones you want, or type a service name that is not listed. The list needs the Services permission. Without it, or when no computer is online, common services are listed. Jobs and imaging setups ask for the same options.</li>
     <li>The built-in domain scripts are read-only: <b>Domain trust (secure channel)</b>, <b>Domain controller in use</b>, <b>List domain controllers</b>, <b>Domain trusts</b>, <b>Script run-as account</b>, and <b>Domain report</b>, which runs all of them. Domain trust fails the job when the computer's secure channel with the domain is broken.</li>
     <li>The <a href="#queue">Queue</a>, under Automation, lists every run, by hand, by a workflow or by a job. Select one to view each computer, its exit code, the script output and the exact script that ran.</li>
-    <li><b>Lock</b> returns signed-in users to the sign-in screen with their apps still open. <b>Sign out all users</b> signs them out immediately. <b>Send a message</b> shows a message to signed-in users. <b>Shut down</b> has a timer you pick, like Restart. These actions are for now: a computer that is offline for more than 15 minutes does not receive them later.</li>
-    <li><b>Restart</b> and <b>Shut down</b> run immediately or on a timer you pick, up to 8 hours. Signed-in users are warned as soon as the timer starts. To change a timer that is counting down, run the action again with a new time. <b>Windows updates</b> installs missing updates but does not restart: computers that need a restart are listed under Needs restart.</li>
-    <li>An offline computer receives a job when it is back online, for up to one day. After that, the job status is Expired.</li>
-    <li><b>Wake</b> uses Wake-on-LAN to turn on a computer that is shut down or asleep. This server sends the packet to computers on its own network. For a computer on another network, an online computer on that network relays it. Wake-on-LAN must be enabled in the BIOS and in Windows: the computer panel shows which settings are missing, and the built-in script <b>Enable Wake-on-LAN</b> configures the Windows settings.</li>
-    <li><b>Groups</b> decide who can work on a computer. Every computer is in one group: Servers, Domain controllers, Workstations or Laptops by itself, or a group made in <a href="#settings/seats">Settings, Devices</a> that someone moved it to with <b>Change group</b> in Actions, the <b>Group</b> card on its Summary tab, or the group in the list. A role has a level in each group, set under <b>Device access</b> on the role: No access, View, View and run, View, run and change, or all of it with remove. A computer in a group where your roles have no level is not shown to you. Where your roles only view a computer it shows <b>View only</b>: you can read it, and scripts, actions and installs are off. A workflow or job can only be saved for groups where the person saving it may run its steps.</li>
-    <li><b>Device policies</b> decide what reaches the computers of a group. Open <a href="#seats/policies">Device policies</a> under Devices. A policy holds the workflows that run, what the client does about watched programs, after how long a computer that stops checking in is alerted on, whether the client shows Ask IT for help and sends pictures of the screens, and whether the uninstall lock is released after 30 days offline. Each group uses one policy, and a group inside another uses the same until it is given its own. A change is saved as you make it and reaches the computers at their next check-in. A role has a level for each policy, set under <b>Device policies</b> on the role: No access, View, View and edit, or all of it with delete.</li>
-    <li><b>Tools</b> is a tab in a computer's panel for working on it live. <b>Processes</b> lists what is running now, with its user, CPU and memory. <b>Services</b> lists every service. Each row has a tick and a menu button: the menu has <b>End process</b>, or <b>Start</b>, <b>Stop</b> and <b>Restart</b>, and <b>Actions</b> in the bar does the same for every row that is ticked. Each tool is its own permission, works where the role's level in the computer's group reaches, and asks you to confirm who you are before it changes anything. Every change is in the activity log and in the computer's Activity tab. The lists refresh while the tab is open. Requires client 1.1.460 or later. <b>Command line</b> runs one PowerShell command at a time on the computer and shows what it wrote. Its tabs choose who it runs as: SYSTEM, or someone who is signed in to the computer, with their own rights and their own folder (requires client 1.1.462 or later). In each tab <code>cd</code> carries over to the next command, variables do not, and a command is stopped after 30 seconds. It takes the Use the command line permission, which can run any code on the computer, and every command is in the activity log with who it ran as. Requires client 1.1.461 or later. <b>Event log</b> lists the newest events of the System, Application and Security logs, starting with warnings and worse from the last 24 hours. Filter by log, level and time, or type in the box; a row opens to show the whole message, and <b>Only event</b> finds the rest like it. It lists the newest 300 that match. It takes the View the event log permission. Requires client 1.1.462 or later.</li>
   </ul>
-  <p><b>Verify your identity.</b> Before a job runs, or a script or workflow is saved, you are asked for a code from your authenticator app, or for your password if MFA is not set up. You are asked again after 10 minutes. To run a job on more than 10 computers, you also enter the number of computers.</p>
-  <p><b>Script categories.</b> Every script in <a href="#scripts">Scripts</a> is in one or more categories: Checks, Domain, Fixes and Software and settings to start with, and any added with <b>New category</b>. A role has a level for every category, set under <b>Scripts</b> on the role: No access, Run, View and run, View, run and edit, or all of it with delete. Run runs a script without showing what is in it. <b>Every category</b> is the level each category follows unless it is set apart, and a new category follows it too. A script in several categories runs only for a role with access to every one of them. A script can also have <b>its own</b> levels, one for each role, set in its panel under Allowed roles or on the role: then its categories no longer decide who runs it. Running a script on a computer also takes Run or more in the computer's group.</p>
-  <p><b>Permissions.</b> Three permissions under Devices in <a href="#settings/people">Roles and people</a> control the rest: Restart, wake and update computers; Run typed scripts and add categories; and Manage workflows. Run typed scripts allows running any code on every computer, as does View, run and edit for a category, so give them to as few people as possible. Every run is recorded in the activity log with who ran it and the script's SHA-256 hash.</p>
-  <p class="tip">To block scripts and actions on specific computers, set <b>Allow scripts and actions</b> to Disabled in the Group Policy template. Their jobs then show as Rejected, and the live tools that run or change something (the PowerShell prompt, ending processes, services, and changes to files and the registry) are refused. Reading still works. Computers need client 1.1.168 or later to run jobs, and 1.1.528 or later for the live tools to follow the setting.</p>
+  <h3>Script categories</h3>
+  <p>Every script is in one or more categories: Checks, Domain, Fixes and Software and settings to start with, and any added with <b>New category</b>. A role has a level for every category, set under <b>Scripts</b> on the role: No access, Run, View and run, View, run and edit, or all of it with delete. Run runs a script without showing what is in it.</p>
+  <ul>
+    <li><b>Every category</b> is the level each category follows unless it is set apart, and a new category follows it too.</li>
+    <li>A script in several categories runs only for a role with access to every one of them.</li>
+    <li>A script can also have its own levels, one for each role, set in its panel under <b>Allowed roles</b> or on the role. Its categories then no longer decide who runs it.</li>
+    <li>Running a script on a computer also takes Run or more in the <a href="#wiki/device-groups">computer's group</a>.</li>
+  </ul>
+  <h3>Verify your identity</h3>
+  <p>Before a job runs, or a script or workflow is saved, you are asked for a code from your authenticator app, or for your password if MFA is not set up. You are asked again after 10 minutes. To run a job on more than 10 computers, you also enter the number of computers.</p>
+  <h3>Permissions</h3>
+  <p>Three permissions under Devices in <a href="#settings/people">Roles and people</a> control the rest: Restart, wake and update computers; Run typed scripts and add categories; and Manage workflows. Run typed scripts allows running any code on every computer, as does View, run and edit for a category, so give them to as few people as possible. Every run is recorded in the activity log with who ran it and the script's SHA-256 hash.</p>
+  <p class="tip">To block scripts and actions on specific computers, set <b>Allow scripts and actions</b> to Disabled in the Group Policy template. Their jobs then show as Rejected, and the <a href="#wiki/tools">live tools</a> that run or change something are refused. Reading still works. Computers need client 1.1.168 or later to run jobs, and 1.1.528 or later for the live tools to follow the setting.</p>
+</article>
+
+<article data-key="device-groups" data-group="Computers" data-title="Computer groups and access to them">
+  <p>Groups decide who can work on a computer. Every computer is in one group. It is in Servers, Domain controllers, Workstations or Laptops by itself, until someone moves it to another one.</p>
+  <ul>
+    <li><b>Make a group:</b> open <a href="#settings/seats/groups">Settings &gt; Devices</a> and select <b>New group</b>.</li>
+    <li><b>Move a computer:</b> select <b>Change group</b> in Actions, or on the <b>Group</b> card on its Summary tab. You can also select its group in the list.</li>
+    <li><b>Give a role access:</b> set its level in each group under <b>Device access</b> on the role: No access, View, View and run, View, run and change, or all of it with remove.</li>
+  </ul>
+  <p>A computer in a group where your roles have no level is not shown to you. Where your roles only view a computer, it shows <b>View only</b>: you can read it, and scripts, actions and installs are off.</p>
+  <p>A workflow or job can only be saved for groups where the person saving it may run its steps.</p>
+</article>
+
+<article data-key="device-policies" data-group="Computers" data-title="Device policies">
+  <p>A device policy decides what reaches the computers of a group. Open <a href="#seats/policies">Device policies</a> under Devices. A policy holds:</p>
+  <ul>
+    <li>The workflows that run.</li>
+    <li>What the client does about watched programs.</li>
+    <li>After how long a computer that stops checking in is alerted on.</li>
+    <li>Whether the client shows Ask IT for help, and sends pictures of the screens with a request.</li>
+    <li>Whether the uninstall lock is released after 30 days offline.</li>
+  </ul>
+  <p>Each group uses one policy, and a group inside another uses the same until it is given its own. A change is saved as you make it and reaches the computers at their next check-in, within 5 minutes.</p>
+  <p>A role has a level for each policy, set under <b>Device policies</b> on the role: No access, View, View and edit, or all of it with delete.</p>
+</article>
+
+<article data-key="tools" data-group="Computers" data-title="Work on a computer live">
+  <p><b>Tools</b> is a tab in a computer's panel for working on the computer while it is online. Each tool is its own permission, and works where the role's level in the <a href="#wiki/device-groups">computer's group</a> reaches.</p>
+  <ul>
+    <li><b>Processes</b> lists what is running now, with its user, CPU and memory. <b>End process</b> ends one.</li>
+    <li><b>Services</b> lists every service, with <b>Start</b>, <b>Stop</b> and <b>Restart</b>.</li>
+    <li><b>Command line</b> runs one PowerShell command at a time and shows what it wrote. Its tabs choose who it runs as: SYSTEM, or someone who is signed in to the computer, with their own rights and their own folder. In each tab <code>cd</code> carries over to the next command, variables do not, and a command is stopped after 30 seconds. This permission can run any code on the computer.</li>
+    <li><b>Event log</b> lists the newest 300 events that match in the System, Application and Security logs, starting with warnings and worse from the last 24 hours. Filter by log, level and time, or type in the box. A row opens to show the whole message, and <b>Only event</b> finds the rest like it.</li>
+    <li><b>Files</b> shows the computer's folders and files, to download, upload, rename and delete. What is deleted does not go to the Recycle Bin.</li>
+    <li><b>Registry</b> shows its keys and values, to add, edit, rename, export and delete. <b>Undo</b> puts back the last change.</li>
+    <li><b>Drives</b> shows its drives, disks, BitLocker and mapped drives, with <b>Free up space</b>, <b>Check for errors</b> and <b>Eject</b>.</li>
+    <li><b>Screenshot</b> takes a picture of the screen of whoever is signed in. They see a note that IT took one.</li>
+  </ul>
+  <p>In a list, each row has a tick and a menu button, and <b>Actions</b> in the bar does the same for every row that is ticked. The lists refresh while the tab is open.</p>
+  <p>You are asked to verify your identity before a tool changes anything. Every change and every command is recorded in the activity log and in the computer's Activity tab.</p>
+  <p class="tip">Processes and Services require client 1.1.460 or later, the command line 1.1.461, running a command as someone who is signed in and the event log 1.1.462, and the other tools 1.1.466.</p>
 </article>
 
 <article data-key="workflows" data-group="Computers" data-title="Workflows">
@@ -180,14 +252,15 @@
 <article data-key="jobs" data-group="Computers" data-title="Jobs">
   <p>A job runs steps in order, once or on a schedule, like a scheduled task. Open <a href="#jobs">Jobs</a> under Automation and select <b>New job</b>, <b>For computers</b>. For the ones that change user accounts, see <a href="#wiki/lifecycle">Jobs and workflows for people</a>.</p>
   <ul>
-    <li><b>Steps:</b> run a script from the library, install Windows updates, restart (only if a restart is pending, or always), shut down, install a package from Software, install a software group (its packages in order), refresh Group Policy, or send a message. These run on each computer as Local System. Scan the network and Wake computers up run on this server.</li>
+    <li><b>Steps:</b> run a script from the library, install Windows updates, restart (only if a restart is pending, or always), shut down, install a package from Software, install a software group (its packages in order), refresh Group Policy, send a message, turn on BitLocker, set the power plan, remove built-in apps, or reimage. These run on each computer as Local System. Scan the network and Wake computers up run on this server.</li>
     <li><b>Computers:</b> select <b>Add computers or groups</b> and click each one to add: any mix of groups and single computers, or <b>All computers</b>. A group includes the groups inside it, and a computer added to the group later. A computer that is in twice runs the job once. A job with no schedule can have no computers of its own: a <a href="#workflows">workflow</a> runs it.</li>
     <li><b>Schedule:</b> by hand or when a workflow runs it, once now, once at a set time, every 5 or 15 minutes, every hour, every day, every weekday, every week, or every month on a day you choose (the second Tuesday too). A repeating job can stop on a date or after a number of runs. Times are this server's.</li>
     <li><b>Settings:</b> what happens when the run before is still going, whether a failed run is tried again on the computers it failed on, whether a computer that is off runs it when it comes back online, and whether a failure sends the alert <b>A job fails</b>.</li>
   </ul>
-  <p>If a step fails on a computer, that computer gets no more of the job's steps. Each job keeps its newest 100 runs for up to 90 days; select a job to see them, and <b>Each computer</b> to see a step's output on each one. Every job's runs together are in the <a href="#queue">Queue</a>.</p>
+  <p>If a step fails on a computer, that computer gets no more of the job's steps, unless <b>Settings</b> says to run the rest. Each job keeps its newest 100 runs for up to 90 days; select a job to see them, and <b>Each computer</b> to see a step's output on each one. Every job's runs together are in the <a href="#queue">Queue</a>.</p>
   <p>A job can contain only steps the person saving it may run by hand, on computers their roles reach. Saving or running one asks you to verify your identity. Two permissions under Jobs in <a href="#settings/people">Roles and people</a> control this: View jobs and Manage jobs.</p>
 </article>
+
 <article data-key="queue" data-group="Computers" data-title="The Queue">
   <p>The <a href="#queue">Queue</a>, under Automation, lists every job for computers and people in one list. <b>Status</b> says where each one is and how far. The number beside it in the sidebar is how many are running or queued.</p>
   <ul>
@@ -207,11 +280,11 @@
     <li><b>Updates:</b> the client has its own version number, which changes only when the client does. Most <span data-app>Rabbid Lab</span> updates do not change it, and then nothing is installed on your computers. Before a client updates, it keeps a copy of itself and checks that the copy runs and reaches the server. If the new client is not running, or does not check in within about 20 minutes while the server is reachable, a Windows task (Rabbid Lab Client Rollback) puts the previous client back. The computer then skips that version and installs the next one. To try the same version again, use <b>Update the client</b> under Actions. The alert <b>A client update is rolled back</b> tells you when it happens.</li>
     <li><b>Who gets a new client first:</b> three workstations, then the other workstations 24 hours after those three work, then servers 24 hours later, then domain controllers one at a time. A company with only servers starts with one server. If a computer goes back to its old client, or several do not check in again within an hour, no other computer gets that version, and a line above the list in Devices says so. Computers you install the client on yourself always get the server's current client. To update computers right away, or to go ahead with a version that was stopped, select them and use <b>Update client</b> under Actions.</li>
     <li><b>Its name:</b> set <b>Name on people's computers</b> in Setup, or later in <a href="#settings/appearance">Settings &gt; Appearance</a>. With Contoso, the tray menu and window say Contoso, Installed apps lists the client as Contoso Client on every computer and the server as Contoso Server (Rabbid Lab), and the console keeps its own name. Computers follow at their next check-in. The Start menu shortcut and the services keep the name Rabbid Lab Client.</li>
-    <li><b>Tray icon:</b> shown as soon as the client is installed manually. After a silent install (Intune, Group Policy), it appears at the next sign-in.</li>
+    <li><b>Tray icon:</b> shown to everyone signed in, as soon as the client is installed.</li>
     <li><b>Not connected to a server?</b> The window has <b>Connect to a server</b>.</li>
     <li><b>Block account changes on specific computers:</b> in the Group Policy template, set <b>Allow account changes</b> to Disabled.</li>
     <li><b>Block scripts and actions on specific computers:</b> in the same template, set <b>Allow scripts and actions</b> to Disabled.</li>
-    <li><b>Hide the client from users:</b> set <b>Hide the client from signed-in users</b> to Enabled, or install with <code>QUIET=1</code> (the deploy GPO does this). There is no tray icon and there are no messages; the client still connects and needs approval. Disabled shows the icon even after <code>QUIET=1</code>.</li>
+    <li><b>Hide the client from users:</b> in the same template, set <b>Hide the client from signed-in users</b> to Enabled. There is no tray icon and there are no messages. The client still connects and needs approval.</li>
   </ul>
   <p>If a computer does not accept changes, see <a href="#wiki/seat-trouble">Computer does not accept changes</a>.</p>
 </article>
@@ -226,7 +299,7 @@
   <h3>When the computer cannot reach the server</h3>
   <ul>
     <li><b>Uninstall code.</b> Each computer has its own code. Select <b>Show code</b> under Uninstall code in the same panel. On the computer, open Rabbid Lab Client, select <b>Uninstall</b> and enter the code. Uninstalling is then allowed for one hour, with no connection required. Showing and using a code are both recorded in the activity log, and using a code is also recorded in the computer's Windows event log.</li>
-    <li><b>30 days offline.</b> A computer that has not reached this server for 30 days is unlocked automatically, so computers are not left locked if the server is permanently removed. To change this, use <b>Release the lock after 30 days offline</b> in <a href="#settings/seats">Settings &gt; Devices</a>.</li>
+    <li><b>30 days offline.</b> A computer that has not reached this server for 30 days is unlocked automatically, so computers are not left locked if the server is permanently removed. To change this, use <b>Uninstall lock</b> in the group's <a href="#wiki/device-policies">device policy</a>.</li>
   </ul>
   <h3>Before you remove the server</h3>
   <p>First uninstall the client from the other computers with <b>Uninstall now</b>. After the server and its data are removed, uninstalling cannot be allowed and the uninstall codes are lost, so those computers stay locked for 30 days. The Remove page in Setup shows how many computers still have the client. The client on the server itself is uninstalled with the server.</p>
@@ -368,6 +441,114 @@
   <p>Accounts that expire are the view <b>Accounts with an expiration date</b> on <a href="#ad/users">Users</a>.</p>
 </article>
 
+<article data-key="dir-groups" data-group="Active Directory" data-title="Create groups and manage members">
+  <h3>Create a group</h3>
+  <ol>
+    <li>Open <a href="#ad/groups">Groups</a> and select <b>New</b>, or select <b>New group</b> from its arrow.</li>
+    <li>Enter a name, and select the OU, the group scope (Global is typical) and the group type (Security for permissions, Distribution for email only).</li>
+    <li>Select <b>Create group</b>.</li>
+  </ol>
+  <h3>Add or remove members</h3>
+  <ol>
+    <li>Select the group. Its panel lists its members under Members.</li>
+    <li>Select <b>Add members</b>, tick the users, groups or computers to add, then select <b>Add members</b> again to confirm.</li>
+    <li>To remove a member, select the cross beside it.</li>
+  </ol>
+  <p>You can also change a user's group memberships from their panel in <a href="#ad/users">Users</a>.</p>
+  <p class="tip"><a href="#ad/groups/empty">Empty groups</a> lists groups with no members, for cleanup.</p>
+</article>
+
+<article data-key="dir-computers" data-group="Active Directory" data-title="Computers in the domain">
+  <p><a href="#ad/computers">Computers</a> lists every computer account in the domain, including servers and workstations.</p>
+  <ol>
+    <li>Open <a href="#ad/computers/stale">Inactive (90+ days)</a> to find computers that have not signed in to the domain recently.</li>
+    <li>Select one, then select <b>Actions</b> &gt; <b>Account</b> &gt; <b>Disable account</b>. Domain users cannot sign in to the computer until the account is enabled again.</li>
+    <li>If the computer is permanently retired, <b>Delete</b> it. To use it again, it must rejoin the domain.</li>
+  </ol>
+  <p class="tip">A domain controller cannot be disabled, moved or deleted here.</p>
+</article>
+
+<article data-key="dir-views" data-group="Active Directory" data-title="Views and export">
+  <p>Each Active Directory page has views on the left, with the number of objects in each. Empty views are hidden, so the list shows what needs attention.</p>
+  <ul>
+    <li><b>Users:</b> Locked out, Expired passwords, Expiring passwords (within 14 days), Inactive (90+ days), Privileged accounts, Password never expires, Never signed in, and more.</li>
+    <li><b>Groups:</b> Security, Distribution, Privileged, Empty groups.</li>
+    <li><b>Computers:</b> Servers, Workstations, Inactive (90+ days), Disabled.</li>
+  </ul>
+  <p>The bar above the list <a href="#wiki/dir-columns">filters it</a>. <b>Export</b> saves the current list as a CSV file for Excel.</p>
+</article>
+
+<article data-key="dir-domain" data-group="Active Directory" data-title="Domain health">
+  <p><a href="#ad/domain">Domain health</a> has its own entry in the navigation pane, under Directory. It checks the domain's configuration and objects against Microsoft, PingCastle and Defender for Identity recommendations. The checks are grouped into areas: passwords and lockout, privileged accounts, Kerberos and delegation, stale objects, domain and forest, domain controllers, certificates (AD CS), trusts and DNS. All data is read over LDAP with the <span data-app>Rabbid Lab</span> service account, so nothing is installed on the domain controllers.</p>
+  <ol>
+    <li>Open <a href="#ad/domain/off">Failed</a> first. These checks need fixing.</li>
+    <li>Select a check to open it in the panel on the right. It shows the current value, the recommended value and why it matters, and the affected objects (accounts, computers, groups, templates, trusts or zones).</li>
+    <li>Select the arrow on an affected object to open it on its own page.</li>
+    <li>Where a fix button is available (Require a password, Disable, Mark as sensitive and others), tick the objects to change and select the button. Disabling asks for confirmation. The check runs again afterwards.</li>
+    <li><b>Recommended action</b> describes the manual steps for the other checks.</li>
+    <li>Under <b>Change setting</b>, enter the new value, sign in as a domain admin (the credentials are used once and are not stored) and select Save. Password and lockout settings are saved in the Default Domain Policy, as Group Policy Management does, and applied to the domain immediately. The machine account quota, Guest and the tombstone lifetime are set in Active Directory itself (the tombstone lifetime requires an Enterprise Admin).</li>
+  </ol>
+  <p class="tip">"Unknown" means the <span data-app>Rabbid Lab</span> service account does not have permission to read that check, which is normal for fine-grained password policies. "Info" is not a problem, only information. The Source column (add it with Choose columns) shows which PingCastle rule or guidance each check is based on.</p>
+</article>
+
+<article data-key="dir-audit" data-group="Active Directory" data-title="AD audit">
+  <p><a href="#ad/audit">AD audit</a> lists changes made in Active Directory from any tool: <span data-app>Rabbid Lab</span>, Active Directory Users and Computers or PowerShell. It reads the Security log of every domain controller every few minutes, so each change shows who made it, with the old and the new value. Sign-ins are excluded, and so are computers changing their own passwords.</p>
+  <ol>
+    <li>Select a view: Last 24 hours, Last 7 days, Created, Modified, Deleted, Users and others.</li>
+    <li>Select a change to see which attributes changed, and the rest of the same operation.</li>
+  </ol>
+  <h3>Turn on auditing</h3>
+  <p>The page says when a domain controller does not record changes, or when its log cannot be read. Two things are needed, once for the domain:</p>
+  <ul>
+    <li>Turn on <b>Audit Directory Service Changes (Success)</b> in the Default Domain Controllers Policy.</li>
+    <li>Add the <span data-app>Rabbid Lab</span> service account to the <b>Event Log Readers</b> group.</li>
+  </ul>
+  <h3>How long changes are kept</h3>
+  <p>Changes are kept for 90 days. <b>Keep changes for</b> above the list changes it to 30 days or 1 year. The logs are read only when <span data-app>Rabbid Lab</span> runs on Windows.</p>
+  <p class="tip">The <b>History</b> tab in the side panel of a user, group or computer lists the changes to that object. <b>Undo</b> there takes back a change that was made in <span data-app>Rabbid Lab</span>.</p>
+</article>
+
+<article data-key="dir-recycle" data-group="Active Directory" data-title="Recycle Bin: restore deleted objects">
+  <p>With the AD Recycle Bin enabled, a deleted user, group, computer or OU can be restored with its attributes and group memberships for 180 days (by default).</p>
+  <h3>Enable the Recycle Bin (once)</h3>
+  <ol>
+    <li>Open <a href="#ad/recycle">Recycle Bin</a>. If the Recycle Bin is not enabled, select <b>Enable</b>.</li>
+    <li>Sign in with an Enterprise Admin account. These credentials are used once and are not stored.</li>
+  </ol>
+  <p class="tip">The Recycle Bin applies to the whole forest and cannot be disabled after it is enabled. This is how Active Directory works.</p>
+  <h3>Restore an object</h3>
+  <ol>
+    <li>Find it in <a href="#ad/recycle">Recycle Bin</a> and select it.</li>
+    <li>Select <b>Restore</b>. The object is restored to its last known location.</li>
+  </ol>
+  <p>Reading Deleted Objects and restoring objects require permissions that only Domain Admins have by default. If the <span data-app>Rabbid Lab</span> service account does not have them, the page says so.</p>
+</article>
+
+<article data-key="org" data-group="Active Directory" data-title="Org chart">
+  <p>The <a href="#org">Org chart</a> shows reporting lines based on each user's <b>Manager</b> attribute in Active Directory. Each person is a building, managers are the tall buildings with their initials on a sign, and each manager's team stands on a platform below them.</p>
+  <ul>
+    <li>Drag to move the chart, scroll to zoom, and select <b>Fit</b> to show the whole chart. <b>Expand all</b> and <b>Collapse all</b> open and close every team; the pill under a manager opens or closes that team.</li>
+    <li>Select a person to highlight their reporting line to the top and open them in the side panel, with their manager and direct reports. <b>Show only this reporting line</b> shows only that line, and <b>Whole organization</b> returns to the full chart.</li>
+    <li><b>Find a person</b>, at the top left, searches by name, username, title or department. Select a result to go to that person.</li>
+    <li><b>By department</b> places people on a platform for each department. It works without managers set.</li>
+    <li>The download button saves the chart as a <b>PNG image</b> or an <b>SVG image</b>.</li>
+  </ul>
+  <p>If no users have a manager set, the chart shows users by department. To show <b>Reporting lines</b>, set Manager on the Organization tab in Active Directory Users and Computers.</p>
+</article>
+
+<article data-key="attrs" data-group="Active Directory" data-title="Attribute browser">
+  <p>The <a href="#attrs">Attribute browser</a> shows the whole domain as a tree, and every attribute of the selected object.</p>
+  <ol>
+    <li>Type in the search box above the tree to find any user, group, computer or OU by name, anywhere in the domain. Select a result to open it; the results stay until you clear the box.</li>
+    <li>Select an OU or container to open it, and select the path at the top to go back up.</li>
+    <li>Select a user, group or computer to view its attributes. SIDs, GUIDs, dates and flags are shown in readable form.</li>
+    <li>Type in <b>Find an attribute or value</b> to filter the list. <b>Hide empty</b> shows only attributes with a value; set it to off to see every attribute the object can have.</li>
+    <li>Select <b>…</b> on an attribute, or right-click it, to copy it, or to select <b>Edit…</b> or <b>Clear value</b>, as in ADSI Edit. Editing requires the <b>Edit attributes</b> permission and works only within the service account's scope. Every change is recorded in the Activity log.</li>
+    <li>The buttons at the top copy the object's distinguished name and export its attributes to a CSV file.</li>
+  </ol>
+  <p class="tip">Passwords, LAPS passwords and BitLocker recovery keys are never shown.</p>
+</article>
+
 <article data-key="apps" data-group="Connected apps" data-title="Connect an app and give access">
   <p><a href="#apps">Connected apps</a> reads the accounts, groups and roles in other apps, matches each account to an Active Directory user, and gives groups and roles there to the members of Active Directory groups. Nothing changes in an app until an access rule gives something, and every change is listed first.</p>
   <h3>Connect an app</h3>
@@ -437,107 +618,6 @@
   <p><b>View bots</b> shows the page. <b>Manage bots</b> adds and changes bots, writes posts, and removes members. Adding or removing a bot and replacing its token ask you to verify your identity.</p>
 </article>
 
-<article data-key="dir-groups" data-group="Active Directory" data-title="Create groups and manage members">
-  <h3>Create a group</h3>
-  <ol>
-    <li>Open <a href="#ad/groups">Groups</a> and select <b>New</b>, or select <b>New group</b> from its arrow.</li>
-    <li>Enter a name, and select the OU, the group scope (Global is typical) and the group type (Security for permissions, Distribution for email only).</li>
-    <li>Select <b>Create group</b>.</li>
-  </ol>
-  <h3>Add or remove members</h3>
-  <ol>
-    <li>Select the group. Its panel lists its members under Members.</li>
-    <li>Select <b>Add members</b>, tick the users, groups or computers to add, then select <b>Add members</b> again to confirm.</li>
-    <li>To remove a member, select the cross beside it.</li>
-  </ol>
-  <p>You can also change a user's group memberships from their panel in <a href="#ad/users">Users</a>.</p>
-  <p class="tip"><a href="#ad/groups/empty">Empty groups</a> lists groups with no members, for cleanup.</p>
-</article>
-
-<article data-key="dir-computers" data-group="Active Directory" data-title="Computers in the domain">
-  <p><a href="#ad/computers">Computers</a> lists every computer account in the domain, including servers and workstations.</p>
-  <ol>
-    <li>Open <a href="#ad/computers/stale">Inactive (90+ days)</a> to find computers that have not signed in to the domain recently.</li>
-    <li>Select one, then select <b>Actions</b> &gt; <b>Account</b> &gt; <b>Disable account</b>. Domain users cannot sign in to the computer until the account is enabled again.</li>
-    <li>If the computer is permanently retired, <b>Delete</b> it. To use it again, it must rejoin the domain.</li>
-  </ol>
-  <p class="tip">Domain controllers are listed but cannot be changed here.</p>
-</article>
-
-<article data-key="dir-views" data-group="Active Directory" data-title="Views and export">
-  <p>Each Active Directory page has views on the left, with the number of objects in each. Empty views are hidden, so the list shows what needs attention.</p>
-  <ul>
-    <li><b>Users:</b> Locked out, Expired passwords, Expiring passwords (within 14 days), Inactive (90+ days), Privileged accounts, Password never expires, Never signed in, and more.</li>
-    <li><b>Groups:</b> Security, Distribution, Privileged, Empty groups.</li>
-    <li><b>Computers:</b> Servers, Workstations, Inactive (90+ days), Disabled.</li>
-  </ul>
-  <p>Search, at the top of the views, filters the list. <b>Export</b> saves the current list as a CSV file for Excel.</p>
-</article>
-
-
-<article data-key="dir-domain" data-group="Active Directory" data-title="Domain health">
-  <p><a href="#ad/domain">Domain health</a> has its own entry in the navigation pane, under Directory. It checks the domain's configuration and objects against Microsoft, PingCastle and Defender for Identity recommendations. The checks are grouped into areas: passwords and lockout, privileged accounts, Kerberos and delegation, stale objects, domain and forest, domain controllers, certificates (AD CS), trusts and DNS. All data is read over LDAP with the <span data-app>Rabbid Lab</span> service account, so nothing is installed on the domain controllers.</p>
-  <ol>
-    <li>Open <a href="#ad/domain/off">Failed</a> first. These checks need fixing.</li>
-    <li>Select a check to open it in the panel on the right. It shows the current value, the recommended value and why it matters, and the affected objects (accounts, computers, groups, templates, trusts or zones).</li>
-    <li>Select the arrow on an affected object to open it on its own page.</li>
-    <li>Where a fix button is available (Require a password, Disable, Mark as sensitive and others), tick the objects to change and select the button. Disabling asks for confirmation. The check runs again afterwards.</li>
-    <li><b>Recommended action</b> describes the manual steps for the other checks.</li>
-    <li>Under <b>Change setting</b>, enter the new value, sign in as a domain admin (the credentials are used once and are not stored) and select Save. Password and lockout settings are saved in the Default Domain Policy, as Group Policy Management does, and applied to the domain immediately. The machine account quota, Guest and the tombstone lifetime are set in Active Directory itself (the tombstone lifetime requires an Enterprise Admin).</li>
-  </ol>
-  <p class="tip">"Unknown" means the <span data-app>Rabbid Lab</span> service account does not have permission to read that check, which is normal for fine-grained password policies. "Info" is not a problem, only information. The Source column (add it with Choose columns) shows which PingCastle rule or guidance each check is based on.</p>
-</article>
-
-<article data-key="dir-audit" data-group="Active Directory" data-title="AD audit">
-  <p><a href="#ad/audit">AD audit</a> lists changes made in Active Directory in the last 30 days, from any tool: <span data-app>Rabbid Lab</span>, Active Directory Users and Computers or PowerShell. Sign-ins and system maintenance are excluded, and so are computers changing their own passwords.</p>
-  <ol>
-    <li>Select a view: Last 24 hours, Created, Deleted, Users and others.</li>
-    <li>Select a change to see which attributes changed.</li>
-  </ol>
-  <p>For changes made in <span data-app>Rabbid Lab</span>, it shows who made the change. For changes made elsewhere, check the Security logs on the domain controllers.</p>
-</article>
-
-<article data-key="dir-recycle" data-group="Active Directory" data-title="Recycle Bin: restore deleted objects">
-  <p>With the AD Recycle Bin enabled, a deleted user, group, computer or OU can be restored with its attributes and group memberships for 180 days (by default).</p>
-  <h3>Enable the Recycle Bin (once)</h3>
-  <ol>
-    <li>Open <a href="#ad/recycle">Recycle Bin</a>. If the Recycle Bin is not enabled, select <b>Enable</b>.</li>
-    <li>Sign in with an Enterprise Admin account. These credentials are used once and are not stored.</li>
-  </ol>
-  <p class="tip">The Recycle Bin applies to the whole forest and cannot be disabled after it is enabled. This is how Active Directory works.</p>
-  <h3>Restore an object</h3>
-  <ol>
-    <li>Find it in <a href="#ad/recycle">Recycle Bin</a> and select it.</li>
-    <li>Select <b>Restore</b>. The object is restored to its last known location.</li>
-  </ol>
-  <p>Reading Deleted Objects and restoring objects require permissions that only Domain Admins have by default. If the <span data-app>Rabbid Lab</span> service account does not have them, the page says so.</p>
-</article>
-
-<article data-key="org" data-group="Active Directory" data-title="Org chart">
-  <p>The <a href="#org">Org chart</a> shows reporting lines based on each user's <b>Manager</b> attribute in Active Directory. Each person is a building, managers are the tall buildings with their initials on a sign, and each manager's team stands on a platform below them.</p>
-  <ul>
-    <li>Drag to move the chart, scroll to zoom, and select <b>Fit</b> to show the whole chart. <b>Expand all</b> and <b>Collapse all</b> open and close every team; the pill under a manager opens or closes that team.</li>
-    <li>Select a person to highlight their reporting line to the top and open them in the side panel, with their manager and direct reports. <b>Show only this reporting line</b> shows only that line, and <b>Whole organization</b> returns to the full chart.</li>
-    <li><b>Find a person</b>, at the top left, searches by name, username, title or department. Select a result to go to that person.</li>
-    <li><b>By department</b> places people on a platform for each department. It works without managers set.</li>
-    <li>The download button saves the chart as a <b>PNG image</b> or an <b>SVG image</b>.</li>
-  </ul>
-  <p>If no users have a manager set, the chart shows users by department. To show <b>Reporting lines</b>, set Manager on the Organization tab in Active Directory Users and Computers.</p>
-</article>
-
-<article data-key="attrs" data-group="Active Directory" data-title="Attribute browser">
-  <p>The <a href="#attrs">Attribute browser</a> shows the whole domain as a tree, and every attribute of the selected object.</p>
-  <ol>
-    <li>Type in the search box above the tree to find any user, group, computer or OU by name, anywhere in the domain. Select a result to open it; the results stay until you clear the box.</li>
-    <li>Select an OU or container to open it, and select the path at the top to go back up.</li>
-    <li>Select a user, group or computer to view its attributes. SIDs, GUIDs, dates and flags are shown in readable form.</li>
-    <li>Type in <b>Find an attribute or value</b> to filter the list. <b>Hide empty</b> shows only attributes with a value; set it to off to see every attribute the object can have.</li>
-    <li>Select <b>…</b> on an attribute, or right-click it, to copy it, or to select <b>Edit…</b> or <b>Clear value</b>, as in ADSI Edit. Editing requires the <b>Edit attributes</b> permission and works only within the service account's scope. Every change is recorded in the Activity log.</li>
-    <li>The buttons at the top copy the object's distinguished name and export its attributes to a CSV file.</li>
-  </ol>
-  <p class="tip">Passwords, LAPS passwords and BitLocker recovery keys are never shown.</p>
-</article>
-
 <article data-key="gpo" data-group="Group Policy" data-title="Manage GPOs">
   <p><a href="#gpo">Group Policy</a> lists every GPO in the domain: its status, where it is linked, its WMI filter and when it was last modified. The views under Group Policy Objects list GPOs that are Not linked, have Settings disabled, or were Modified this week.</p>
   <ol>
@@ -547,7 +627,7 @@
     <li>On <b>Delegation</b>, type a group, user or computer in <b>Add a group, user or computer</b> to add it to security filtering, so that the GPO applies to it. The cross removes it from security filtering; it keeps read access to the GPO, so computers keep working.</li>
     <li>Tick GPOs in the list to link, back up, run gpupdate on or delete several at once.</li>
   </ol>
-  <p class="tip">Changes are made as the AD service account. When the service account does not have permission, you are asked for domain admin credentials. These credentials are kept in the browser tab for 15 minutes, then cleared, and are never stored on the server. Settings, delegation, new GPOs, copies, deletions and backups require Group Policy Management on the server: <code>Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0</code> on Windows 10 or 11, <code>Install-WindowsFeature GPMC</code> on Windows Server.</p>
+  <p class="tip">Changes are made as the AD service account. When the service account does not have permission, you are asked for domain admin credentials. These credentials are used for that change only and are never stored. Settings, delegation, new GPOs, copies, deletions and backups require Group Policy Management on the server: <code>Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0</code> on Windows 10 or 11, <code>Install-WindowsFeature GPMC</code> on Windows Server.</p>
 </article>
 
 <article data-key="gpo-links" data-group="Group Policy" data-title="Link GPOs and set link order">
@@ -588,6 +668,7 @@
   </ul>
   <p class="tip">Requires client 1.1.211 or later.</p>
 </article>
+
 <article data-key="cloud-connect" data-group="Microsoft cloud" data-title="Connect Microsoft cloud">
   <p>Entra ID, Exchange, Microsoft 365 and Azure all use one connection to your Microsoft 365 tenant. Someone with the <b>Connect Microsoft cloud</b> permission connects it once, for everyone. Rabbid Lab only reads: it asks Microsoft for nothing that changes your tenant.</p>
   <p><b>Connect</b>, in a browser on the server itself:</p>
@@ -657,8 +738,8 @@
   <ul>
     <li><b>Offline:</b> the computer is off, or cannot reach the server.</li>
     <li><b>Client out of date:</b> a newer client was stopped, or did not install on this computer. A computer that is only waiting its turn for a new client is not listed.</li>
-    <li><b>Client not ready:</b> the client was just started or updated. Wait a minute.</li>
-    <li><b>Account changes disabled by Group Policy:</b> Allow account changes is set to Disabled for that computer.</li>
+    <li><b>The client is starting:</b> it was just started or updated. Wait a minute.</li>
+    <li><b>Group Policy:</b> <b>Allow account changes</b> is set to Disabled for that computer.</li>
   </ul>
 </article>
 
@@ -671,7 +752,7 @@
   </ul>
   <h3>Tiers</h3>
   <p>A role can be changed only by someone in a higher tier. The same goes for giving the role to someone, and for resetting the passwords and MFA of the people who have it. Someone with a tier 1 role can change and give tier 2 roles, if their permissions allow it, but not other tier 1 roles.</p>
-  <p>Which computers a role works on is not decided by its tier. It is the role's level in each group of computers, set under Device access on the role. See Groups under Devices.</p>
+  <p>Which computers a role works on is not decided by its tier. It is the role's level in each group of computers, set under Device access on the role. See <a href="#wiki/device-groups">Computer groups and access to them</a>.</p>
   <p>Tiers also apply in Active Directory. No one can reset the password of, or otherwise change, an account that has a role in their own tier or higher, or change a group that gives such a role. This prevents a help desk role from taking over an admin account.</p>
   <h3>Create a role</h3>
   <ol>

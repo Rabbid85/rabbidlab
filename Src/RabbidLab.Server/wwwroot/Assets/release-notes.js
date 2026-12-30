@@ -1,5 +1,10 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.670', [
+    'The wiki has been checked line by line against the app and corrected. It now covers the setup code for the first sign-in, HTTPS in Docker, how AD audit reads who made each change, and the menu as it is today.',
+    'Wiki: device groups, device policies and working on a computer live have articles of their own.',
+    'Devices, Drives: messages about Free up space, Check for errors and Eject now name the right tab, Run history.',
+  ]],
   ['1.1.669', [
     'Find a setting finds every phrase on the Settings pages. Before, a few were missed.',
     'The page everything sits in is rewritten to our code rules. It looks and works as before.',
@@ -2606,6 +2611,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.670': ['2026-12-30', 'update', 'The wiki matches the app again', 'wiki-checked.jpg'],
   '1.1.669': ['2026-12-30', 'fix', 'Settings search', 'settings-search-1-1-669.jpg'],
   '1.1.668': ['2026-12-29', 'fix', 'Console', 'console-1-1-668.jpg'],
   '1.1.667': ['2026-12-29', 'fix', 'Windows client', 'client-1-1-667.jpg'],

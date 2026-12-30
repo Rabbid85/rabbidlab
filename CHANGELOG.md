@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.670 (2026-12-30)
+
+- The wiki has been checked line by line against the app and corrected. It now covers the setup code for the first sign-in, HTTPS in Docker, how AD audit reads who made each change, and the menu as it is today.
+- Wiki: device groups, device policies and working on a computer live have articles of their own.
+- Devices, Drives: messages about Free up space, Check for errors and Eject now name the right tab, Run history.
+
 ## 1.1.669 (2026-12-30)
 
 - Find a setting finds every phrase on the Settings pages. Before, a few were missed.
