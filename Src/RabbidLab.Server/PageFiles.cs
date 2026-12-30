@@ -84,5 +84,5 @@ public static partial class PageFiles
         return Hash(SHA256.HashData(stream));
     });
 
-    private static string Hash(byte[] bytes) => Convert.ToHexString(bytes)[..16];
+    internal static string Hash(byte[] bytes) => Convert.ToHexString(bytes)[..16];
 }

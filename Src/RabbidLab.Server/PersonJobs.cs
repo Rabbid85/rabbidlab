@@ -1,4 +1,3 @@
-using System.Text.Json;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
@@ -22,15 +21,12 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    public static T Copy<T>(T value) =>
-        JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, JsonStyle.Compact), JsonStyle.Compact)!;
-
     /// <summary>always a copy, the file itself stays in memory</summary>
     public T Read<T>(Func<PeopleFile, T> read)
     {
         lock (File.Gate)
         {
-            return Copy(read(File.Read()));
+            return JsonStyle.Copy(read(File.Read()));
         }
     }
 
@@ -180,7 +176,7 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
             }
 
             File.Save(file);
-            return (Copy(saved), null);
+            return (JsonStyle.Copy(saved), null);
         }
     }
 

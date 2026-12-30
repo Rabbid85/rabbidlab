@@ -41,7 +41,7 @@ public static class MfaApi
     }
 
     private static int CountAdmins(Mfa mfa, Roles roles) =>
-        roles.Snapshot().People.Count(person => mfa.Since(person.Source, person.Username) is not null && roles.IsAdmin(UserOf(person)));
+        roles.Snapshot().People.Count(person => mfa.Since(person.Source, person.Username) is not null && roles.IsAdmin(Who.Of(person)));
 
     // only while it's off, or a new app would take the old one's place without a code from it
     private static IResult Begin(HttpContext context, Mfa mfa)
@@ -136,7 +136,7 @@ public static class MfaApi
 
         // together with their password that would be somebody's way up
         var above = roles.Outranking(me).Select(role => role.Id).ToHashSet();
-        if (roles.Of(UserOf(person)).FirstOrDefault(role => above.Contains(role.Id)) is { } higher)
+        if (roles.Of(Who.Of(person)).FirstOrDefault(role => above.Contains(role.Id)) is { } higher)
         {
             return Access.Forbidden(
                 $"{person.Username} has the {higher.Name} role. Only someone in a higher tier than {higher.Name} can reset their MFA.");
@@ -160,6 +160,4 @@ public static class MfaApi
     // a reset that ran out can be given again
     private static bool HasOrHad(Mfa mfa, Person person) =>
         mfa.Since(person.Source, person.Username) is not null || mfa.ResetWaiting(person.Source, person.Username);
-
-    private static Who UserOf(Person person) => new(person.Source, person.Username, person.Domain, person.Groups);
 }

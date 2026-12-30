@@ -9,7 +9,6 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     public const string Script = "script";
     public const string Restart = "restart";
     public const string Updates = "updates";
-    public const string Workflow = "workflow";
     public const string Printer = "printer";
     public const string Check = "check";
     public const string Lock = "lock";

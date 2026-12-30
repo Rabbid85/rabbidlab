@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
@@ -45,7 +44,7 @@ public sealed partial class Images
         lock (file.Gate)
         {
             var saved = file.Read();
-            EndLost(saved, c => c.Client == computer.Id || SameName(c.Name, name));
+            EndLost(saved, c => c.Client == computer.Id || PlainText.IsSame(c.Name, name));
             if (BadName(saved, name) is { } problem)
             {
                 return (null, null, problem);
@@ -68,7 +67,7 @@ public sealed partial class Images
                 By = by,
                 Started = Now,
                 Heard = Now,
-                TokenHash = HashOf(token),
+                TokenHash = SecretText.Hash(token),
                 File = Path.Combine(FolderIn(saved), FileNameFor(name, id)),
             };
             saved.Captures.RemoveAll(c => c.Client == computer.Id && c.State == Failed);
@@ -149,7 +148,7 @@ public sealed partial class Images
             return null;
         }
 
-        var hash = HashOf(token);
+        var hash = SecretText.Hash(token);
         lock (file.Gate)
         {
             return file.Read().Captures.FirstOrDefault(c => IsOpen(c) && SecretText.Same(c.TokenHash, hash));
@@ -273,8 +272,6 @@ public sealed partial class Images
         }
         return null;
     }
-
-    private static string HashOf(string token) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
 
     [GeneratedRegex("[^A-Za-z0-9]+")]
     private static partial Regex NotPlain();

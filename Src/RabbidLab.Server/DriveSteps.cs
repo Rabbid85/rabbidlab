@@ -75,11 +75,11 @@ public static class DriveSteps
 
         lines.Add("$freed = ((Get-PSDrive $drive.TrimEnd(':')).Free - $before) / 1GB");
         lines.Add("'Freed {0:N1} GB on {1}.' -f [Math]::Max(0, $freed), $drive");
-        return Step($"Free up space on {drive}", 30, string.Join("\n", lines));
+        return DeviceActions.PowerShellStep($"Free up space on {drive}", 30, string.Join("\n", lines));
     }
 
     /// <summary>only looks, people can keep using the drive</summary>
-    public static JobStep Check(string drive) => Step($"Check {drive} for errors", 60, $$"""
+    public static JobStep Check(string drive) => DeviceActions.PowerShellStep($"Check {drive} for errors", 60, $$"""
         $result = Repair-Volume -DriveLetter '{{drive[0]}}' -Scan -ErrorAction Stop
         if ("$result" -eq 'NoErrorsFound') {
             'No errors were found on {{drive}}.'
@@ -90,7 +90,7 @@ public static class DriveSteps
         """);
 
     /// <summary>same as Safely Remove</summary>
-    public static JobStep Eject(string drive) => Step($"Eject {drive}", 2, $$"""
+    public static JobStep Eject(string drive) => DeviceActions.PowerShellStep($"Eject {drive}", 2, $$"""
         $volume = Get-CimInstance Win32_Volume -Filter "DriveLetter='{{drive}}'"
         if (-not $volume) {
             '{{drive}} is not on this computer now.'
@@ -103,12 +103,4 @@ public static class DriveSteps
         }
         '{{drive}} was ejected. It can be taken out.'
         """);
-
-    private static JobStep Step(string title, int minutes, string script) => new()
-    {
-        Title = title,
-        Language = DeviceScripts.PowerShell,
-        Minutes = minutes,
-        Text = DeviceScripts.Clean(script),
-    };
 }

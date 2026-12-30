@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Lextm.SharpSnmpLib;
-using Lextm.SharpSnmpLib.Messaging;
 using SnmpTimeout = Lextm.SharpSnmpLib.Messaging.TimeoutException;
 
 namespace RabbidLab.Server;

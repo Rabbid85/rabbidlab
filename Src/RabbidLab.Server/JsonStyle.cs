@@ -10,4 +10,7 @@ public static class JsonStyle
 
     /// <summary>for files somebody might open in notepad</summary>
     public static readonly JsonSerializerOptions Indented = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    /// <summary>a copy all the way down, so nobody changes the one a file keeps in memory</summary>
+    public static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, Compact), Compact)!;
 }

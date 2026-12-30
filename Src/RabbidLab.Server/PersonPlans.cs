@@ -58,7 +58,7 @@ public sealed class PersonPlans(PersonJobs store, TimeProvider clock)
             file.Plans.Add(plan);
             RememberPlaces(file, plan);
         }
-        return PersonJobs.Copy(plans);
+        return JsonStyle.Copy(plans);
     });
 
     /// <summary>what already ran stays. False when a job of it started in the meantime</summary>
@@ -89,7 +89,7 @@ public sealed class PersonPlans(PersonJobs store, TimeProvider clock)
         }
 
         stage.Resolved = by;
-        return PersonJobs.Copy(stage);
+        return JsonStyle.Copy(stage);
     });
 
     /// <summary>nothing can be running right after a start, those got cut off</summary>
@@ -119,7 +119,7 @@ public sealed class PersonPlans(PersonJobs store, TimeProvider clock)
     {
         if (file.Plans.Find(saved => saved.Id == plan.Id) is { } saved)
         {
-            saved.Stages = [.. saved.Stages.Select(old => old.N == stage.N ? PersonJobs.Copy(stage) : old)];
+            saved.Stages = [.. saved.Stages.Select(old => old.N == stage.N ? JsonStyle.Copy(stage) : old)];
             saved.User = plan.User;
             saved.Name = plan.Name;
             saved.Dn = plan.Dn;

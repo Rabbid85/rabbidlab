@@ -132,7 +132,7 @@ public static class PeopleRunsApi
                 Values = new(values),
                 Day = start,
                 By = by,
-                Stages = PersonJobs.Copy(stages),
+                Stages = JsonStyle.Copy(stages),
             };
 
             List<PersonPlan> wanted;

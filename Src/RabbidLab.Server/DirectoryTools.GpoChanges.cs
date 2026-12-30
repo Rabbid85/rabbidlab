@@ -60,7 +60,7 @@ public sealed partial class DirectoryTools
             async (ldap, _) =>
             {
                 var place = await FindGpoPlace(ldap, target, stop);
-                if (IsSameDn(place.Dn, ldap.BaseDn))
+                if (PlainText.IsSame(place.Dn, ldap.BaseDn))
                 {
                     throw new ToolProblem("Inheritance cannot be blocked at the domain level.");
                 }
@@ -138,7 +138,7 @@ public sealed partial class DirectoryTools
     {
         var filter = $"(&(objectClass=groupPolicyContainer)(displayName={Ldap.EscapeFilter(name)}))";
         var sameName = await ldap.Find(Policies(ldap.BaseDn), filter, true, ["cn"], 2, stop);
-        if (sameName.Any(row => !IsSameDn(row.Dn, except)))
+        if (sameName.Any(row => !PlainText.IsSame(row.Dn, except)))
         {
             throw new ToolProblem($"A GPO named {name} already exists.");
         }

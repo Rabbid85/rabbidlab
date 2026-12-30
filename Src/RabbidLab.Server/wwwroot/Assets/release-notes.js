@@ -1,5 +1,10 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.671', [
+    'Jobs: a job set for a time between 2:00 and 3:00 AM now runs on the night the clocks go forward. Before, a job set to run once at that time never ran.',
+    'Jobs: a monthly job with a day such as 05, saved through the API, is refused. Before, it was saved and never ran.',
+    'Docker: the image can be built again, and the Docker download has the license, the changelog and the script that removes the client.',
+  ]],
   ['1.1.670', [
     'The wiki has been checked line by line against the app and corrected. It now covers the setup code for the first sign-in, HTTPS in Docker, how AD audit reads who made each change, and the menu as it is today.',
     'Wiki: device groups, device policies and working on a computer live have articles of their own.',
@@ -2611,6 +2616,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.671': ['2026-12-30', 'fix', 'Jobs run on the night the clocks change', 'job-schedule.jpg'],
   '1.1.670': ['2026-12-30', 'update', 'The wiki matches the app again', 'wiki-checked.jpg'],
   '1.1.669': ['2026-12-30', 'fix', 'Settings search', 'settings-search-1-1-669.jpg'],
   '1.1.668': ['2026-12-29', 'fix', 'Console', 'console-1-1-668.jpg'],

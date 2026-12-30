@@ -1,6 +1,5 @@
 using System.Diagnostics.Eventing.Reader;
 using System.Runtime.Versioning;
-using System.Security;
 
 namespace RabbidLab.Server;
 
@@ -52,7 +51,7 @@ public sealed class WindowsSecurityLog : ISecurityLog
 
     private static List<string> ReadEvents(AuditLogin login, LogQuestion question, CancellationToken stop)
     {
-        using var password = ToSecure(login.Password);
+        using var password = SecretText.Secure(login.Password);
         using var session = new EventLogSession(
             question.Host,
             login.Domain,
@@ -75,17 +74,6 @@ public sealed class WindowsSecurityLog : ISecurityLog
         }
 
         return events;
-    }
-
-    private static SecureString ToSecure(string password)
-    {
-        var secure = new SecureString();
-        foreach (var letter in password)
-        {
-            secure.AppendChar(letter);
-        }
-
-        return secure;
     }
 }
 

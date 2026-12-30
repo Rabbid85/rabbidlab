@@ -1,5 +1,3 @@
-using RabbidLab.Shared;
-
 namespace RabbidLab.Server;
 
 /// <summary>clients sign in on every request with Authorization: RabbidLab-Client id:secret</summary>

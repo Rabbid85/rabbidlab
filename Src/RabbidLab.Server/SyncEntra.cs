@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -70,14 +69,8 @@ public static partial class SyncEntra
         }
 
         return answer.IsTrue("ok")
-            ? new Said(true, null, ToTime(answer.Text("next")), CountSent(answer))
+            ? new Said(true, null, ServerTime.ReadUtc(answer.Text("next")), CountSent(answer))
             : new Said(false, ToProblem(answer.Text("error") ?? ""));
-    }
-
-    private static DateTime? ToTime(string? text)
-    {
-        const DateTimeStyles utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
-        return DateTime.TryParse(text, CultureInfo.InvariantCulture, utc, out var time) ? time : null;
     }
 
     private static int? CountSent(JsonElement answer) =>

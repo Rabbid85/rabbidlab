@@ -21,7 +21,5 @@ public static class AppJson
         };
     }
 
-    public static bool IsTrue(this JsonElement element, string name) => element.At(name) is { ValueKind: JsonValueKind.True };
-
     public static string FirstOf(params string[] texts) => Array.Find(texts, text => text.Length > 0) ?? "";
 }

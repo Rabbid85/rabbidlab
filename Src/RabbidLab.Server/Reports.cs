@@ -272,7 +272,7 @@ public sealed class Reports(DataFolder folder, ActivityLog activity, Channels ch
             entries.Count,
             [.. sentTo, .. failed.Select(channel => channel.Name)],
             ids,
-            Outcome(sentTo.Count, failed.Count),
+            Alerts.Outcome(sentTo.Count, failed.Count),
             failed.Count == 0 ? null : string.Join(" · ", failed.Select(channel => $"{channel.Name}: {channel.Why}")),
             period.IsTest,
             sender.By);
@@ -309,15 +309,6 @@ public sealed class Reports(DataFolder folder, ActivityLog activity, Channels ch
 
     private void Log(ReportSender sender, string title, string result, string detail) =>
         activity.Record(sender.By, sender.Address, "admin", "report.send", title, result, detail);
-
-    private static string Outcome(int sent, int failed)
-    {
-        if (failed == 0)
-        {
-            return "sent";
-        }
-        return sent == 0 ? "failed" : "partial";
-    }
 
     private void Keep(ReportSent report)
     {

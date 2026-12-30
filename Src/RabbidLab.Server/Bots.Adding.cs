@@ -65,7 +65,7 @@ public sealed partial class Bots
         }
 
         await Connect(bot.Id, stop);
-        return Copy(bot);
+        return JsonStyle.Copy(bot);
     }
 
     // only events this platform has, in channels the bot can post in

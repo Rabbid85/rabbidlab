@@ -12,7 +12,7 @@ public interface IUpdateHost
     /// <summary>the version that runs now</summary>
     string Version { get; }
 
-    /// <summary>the data folder, the engine keeps an Updates folder and version.txt in it</summary>
+    /// <summary>the data folder, the engine keeps an Updates folder in it</summary>
     string Folder { get; }
 
     /// <summary>true as a Windows service, false in Docker</summary>

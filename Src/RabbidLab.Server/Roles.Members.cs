@@ -98,7 +98,7 @@ public sealed partial class Roles
     });
 
     private static Member? MemberOf(Role role, string? kind, string? name) =>
-        role.Members.Find(member => member.Kind == kind && Same(member.Name, name));
+        role.Members.Find(member => member.Kind == kind && PlainText.IsSame(member.Name, name));
 
     // someone with a scope of their own has to name OUs inside it
     private string? SetTerms(RolesFile file, Role role, Member member, MemberForm form, Who by)

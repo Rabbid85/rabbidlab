@@ -1,5 +1,4 @@
 using System.Net;
-using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 

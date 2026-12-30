@@ -18,6 +18,9 @@ public static class PlainText
     /// <summary>null when there's nothing in it</summary>
     public static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    /// <summary>the same but for capital letters</summary>
+    public static bool IsSame(string? one, string? other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>a list from a form without its empty entries</summary>
     public static List<string> Filled(List<string>? texts) => [.. (texts ?? []).Where(text => !string.IsNullOrWhiteSpace(text))];
 

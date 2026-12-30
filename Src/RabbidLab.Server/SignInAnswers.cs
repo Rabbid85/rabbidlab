@@ -20,12 +20,9 @@ internal static class SignInAnswers
             statusCode: StatusCodes.Status429TooManyRequests);
 
     public static IResult TooMany() =>
-        Results.Json(
-            new { error = "Too many incorrect passwords from this computer. Wait a few minutes, then try again." },
-            statusCode: StatusCodes.Status429TooManyRequests);
+        Access.TooMany("Too many incorrect passwords from this computer. Wait a few minutes, then try again.");
 
-    public static IResult TooManyCodes() =>
-        Results.Json(new { error = MfaApi.TooMany }, statusCode: StatusCodes.Status429TooManyRequests);
+    public static IResult TooManyCodes() => Access.TooMany(MfaApi.TooMany);
 
     public static IResult NoRole() =>
         Access.Forbidden($"Your account is not assigned to a role in {Product.Title}. Ask an administrator to add you to a role.");

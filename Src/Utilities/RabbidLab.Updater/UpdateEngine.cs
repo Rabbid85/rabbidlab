@@ -50,9 +50,6 @@ public sealed partial class UpdateEngine(
     /// <summary>somebody chose Install now, it didn't start by itself</summary>
     public bool Chosen { get; private set; }
 
-    /// <summary>the version this one replaced, only on its first run</summary>
-    public string? UpdatedFrom { get; } = UpdateFolder.ReadReplaced(host.Folder, host.Version);
-
     /// <summary>somebody signed in did something, background polling doesn't count</summary>
     public void InUse() => Interlocked.Exchange(ref lastUsed, DateTime.UtcNow.Ticks);
 

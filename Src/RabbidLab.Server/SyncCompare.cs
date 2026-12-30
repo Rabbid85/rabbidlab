@@ -177,11 +177,7 @@ public static partial class SyncCompare
 
     private static int ToNumber(string? text) => int.TryParse(text, out var number) ? number : 0;
 
-    private static DateTime ToTime(string? text)
-    {
-        const DateTimeStyles utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
-        return DateTime.TryParse(text, CultureInfo.InvariantCulture, utc, out var time) ? time : DateTime.MinValue;
-    }
+    private static DateTime ToTime(string? text) => ServerTime.ReadUtc(text) ?? DateTime.MinValue;
 
     // thousands of these come back, a real xml parser takes forever
     private static string? Tag(string xml, string tag)

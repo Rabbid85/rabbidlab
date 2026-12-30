@@ -40,12 +40,12 @@ public sealed class CompanyTokens(CompanySignIn company, CompanyHttp http, IMemo
     {
         var token = await AskForToken(setup, flow, code, stop);
         var claims = await Check(setup, flow, token, stop);
-        if (setup.Kind == CompanySignIn.Microsoft && !IsSame(claims.Text("tid"), setup.Tenant))
+        if (setup.Kind == CompanySignIn.Microsoft && !PlainText.IsSame(claims.Text("tid"), setup.Tenant))
         {
             throw new CompanyProblem("That account is from another Microsoft 365 tenant.");
         }
 
-        var isInWorkspace = IsSame(claims.Text("hd"), setup.Domain) && claims.IsTrue("email_verified");
+        var isInWorkspace = PlainText.IsSame(claims.Text("hd"), setup.Domain) && claims.IsTrue("email_verified");
         if (setup.Kind == CompanySignIn.Google && !isInWorkspace)
         {
             throw new CompanyProblem($"Only {setup.Domain} accounts can sign in here.");
@@ -132,6 +132,4 @@ public sealed class CompanyTokens(CompanySignIn company, CompanyHttp http, IMemo
 
     // a timeout is a TaskCanceledException, and a proxy's error page is no json
     private static bool IsUnreachable(Exception e) => e is HttpRequestException or TaskCanceledException or JsonException;
-
-    private static bool IsSame(string? one, string? other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 }

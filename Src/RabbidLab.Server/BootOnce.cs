@@ -10,7 +10,8 @@ internal static class BootOnce
     public static string Checks(string server) => $$"""
         $os = Get-CimInstance Win32_OperatingSystem
         if ($os.ProductType -ne 1) { Stop-Here '{{server}}' }
-        if (Get-Service 'RabbidLab*', 'Rabbid Lab*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Client' }) { Stop-Here 'Rabbid Lab itself runs on this computer.' }
+        $ours = Get-Service 'RabbidLab*', 'Rabbid Lab*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Client' }
+        if ($ours) { Stop-Here 'Rabbid Lab itself runs on this computer.' }
         if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { Stop-Here 'The boot image is for 64-bit Intel and AMD computers.' }
         $sdi = "$env:windir\Boot\DVD\EFI\boot.sdi"
         if (-not (Test-Path $sdi)) { Stop-Here 'Windows is missing the file boot.sdi.' }
@@ -18,7 +19,16 @@ internal static class BootOnce
 
     /// <summary>the hash is what makes it safe to skip the certificate check</summary>
     public const string TrustAnyServer = """
-        Add-Type 'using System.Net; public static class RlTrust { public static void Any() { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; ServicePointManager.ServerCertificateValidationCallback = (a, b, c, d) => true; } }'
+        Add-Type '
+        using System.Net;
+        public static class RlTrust
+        {
+            public static void Any()
+            {
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                ServicePointManager.ServerCertificateValidationCallback = (a, b, c, d) => true;
+            }
+        }'
         [RlTrust]::Any() # the file's hash is checked below
         """;
 
@@ -26,7 +36,12 @@ internal static class BootOnce
     public static string TryServers(BootDownload download, string what, string target) => $$"""
         $got = $false
         foreach ($server in @({{string.Join(", ", download.Servers.Select(DeviceScripts.Quote))}})) {
-            try { (New-Object System.Net.WebClient).DownloadFile("$server/api/imaging/start/{{what}}/{{download.Ticket}}", {{target}}); $got = $true; break } catch { $why = $_.Exception.Message }
+            try {
+                (New-Object System.Net.WebClient).DownloadFile("$server/api/imaging/start/{{what}}/{{download.Ticket}}", {{target}})
+                $got = $true
+                break
+            }
+            catch { $why = $_.Exception.Message }
         }
         """;
 
@@ -37,20 +52,27 @@ internal static class BootOnce
         {{TrustAnyServer}}
         {{TryServers(image, "image", "\"$folder\\boot.wim\"")}}
         if (-not $got) { throw "The boot image could not be downloaded: $why" }
-        if ((Get-FileHash "$folder\boot.wim" -Algorithm SHA256).Hash -ne '{{image.Hash}}') { throw 'The boot image did not download correctly.' }
+        $hash = (Get-FileHash "$folder\boot.wim" -Algorithm SHA256).Hash
+        if ($hash -ne '{{image.Hash}}') { throw 'The boot image did not download correctly.' }
         Copy-Item $sdi "$folder\boot.sdi"
         """;
 
     /// <summary>a boot entry for the next start only, then the restart</summary>
     public static string Restart(string folder, string say) => $$"""
-        function Invoke-Bcd { $said = & bcdedit.exe @args | Out-String; if ($LASTEXITCODE) { throw "bcdedit: $($said.Trim())" }; $said }
+        function Invoke-Bcd {
+            $said = & bcdedit.exe @args | Out-String
+            if ($LASTEXITCODE) { throw "bcdedit: $($said.Trim())" }
+            $said
+        }
         function New-Entry { [regex]::Match((Invoke-Bcd @args), '\{[0-9a-fA-F-]{36}\}').Value }
         $loader = if ((Invoke-Bcd /enum '{current}') -match 'winload\.efi') { 'winload.efi' } else { 'winload.exe' }
         $ram = New-Entry /create /d 'Rabbid Lab imaging' /device
         Invoke-Bcd /set $ram ramdisksdidevice "partition=$env:SystemDrive" | Out-Null
         Invoke-Bcd /set $ram ramdisksdipath '\{{folder}}\boot.sdi' | Out-Null
         $entry = New-Entry /create /d 'Rabbid Lab imaging' /application osloader
-        foreach ($what in 'device', 'osdevice') { Invoke-Bcd /set $entry $what "ramdisk=[$env:SystemDrive]\{{folder}}\boot.wim,$ram" | Out-Null }
+        $ramdisk = "ramdisk=[$env:SystemDrive]\{{folder}}\boot.wim,$ram"
+        Invoke-Bcd /set $entry device $ramdisk | Out-Null
+        Invoke-Bcd /set $entry osdevice $ramdisk | Out-Null
         Invoke-Bcd /set $entry path "\windows\system32\boot\$loader" | Out-Null
         Invoke-Bcd /set $entry systemroot '\windows' | Out-Null
         Invoke-Bcd /set $entry winpe yes | Out-Null

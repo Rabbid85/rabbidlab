@@ -98,22 +98,20 @@ public sealed partial record PackageSettings
 
         return (new PackageSettings
         {
-            Version = Trimmed(form.Version),
+            Version = PlainText.Trimmed(form.Version),
             Path = path,
             Framework = FrameworkOf(type, form.Framework),
-            Switches = Trimmed(form.Switches),
-            Command = Trimmed(form.Command),
+            Switches = PlainText.Trimmed(form.Switches),
+            Command = PlainText.Trimmed(form.Command),
             Detect = detect,
             TimeLimit = minutes,
             Codes = codes,
             Restart = restart,
-            Uninstall = Trimmed(form.Uninstall) ?? UsualUninstall(type, detect),
+            Uninstall = PlainText.Trimmed(form.Uninstall) ?? UsualUninstall(type, detect),
             Steps = steps,
             Files = files,
         }, null);
     }
-
-    private static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static string? OneOf(string[] known, string? typed) => known.FirstOrDefault(k => k == typed?.Trim().ToLowerInvariant());
 
@@ -208,7 +206,7 @@ public sealed partial record PackageSettings
     private static (List<string>? Files, string? Problem) CheckFiles(List<string> typed, string installer)
     {
         List<string> files = [];
-        foreach (var file in typed.Select(Trimmed).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var file in typed.Select(PlainText.Trimmed).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (BadPath(file, "file path") is { } problem)
             {
@@ -243,7 +241,7 @@ public sealed partial record PackageSettings
                     : (null, "Enter the MSI product code, such as {12345678-1234-1234-1234-123456789ABC}.");
 
             case "file":
-                return CheckFileRule(value, Trimmed(typed?.Version));
+                return CheckFileRule(value, PlainText.Trimmed(typed?.Version));
 
             case "registry":
                 return RegistryKey().IsMatch(value)

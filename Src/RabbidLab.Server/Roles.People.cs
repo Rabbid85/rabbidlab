@@ -26,7 +26,7 @@ public sealed partial class Roles
     private string? RefusesAccount(RolesFile file, string username, Who by, string what)
     {
         var above = file.Roles.Find(role =>
-            role.Members.Any(member => member.Kind == Member.Local && Same(member.Name, username) && IsActive(member))
+            role.Members.Any(member => member.Kind == Member.Local && PlainText.IsSame(member.Name, username) && IsActive(member))
             && !Manages(file, by, role));
         return above is null ? null : $"{username} has the {above.Name} role. Only someone in a higher tier than {above.Name} can {what} this account.";
     }
@@ -41,7 +41,7 @@ public sealed partial class Roles
             {
                 return refused;
             }
-            if (file.Roles[0].Members is [{ Kind: Member.Local } last] && Same(last.Name, username))
+            if (file.Roles[0].Members is [{ Kind: Member.Local } last] && PlainText.IsSame(last.Name, username))
             {
                 return $"{username} is the only member of the Administrator role. Add another member first.";
             }
@@ -52,18 +52,16 @@ public sealed partial class Roles
 
             foreach (var role in file.Roles)
             {
-                role.Members.RemoveAll(member => member.Kind == Member.Local && Same(member.Name, username));
+                role.Members.RemoveAll(member => member.Kind == Member.Local && PlainText.IsSame(member.Name, username));
             }
-            file.People.RemoveAll(person => person.Source == SignIn.Local && Same(person.Username, username));
+            file.People.RemoveAll(person => person.Source == SignIn.Local && PlainText.IsSame(person.Username, username));
             Save(file);
             return null;
         }
     }
 
     private static Person? PersonOf(RolesFile file, string source, string username) =>
-        file.People.Find(person => person.Source == source && Same(person.Username, username));
-
-    private static Who WhoIs(Person person) => new(person.Source, person.Username, person.Domain, person.Groups);
+        file.People.Find(person => person.Source == source && PlainText.IsSame(person.Username, username));
 
     /// <summary>someone signed in: keep who they are and the groups they were in</summary>
     public void Seen(Who who, string name)
@@ -91,13 +89,13 @@ public sealed partial class Roles
     }
 
     /// <summary>everyone kept here, by key (UserKeys.PersonOf)</summary>
-    public IReadOnlySet<string> Known() => Read(file => file.People.Select(person => UserKeys.PersonOf(WhoIs(person))).ToHashSet());
+    public IReadOnlySet<string> Known() => Read(file => file.People.Select(person => UserKeys.PersonOf(Who.Of(person))).ToHashSet());
 
     /// <summary>who a preview is of, from "role:hr" or "person:ad:jlee". Null when they're gone</summary>
     public Seen? Seen(string id) => Read(file => id.Split(':', 3) switch
     {
         ["role", var role] when file.Roles.Exists(r => r.Id == role) => new Seen(role, null),
-        ["person", var source, var username] when PersonOf(file, source, username) is { } person => new Seen(null, WhoIs(person)),
+        ["person", var source, var username] when PersonOf(file, source, username) is { } person => new Seen(null, Who.Of(person)),
         ["person", SignIn.Local, var username] when accounts.Find(username) is { } account => new Seen(null, new(SignIn.Local, account.Username, null, [])),
         _ => null,
     });
@@ -117,7 +115,7 @@ public sealed partial class Roles
     /// <summary>everything the asker can preview as, everyone but themselves</summary>
     public object Seeable(IEnumerable<string> localAccounts, Who asker) => Read<object>(file =>
     {
-        var signedIn = file.People.Select(person => (Who: WhoIs(person), person.Name));
+        var signedIn = file.People.Select(person => (Who: Who.Of(person), person.Name));
         var neverSignedIn = localAccounts.Where(username => PersonOf(file, SignIn.Local, username) is null)
             .Select(username => (Who: new Who(SignIn.Local, username, null, []), Name: username));
 
@@ -125,7 +123,7 @@ public sealed partial class Roles
         {
             roles = file.Roles.ConvertAll(role => new { id = $"role:{role.Id}", name = role.Name }),
             people = signedIn.Concat(neverSignedIn)
-                .Where(person => person.Who.Source != asker.Source || !Same(person.Who.Username, asker.Username))
+                .Where(person => person.Who.Source != asker.Source || !PlainText.IsSame(person.Who.Username, asker.Username))
                 .Select(person => new
                 {
                     id = $"person:{person.Who.Source}:{person.Who.Username}",

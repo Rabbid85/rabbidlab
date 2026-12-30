@@ -1,24 +1,30 @@
-# Rabbid Lab in a container: built with the .NET SDK, run on the ASP.NET runtime image (Ubuntu).
+# Rabbid Lab in a container
 #   docker build -t rabbidlab .
 #   docker run -d -p 8420:8420 -v rabbidlab:/data --name rabbidlab rabbidlab
-# Everything it keeps is in /data: mount a volume there, or it's lost when the container is replaced.
-# It serves plain HTTP, and takes no password that way from another computer: put a reverse proxy that does HTTPS in
-# front and set Proxy__Trusted to its address (README, HTTPS).
-# It builds for x64 and ARM (a Raspberry Pi): the SDK runs on the machine building it and publishes for the one asked
-# for (docker buildx build --platform linux/arm64 .), so nothing is emulated but the last step.
+# everything it keeps is in /data, without a volume there it's gone with the container.
+# It only does plain HTTP and takes no password that way from another computer, so put an HTTPS proxy in front and
+# set Proxy__Trusted to its address (README, HTTPS).
+# x64 and ARM, a Raspberry Pi too: docker buildx build --platform linux/arm64 .
 
+# the sdk runs on the machine that builds, emulating it for ARM takes forever
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
-# DEV=true builds Rabbid Lab Dev (docker-compose.dev.yml): its own name and a DEV tag, beside the release.
+# true is Rabbid Lab Dev (docker-compose.dev.yml)
 ARG DEV=false
 WORKDIR /src
-# The projects first, so their packages are restored once and kept while only the code changes: Rabbid Lab, and the
-# update engine it's built with (Src/Utilities).
+
+# only the projects first, so the packages are kept while the code changes
 COPY Src/RabbidLab.Server/RabbidLab.Server.csproj Src/RabbidLab.Server/
 COPY Src/Utilities/RabbidLab.Updater/RabbidLab.Updater.csproj Src/Utilities/RabbidLab.Updater/
 RUN dotnet restore Src/RabbidLab.Server/RabbidLab.Server.csproj -a $TARGETARCH
-COPY Src/ Src/
-RUN dotnet publish Src/RabbidLab.Server/RabbidLab.Server.csproj -c Release -a $TARGETARCH -o /app --no-restore -p:Dev=$DEV -p:DebugType=None
+
+# the server compiles a file of Setup and one of the client, write_docker_zip in Installer/release-lib.sh has the same list
+COPY Installer/Setup/DnsPlan.cs Installer/Setup/
+COPY Src/Client/RabbidLab.Client/UninstallCode.cs Src/Client/RabbidLab.Client/
+COPY Src/Utilities/ Src/Utilities/
+COPY Src/RabbidLab.Server/ Src/RabbidLab.Server/
+RUN dotnet publish Src/RabbidLab.Server/RabbidLab.Server.csproj -c Release -a $TARGETARCH -o /app \
+    --no-restore -p:Dev=$DEV -p:DebugType=None
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app

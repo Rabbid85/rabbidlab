@@ -107,29 +107,6 @@ internal sealed partial class UpdateFolder(string path)
         }
     }
 
-    /// <summary>the version this one replaced, on its first run; earlier when nothing wrote it down</summary>
-    public static string? ReadReplaced(string dataFolder, string current)
-    {
-        var file = Path.Combine(dataFolder, "version.txt");
-        string? before = null;
-        try
-        {
-            before = File.Exists(file) ? File.ReadAllText(file).Trim() : null;
-            if (before is null && new UpdateFolder(Path.Combine(dataFolder, "Updates")).ReadLastTry() == current)
-            {
-                before = "earlier";
-            }
-
-            File.WriteAllText(file, current);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // then nobody hears that it was updated
-        }
-
-        return before == current ? null : before;
-    }
-
     private string? ReadLastTry() => File.Exists(lastTry) ? File.ReadAllText(lastTry).Trim() : null;
 
     private static UpdateFile? Parse(string file)

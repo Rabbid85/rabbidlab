@@ -120,20 +120,20 @@ public static partial class ChannelCards
         {
             new { type = "image", image_url = Banner(card.Banner), alt_text = card.Title },
             new { type = "header", text = new { type = "plain_text", text = Cut(card.Title, 150) } },
-            new { type = "section", text = SlackText(Slack(card.LineWithTime()), 2900) },
+            new { type = "section", text = SlackText(SlackLine.Escape(card.LineWithTime()), 2900) },
         };
         if (HasSections(card))
         {
             blocks.Add(new { type = "divider" });
-            blocks.Add(new { type = "section", text = SlackText(Slack(MarkedSections(card, "*", "• ")), 2900) });
+            blocks.Add(new { type = "section", text = SlackText(SlackLine.Escape(MarkedSections(card, "*", "• ")), 2900) });
         }
-        blocks.Add(new { type = "context", elements = new[] { SlackText(Slack(card.Footer), 300) } });
+        blocks.Add(new { type = "context", elements = new[] { SlackText(SlackLine.Escape(card.Footer), 300) } });
         return new { text = card.Title, blocks };
     }
 
     private static object SlackFacts(MailNote note)
     {
-        var fields = FactsOf(note).Take(10).Select(fact => SlackText($"*{Slack(fact.Label)}*\n{Slack(fact.Value)}", 2000));
+        var fields = FactsOf(note).Take(10).Select(fact => SlackText($"*{SlackLine.Escape(fact.Label)}*\n{SlackLine.Escape(fact.Value)}", 2000));
         return new
         {
             text = note.Subject,
@@ -268,9 +268,6 @@ public static partial class ChannelCards
     }
 
     private static string Bullets(IEnumerable<string> items, string bullet) => string.Join("\n", items.Select(item => bullet + item));
-
-    // slack turns <!here> into a ping
-    private static string Slack(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
     // DB_01_OLD would come out in italics
     private static string Plain(string text) => Formatting().Replace(text, @"\$1");

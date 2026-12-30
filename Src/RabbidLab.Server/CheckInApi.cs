@@ -31,9 +31,7 @@ public static class CheckInApi
     {
         if (!limiter.Take(ActivityLog.Address(context)))
         {
-            return Results.Json(
-                new { error = "Too many requests from this address. Wait a few minutes and try again." },
-                statusCode: StatusCodes.Status429TooManyRequests);
+            return Access.TooMany("Too many requests from this address. Wait a few minutes and try again.");
         }
 
         var nonce = form.Nonce?.Trim() ?? "";

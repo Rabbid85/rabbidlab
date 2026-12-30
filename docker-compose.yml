@@ -1,8 +1,10 @@
-# Rabbid Lab with Docker Compose:  docker compose up -d
-# The container serves plain HTTP on 8420, and Rabbid Lab won't take a password over plain HTTP from another computer.
-# Put a reverse proxy that does HTTPS in front of it (Caddy, nginx, Traefik) and list it in Proxy__Trusted below, then
-# open the proxy's https:// address.
-# The first time, the page asks for a setup code:  docker logs rabbidlab  (or docker exec rabbidlab dotnet RabbidLab.Server.dll --setup-code)
+# Rabbid Lab with Docker Compose: docker compose up -d
+#
+# The container only does plain HTTP, and Rabbid Lab takes no password over that. Put a proxy that does HTTPS in front
+# (Caddy, nginx, Traefik), list it in Proxy__Trusted below and open the proxy's https:// address.
+#
+# The first time, the page asks for a setup code. It's in docker logs rabbidlab, or ask for it:
+#   docker exec rabbidlab dotnet RabbidLab.Server.dll --setup-code
 services:
   rabbidlab:
     build: .
@@ -12,13 +14,13 @@ services:
     ports:
       - "8420:8420"
     volumes:
-      # Everything Rabbid Lab keeps: settings, the activity log, downloaded updates. Back this up.
+      # everything Rabbid Lab keeps, back this up
       - rabbidlab:/data
     environment:
       - TZ=America/New_York
-      # The reverse proxy's address or network: only its X-Forwarded-Proto is believed.
+      # address or network of the proxy, X-Forwarded-Proto is only believed from there
       # - Proxy__Trusted=172.16.0.0/12
-      # Sign-in over plain HTTP from other computers, passwords unencrypted. Only on a network you trust completely.
+      # signing in without HTTPS, passwords go over the network as they are. Only where you trust everything on it
       # - AllowPlainHttp=true
 
 volumes:

@@ -177,7 +177,7 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
     private static string? BadSetup(ImagingFile saved, ImagingSetupForm form)
     {
         var name = form.Name!.Trim();
-        if (saved.Setups.Any(s => s.Id != form.Id && SameName(s.Name, name)))
+        if (saved.Setups.Any(s => s.Id != form.Id && PlainText.IsSame(s.Name, name)))
         {
             return $"A setup named {name} already exists.";
         }
@@ -205,7 +205,7 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
             return "Two of its blocks have the same name.";
         }
 
-        var taken = blocks.FirstOrDefault(block => saved.Blocks.Any(b => b.Id != block.Id && SameName(b.Name, block.Name!.Trim())));
+        var taken = blocks.FirstOrDefault(block => saved.Blocks.Any(b => b.Id != block.Id && PlainText.IsSame(b.Name, block.Name!.Trim())));
         if (taken is not null)
         {
             return $"Another block is named {taken.Name!.Trim()}.";
@@ -216,8 +216,6 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
     }
 
     private static bool HasId(ImagingBlockForm block) => !string.IsNullOrEmpty(block.Id);
-
-    private static bool SameName(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>its blocks stay, other setups may use them</summary>
     public Setup? Delete(string id)

@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 
 namespace RabbidLab.Server;
 
@@ -206,7 +205,7 @@ public sealed partial class Clients
         client.Address = joining.Address;
         client.LastSeen = Now;
         client.Fresh = true;
-        client.SecretHash = Hash(secret);
+        client.SecretHash = SecretText.Hash(secret);
         NewCode(client);
         return secret;
     }
@@ -243,7 +242,5 @@ public sealed partial class Clients
         client.Stopped,
     };
 
-    private static bool IsSecretOf(Client client, string secret) => SecretText.Same(client.SecretHash, Hash(secret));
-
-    private static string Hash(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
+    private static bool IsSecretOf(Client client, string secret) => SecretText.Same(client.SecretHash, SecretText.Hash(secret));
 }

@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace RabbidLab.Server;
 
 public sealed record ConnectedAppForm(
@@ -57,7 +55,7 @@ public sealed partial class ConnectedApps(
     {
         lock (file.Gate)
         {
-            return Copy(file.Read());
+            return JsonStyle.Copy(file.Read());
         }
     }
 
@@ -118,7 +116,7 @@ public sealed partial class ConnectedApps(
             var accounts = PlainText.Count(read.Accounts.Count, kind.Account, $"{kind.Account}s");
             var groups = PlainText.Count(read.Groups.Count, kind.Group, $"{kind.Group}s");
             Note(app, by, old is null ? $"Connected {name}: read {accounts} and {groups}" : "Changed the connection");
-            return Copy(app);
+            return JsonStyle.Copy(app);
         });
     }
 
@@ -182,9 +180,6 @@ public sealed partial class ConnectedApps(
             oneAtATime.Release();
         }
     }
-
-    private static T Copy<T>(T value) =>
-        JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, JsonStyle.Compact), JsonStyle.Compact)!;
 
     private static AppUser ToAppUser(AdUser user) => new(
         user.Username,

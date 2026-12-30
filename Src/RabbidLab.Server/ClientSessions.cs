@@ -8,9 +8,6 @@ public static class ClientSessions
 {
     public const string Event = "dev.session";
 
-    /// <summary>first client that sends these</summary>
-    public const string Since = "1.1.507";
-
     private const int MaxUser = 128;
 
     public static void MapClientSessionsApi(this WebApplication app) => app.MapPost("/api/clients/session", Take);

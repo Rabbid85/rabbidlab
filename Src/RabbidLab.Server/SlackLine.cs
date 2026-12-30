@@ -92,8 +92,8 @@ public sealed class SlackLine(SlackApi api, TimeProvider clock, ILogger log) : I
         },
     ];
 
-    // or Slack reads <!channel> and links in it
-    private static string Escape(string text) => text
+    /// <summary>or Slack reads links in it, and <!channel> pings everyone</summary>
+    internal static string Escape(string text) => text
         .Replace("&", "&amp;")
         .Replace("<", "&lt;")
         .Replace(">", "&gt;");

@@ -1,5 +1,3 @@
-using RabbidLab.Shared;
-
 namespace RabbidLab.Server;
 
 /// <summary>the Active Directory pages: setup, users, groups and computers</summary>

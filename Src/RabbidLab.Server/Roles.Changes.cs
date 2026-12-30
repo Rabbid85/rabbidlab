@@ -260,7 +260,7 @@ public sealed partial class Roles
         {
             return "Enter a role name of up to 40 characters.";
         }
-        if (file.Roles.Any(other => other.Id != role.Id && Same(other.Name, name)))
+        if (file.Roles.Any(other => other.Id != role.Id && PlainText.IsSame(other.Name, name)))
         {
             return $"A role named {name} already exists.";
         }

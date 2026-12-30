@@ -205,9 +205,10 @@ public sealed partial class JobRunner(
     private void StartDueJobs()
     {
         var now = clock.GetLocalNow().DateTime;
+        var since = JobSchedule.DueSince(clock);
         foreach (var job in jobs.All().Where(job => job.On && job.When != JobSchedule.Now))
         {
-            if (JobSchedule.Due(job, now) is not { } due)
+            if (JobSchedule.Due(job, now, since) is not { } due)
             {
                 continue;
             }

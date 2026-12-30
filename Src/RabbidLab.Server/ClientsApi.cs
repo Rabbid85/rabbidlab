@@ -1,5 +1,3 @@
-using RabbidLab.Shared;
-
 namespace RabbidLab.Server;
 
 /// <summary>Allow is for an hour. With Now the client uninstalls itself</summary>

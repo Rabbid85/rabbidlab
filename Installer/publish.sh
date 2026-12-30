@@ -1,51 +1,65 @@
 #!/usr/bin/env bash
-# Releases Rabbid Lab on GitHub from this PC: tag and push (v1.2.3), build (Installer/build.ps1), sign (Tools/ReleaseSign) and write release.json, make the Docker zip, create the release.
-#   bash Installer/publish.sh   release what main holds
-# Nothing builds on GitHub. Needs gh signed in (gh auth login).
+# releases what main holds: builds it here, signs it and puts it on GitHub. Needs gh signed in (gh auth login)
+#   bash Installer/publish.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . Installer/release-lib.sh
 
-repo="https://github.com/Rabbid85/rabbidlab"
-[ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "Releases are made from main: merge dev into main first."; exit 1; }
-[ -z "$(git status --porcelain)" ] || { echo "Commit or put away the changes first: the release is what main holds."; exit 1; }
+[ "$(git rev-parse --abbrev-ref HEAD)" = main ] \
+  || stop "Releases are made from main: merge dev into main first."
+[ -z "$(git status --porcelain)" ] \
+  || stop "Commit or put away the changes first: the release is what main holds."
 
-version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Src/RabbidLab.Server/RabbidLab.Server.csproj | head -1)
-# The release page says what CHANGELOG.md says for every version since the last release (dev builds in between).
-last=$(git tag -l 'v*' --sort=-v:refname | grep -vx "v$version" | head -1 | sed 's/^v//')
-changes=$(awk -v v="$version" -v last="$last" '
-  $1 == "##" { if ($2 == v) on = 1; else if ($2 == last) on = 0; if (on) { out = out (out ? "\n" : "") "### " $2 "\n"; n++ } next }
-  on && NF { out = out $0 "\n" }
-  END { if (n == 1) sub(/^### [^\n]*\n/, "", out); printf "%s", out }' CHANGELOG.md)
-[ -n "$changes" ] || { echo "CHANGELOG.md has nothing for $version yet: add it first."; exit 1; }
+version=$(project_value Version)
 tag="v$version"
 setup="artifacts/RabbidLab-Setup-$version.exe"
 remover="artifacts/RabbidLab-Uninstall-$version.exe"
-client="artifacts/RabbidLab-Client-$(sed -n 's:.*<ClientVersion>\(.*\)</ClientVersion>.*:\1:p' Src/RabbidLab.Server/RabbidLab.Server.csproj | head -1).msi"
+client="artifacts/RabbidLab-Client-$(project_value ClientVersion).msi"
 policy="artifacts/RabbidLab-Client-Policy-$version.zip"
 docker="artifacts/RabbidLab-Docker-$version.zip"
 manifest="artifacts/release.json"
 mkdir -p artifacts
 
+# a tag on another commit would put a different version in the Docker zip than in the installer
+if tagged=$(git rev-parse -q --verify "refs/tags/$tag^{commit}") && [ "$tagged" != "$(git rev-parse HEAD)" ]; then
+  stop "The tag $tag is on another commit than main: raise <Version>, or delete the tag when that version was never released."
+fi
+
+# CHANGELOG.md has every dev build, the release page gets all of them since the last release
+last=$(git tag -l 'v*' --sort=-v:refname | grep -vx "$tag" | head -1 | sed 's/^v//')
+changes=$(awk -v version="$version" -v last="$last" '
+  $1 == "##" {
+    if ($2 == version) on = 1
+    else if ($2 == last) on = 0
+    if (on) {
+      out = out (out ? "\n" : "") "### " $2 "\n"
+      count++
+    }
+    next
+  }
+  on && NF { out = out $0 "\n" }
+  END {
+    if (count == 1) sub(/^### [^\n]*\n/, "", out)
+    printf "%s", out
+  }' CHANGELOG.md)
+[ -n "$changes" ] || stop "CHANGELOG.md has nothing for $version yet: add it first."
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Installer/build.ps1 -Release
+for file in "$setup" "$remover" "$client" "$policy"; do
+  [ -f "$file" ] || stop "$file is missing, so nothing was published."
+done
+write_docker_zip "$docker" RabbidLab docker-compose.yml
+
+signature=$(sign_release "$setup" "$version" "Rabbid Lab") \
+  || stop "The installer could not be signed with the release key, so nothing was published."
+write_manifest "$manifest" "Rabbid Lab" "$version" "$setup" "$(basename "$setup")" "$(basename "$docker")" "$tag" "$signature"
+
+# only now, a build that fails must not leave a tag without a release
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null || git tag "$tag"
 git push -q origin "refs/tags/$tag"
 
-# Built here, in a few minutes. The files aren't code-signed.
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File Installer/build.ps1 -Release
-for f in "$setup" "$remover" "$client" "$policy"; do
-  [ -f "$f" ] || { echo "$f is missing, so nothing was published."; exit 1; }
-done
-
-# What the Dockerfile builds: Rabbid Lab and the update engine it's built with.
-git archive --format=zip --prefix=RabbidLab/ -o "$docker" "$tag" Dockerfile docker-compose.yml .dockerignore README.md Src/RabbidLab.Server Src/Utilities
-
-# The release signature, made here with the offline release key: Rabbid Lab installs no update without it.
-signature=$(sign_release "$setup" "$version" "Rabbid Lab") \
-  || { echo "The installer could not be signed with the release key, so nothing was published."; exit 1; }
-write_manifest "$manifest" "Rabbid Lab" "$version" "$setup" "RabbidLab-Setup-$version.exe" "RabbidLab-Docker-$version.zip" "$tag" "$signature"
-
 notes="$changes
 
-[Changelog]($repo/blob/main/CHANGELOG.md) · [Code signing policy]($repo#code-signing-policy)"
+[Changelog]($repo/blob/main/CHANGELOG.md) · [How releases are built]($repo#how-releases-are-built)"
 put_release "$tag" "Rabbid Lab $version" "$notes" no "$setup" "$remover" "$client" "$policy" "$docker" "$manifest"
 echo "Released Rabbid Lab $version: $repo/releases/tag/$tag"

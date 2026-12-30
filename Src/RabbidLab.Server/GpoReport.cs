@@ -52,15 +52,12 @@ public static class GpoReports
                     name,
                     sid,
                     AccessOf(permission.ChildText("Standard", "GPOGroupedAccessEnum")),
-                    IsSame(permission.ChildText("Type", "PermissionType"), "Deny"),
-                    IsSame(permission.ChildText("Inherited"), "true")));
+                    PlainText.IsSame(permission.ChildText("Type", "PermissionType"), "Deny")));
             }
         }
 
         return trustees;
     }
-
-    private static bool IsSame(string? text, string other) => string.Equals(text, other, StringComparison.OrdinalIgnoreCase);
 
     private static string AccessOf(string? access) => access switch
     {

@@ -1,81 +1,141 @@
-# Builds rabbidlab.ico and rabbidlab-dev.ico from favicon.svg and favicon-dev.svg. Edge renders each SVG at 512 px and the sizes Windows needs are scaled down from that.
+# makes rabbidlab.ico and rabbidlab-dev.ico out of the two favicons. Edge draws them, Windows gets every size it asks for
 #   powershell -File Tools\make-icons.ps1
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
+
+$drawnSize = 512
+$sizes = 16, 20, 24, 32, 40, 48, 64, 256
 $root = Split-Path -Parent $PSScriptRoot
 $server = Join-Path $root 'Src\RabbidLab.Server'
 $work = Join-Path $root 'artifacts\icons'
-New-Item -ItemType Directory -Force $work | Out-Null
-$edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
-if (-not (Test-Path $edge)) { $edge = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe" }
 
-function Draw([string]$svg, [string]$png) {
-    $page = Join-Path $work 'page.html'
-    $uri = ([Uri](Join-Path $server "wwwroot\$svg")).AbsoluteUri
-    [IO.File]::WriteAllText($page, "<!doctype html><style>html,body{margin:0;background:transparent}img{display:block;width:512px;height:512px}</style><img src=`"$uri`">")
-    if (Test-Path $png) { Remove-Item $png -Force }
-    $run = Start-Process $edge -PassThru -Wait -ArgumentList '--headless', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',
-        '--default-background-color=00000000', '--window-size=512,512', "--user-data-dir=`"$(Join-Path $work 'edge')`"", "--screenshot=`"$png`"", "`"$(([Uri]$page).AbsoluteUri)`""
-    if (-not (Test-Path $png)) { throw "Edge did not draw $svg (exit $($run.ExitCode))." }
+function Find-Edge {
+    foreach ($programs in ${env:ProgramFiles(x86)}, $env:ProgramFiles) {
+        $edge = "$programs\Microsoft\Edge\Application\msedge.exe"
+        if (Test-Path $edge) {
+            return $edge
+        }
+    }
+    throw 'Microsoft Edge is not installed.'
 }
 
-function Scaled([Drawing.Bitmap]$from, [int]$size) {
+function New-Picture([string] $svg, [string] $png) {
+    $image = ([Uri] (Join-Path $server "wwwroot\$svg")).AbsoluteUri
+    $page = Join-Path $work 'page.html'
+    $style = 'html,body{margin:0;background:transparent}' +
+        "img{display:block;width:${drawnSize}px;height:${drawnSize}px}"
+    [IO.File]::WriteAllText($page, "<!doctype html><style>$style</style><img src=`"$image`">")
+    if (Test-Path $png) {
+        Remove-Item $png -Force
+    }
+
+    $edge = Start-Process (Find-Edge) -PassThru -Wait -ArgumentList @(
+        '--headless'
+        '--disable-gpu'
+        '--hide-scrollbars'
+        '--allow-file-access-from-files'
+        '--default-background-color=00000000'
+        "--window-size=$drawnSize,$drawnSize"
+        "--user-data-dir=`"$(Join-Path $work 'edge')`""
+        "--screenshot=`"$png`""
+        "`"$(([Uri] $page).AbsoluteUri)`""
+    )
+    if (-not (Test-Path $png)) {
+        throw "Edge did not draw $svg (exit $($edge.ExitCode))."
+    }
+}
+
+function Resize-Picture([Drawing.Bitmap] $from, [int] $size) {
     $to = New-Object Drawing.Bitmap $size, $size, ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $g = [Drawing.Graphics]::FromImage($to)
-    $g.InterpolationMode = 'HighQualityBicubic'
-    $g.PixelOffsetMode = 'HighQuality'
-    $g.CompositingQuality = 'HighQuality'
-    $g.DrawImage($from, (New-Object Drawing.Rectangle 0, 0, $size, $size), 0, 0, $from.Width, $from.Height, [Drawing.GraphicsUnit]::Pixel)
-    $g.Dispose()
+    $canvas = [Drawing.Graphics]::FromImage($to)
+    $canvas.InterpolationMode = 'HighQualityBicubic'
+    $canvas.PixelOffsetMode = 'HighQuality'
+    $canvas.CompositingQuality = 'HighQuality'
+    $all = New-Object Drawing.Rectangle 0, 0, $size, $size
+    $canvas.DrawImage($from, $all, 0, 0, $from.Width, $from.Height, [Drawing.GraphicsUnit]::Pixel)
+    $canvas.Dispose()
     $to
 }
 
-# One picture as an icon entry: PNG at 256, else a 32-bit bitmap with an empty mask.
-function Entry([Drawing.Bitmap]$bitmap) {
-    $ms = New-Object IO.MemoryStream
-    $size = $bitmap.Width
-    if ($size -ge 256) {
-        $bitmap.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
-        return , $ms.ToArray()
+# the biggest one is a png, Windows wants the rest as bitmaps
+function Get-IconBytes([Drawing.Bitmap] $picture) {
+    $bytes = New-Object IO.MemoryStream
+    if ($picture.Width -ge 256) {
+        $picture.Save($bytes, [Drawing.Imaging.ImageFormat]::Png)
     }
-    $w = New-Object IO.BinaryWriter $ms
-    $w.Write([int]40); $w.Write([int]$size); $w.Write([int]($size * 2)); $w.Write([int16]1); $w.Write([int16]32)
-    $w.Write([int]0); $w.Write([int]0); $w.Write([int]0); $w.Write([int]0); $w.Write([int]0); $w.Write([int]0)
+    else {
+        Write-Bitmap $picture (New-Object IO.BinaryWriter $bytes)
+    }
+
+    # the comma, or powershell takes the array apart
+    , $bytes.ToArray()
+}
+
+function Write-Bitmap([Drawing.Bitmap] $picture, [IO.BinaryWriter] $to) {
+    $size = $picture.Width
+
+    # BITMAPINFOHEADER, twice as high as it is because the mask counts too
+    $to.Write([int] 40)
+    $to.Write([int] $size)
+    $to.Write([int] ($size * 2))
+    $to.Write([int16] 1)
+    $to.Write([int16] 32)
+    $to.Write((New-Object byte[] 24))
+
+    # bottom row first
     for ($y = $size - 1; $y -ge 0; $y--) {
         for ($x = 0; $x -lt $size; $x++) {
-            $p = $bitmap.GetPixel($x, $y)
-            $w.Write([byte]$p.B); $w.Write([byte]$p.G); $w.Write([byte]$p.R); $w.Write([byte]$p.A)
+            $color = $picture.GetPixel($x, $y)
+            $to.Write([byte[]] ($color.B, $color.G, $color.R, $color.A))
         }
     }
-    $row = [int]([Math]::Ceiling($size / 32.0) * 4)
-    $w.Write((New-Object byte[] ($row * $size)))
-    $w.Flush()
-    , $ms.ToArray()
+
+    # an empty mask, the colors have their own alpha
+    $maskRow = [int] ([Math]::Ceiling($size / 32.0) * 4)
+    $to.Write((New-Object byte[] ($maskRow * $size)))
+    $to.Flush()
 }
 
-function Pack([string]$png, [string]$ico) {
-    $sizes = 16, 20, 24, 32, 40, 48, 64, 256
-    $from = New-Object Drawing.Bitmap $png
-    $entries = foreach ($s in $sizes) { $b = Scaled $from $s; , (Entry $b); $b.Dispose() }
-    $from.Dispose()
-    $ms = New-Object IO.MemoryStream
-    $w = New-Object IO.BinaryWriter $ms
-    $w.Write([int16]0); $w.Write([int16]1); $w.Write([int16]$sizes.Count)
+function Save-Icon([string] $png, [string] $ico) {
+    $drawn = New-Object Drawing.Bitmap $png
+    $entries = foreach ($size in $sizes) {
+        $picture = Resize-Picture $drawn $size
+        , (Get-IconBytes $picture)
+        $picture.Dispose()
+    }
+    $drawn.Dispose()
+
+    $bytes = New-Object IO.MemoryStream
+    $to = New-Object IO.BinaryWriter $bytes
+    $to.Write([int16] 0)
+    $to.Write([int16] 1)
+    $to.Write([int16] $sizes.Count)
+
+    # where the first picture starts, after the header and the list
     $at = 6 + 16 * $sizes.Count
     for ($i = 0; $i -lt $sizes.Count; $i++) {
-        $dim = if ($sizes[$i] -ge 256) { 0 } else { $sizes[$i] }
-        $w.Write([byte]$dim); $w.Write([byte]$dim); $w.Write([byte]0); $w.Write([byte]0); $w.Write([int16]1); $w.Write([int16]32)
-        $w.Write([int]$entries[$i].Length); $w.Write([int]$at)
+        # 0 means 256
+        $side = $sizes[$i] % 256
+        $to.Write([byte[]] ($side, $side, 0, 0))
+        $to.Write([int16] 1)
+        $to.Write([int16] 32)
+        $to.Write([int] $entries[$i].Length)
+        $to.Write([int] $at)
         $at += $entries[$i].Length
     }
-    foreach ($e in $entries) { $w.Write($e) }
-    $w.Flush()
-    [IO.File]::WriteAllBytes($ico, $ms.ToArray())
-    "$ico  ($($ms.Length) bytes)"
+    foreach ($entry in $entries) {
+        $to.Write($entry)
+    }
+    $to.Flush()
+
+    [IO.File]::WriteAllBytes($ico, $bytes.ToArray())
+    "$ico  ($($bytes.Length) bytes)"
 }
 
-foreach ($pair in @(@('favicon.svg', 'rabbidlab.ico'), @('favicon-dev.svg', 'rabbidlab-dev.ico'))) {
-    $png = Join-Path $work ($pair[0] -replace '\.svg$', '.png')
-    Draw $pair[0] $png
-    Pack $png (Join-Path $server $pair[1])
+New-Item -ItemType Directory -Force $work | Out-Null
+foreach ($edition in ('favicon', 'rabbidlab'), ('favicon-dev', 'rabbidlab-dev')) {
+    $svg, $ico = $edition
+    $png = Join-Path $work "$svg.png"
+    New-Picture "$svg.svg" $png
+    Save-Icon $png (Join-Path $server "$ico.ico")
 }

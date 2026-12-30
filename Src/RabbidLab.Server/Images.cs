@@ -93,12 +93,10 @@ public sealed partial class Images(DataFolder folder, TimeProvider clock, Device
             return $"Names can be up to {MaxName} characters.";
         }
 
-        var isTaken = saved.Images.Any(i => i.Id != except && SameName(i.Name, name))
-            || saved.Captures.Any(c => c.State != Failed && SameName(c.Name, name));
+        var isTaken = saved.Images.Any(i => i.Id != except && PlainText.IsSame(i.Name, name))
+            || saved.Captures.Any(c => c.State != Failed && PlainText.IsSame(c.Name, name));
         return isTaken ? $"An image named {name} already exists." : null;
     }
-
-    private static bool SameName(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>null means it worked</summary>
     public string? Edit(string id, string name, string? about)
@@ -112,7 +110,7 @@ public sealed partial class Images(DataFolder folder, TimeProvider clock, Device
         lock (file.Gate)
         {
             var saved = file.Read();
-            EndLost(saved, capture => SameName(capture.Name, name));
+            EndLost(saved, capture => PlainText.IsSame(capture.Name, name));
             if (BadName(saved, name, id) is { } problem)
             {
                 return problem;

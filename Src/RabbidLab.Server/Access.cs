@@ -31,4 +31,7 @@ public static class Access
 
     /// <summary>a 403 that says why</summary>
     public static IResult Forbidden(string error) => Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
+
+    /// <summary>a 429 that says why</summary>
+    public static IResult TooMany(string? error) => Results.Json(new { error }, statusCode: StatusCodes.Status429TooManyRequests);
 }

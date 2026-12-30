@@ -1,6 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-
 namespace RabbidLab.Server;
 
 public enum MfaAnswer
@@ -225,7 +222,7 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
     }
 
     // with or without the dashes
-    private static string HashOf(string code) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(code.Replace("-", ""))));
+    private static string HashOf(string code) => SecretText.Hash(code.Replace("-", ""));
 
     private static string KeyOf(Who who) => $"{who.Source}:{who.Username.ToLowerInvariant()}";
 

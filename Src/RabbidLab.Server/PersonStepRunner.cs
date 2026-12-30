@@ -1,5 +1,3 @@
-using RabbidLab.Shared;
-
 namespace RabbidLab.Server;
 
 /// <summary>one job running on one person, its steps share this</summary>

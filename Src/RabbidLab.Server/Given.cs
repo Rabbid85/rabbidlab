@@ -60,7 +60,7 @@ public sealed class GivenStore
         lock (file.Gate)
         {
             return file.Read().People
-                .Where(person => IsSame(person.Dn, dn))
+                .Where(person => PlainText.IsSame(person.Dn, dn))
                 .SelectMany(person => person.Entries)
                 .OrderByDescending(entry => entry.At)
                 .ToList();
@@ -94,7 +94,7 @@ public sealed class GivenStore
     // a move or a rename keeps the GUID and changes the DN
     private static bool FollowRename(GivenFile saved, ChangedObject user)
     {
-        if (Find(saved, user.Guid, user.Dn) is not { } person || (IsSame(person.Dn, user.Dn) && person.Name == user.Name))
+        if (Find(saved, user.Guid, user.Dn) is not { } person || (PlainText.IsSame(person.Dn, user.Dn) && person.Name == user.Name))
         {
             return false;
         }
@@ -162,14 +162,12 @@ public sealed class GivenStore
         return isChanged;
     }
 
-    private static bool IsSame(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
-
     // someone we only knew by DN can turn out to be someone we have by GUID
     private static GivenPerson? Find(GivenFile saved, string? guid, string dn)
     {
-        var byGuid = guid is null ? null : saved.People.Find(person => person.Guid is { } own && IsSame(own, guid));
+        var byGuid = guid is null ? null : saved.People.Find(person => person.Guid is { } own && PlainText.IsSame(own, guid));
         var byDn = saved.People.Find(person =>
-            person != byGuid && IsSame(person.Dn, dn) && (person.Guid is null || guid is null));
+            person != byGuid && PlainText.IsSame(person.Dn, dn) && (person.Guid is null || guid is null));
         if (byGuid is null)
         {
             if (byDn is not null && guid is not null)
@@ -203,7 +201,7 @@ public sealed class GivenStore
 
     private static bool Give(GivenPerson person, string kind, string key, string what, Change change)
     {
-        if (person.Entries.Exists(entry => entry.TookAt is null && entry.Kind == kind && IsSame(entry.Key, key)))
+        if (person.Entries.Exists(entry => entry.TookAt is null && entry.Kind == kind && PlainText.IsSame(entry.Key, key)))
         {
             return false;
         }
@@ -230,7 +228,7 @@ public sealed class GivenStore
     private static bool TakeGroups(GivenPerson person, List<string> groups, Change change)
     {
         var theirs = groups
-            .Select(group => person.Entries.Find(entry => entry.TookAt is null && entry.Kind == Group && IsSame(entry.Key, group)))
+            .Select(group => person.Entries.Find(entry => entry.TookAt is null && entry.Kind == Group && PlainText.IsSame(entry.Key, group)))
             .OfType<GivenEntry>()
             .ToList();
         return TakeAll(theirs, change);

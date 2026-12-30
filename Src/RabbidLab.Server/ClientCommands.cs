@@ -18,20 +18,21 @@ public sealed class ClientCommands
 
     private readonly Lock gate = new();
     private readonly Dictionary<string, Lane> lanes = [];
-    private readonly Dictionary<string, Job> taken = [];
+    private readonly Dictionary<string, Waiting> taken = [];
 
     private sealed class Lane
     {
-        public List<Job> Jobs { get; } = [];
+        public List<Waiting> Orders { get; } = [];
         public TaskCompletionSource? Bell { get; set; }
         public DateTime Asked { get; set; }
+        /// <summary>requests of this client that are open right now</summary>
         public int Open { get; set; }
 
         /// <summary>the client was removed</summary>
         public bool Gone { get; set; }
     }
 
-    private sealed record Job(string Client, AccountOrder Order, TaskCompletionSource<AccountAnswer> Done);
+    private sealed record Waiting(string Client, AccountOrder Order, TaskCompletionSource<AccountAnswer> Done);
 
     public bool Listening(string client)
     {
@@ -45,18 +46,19 @@ public sealed class ClientCommands
     public async Task<AccountAnswer?> Send(string client, AccountOrder order, CancellationToken stop)
     {
         order.Id = Ids.New();
-        var job = new Job(client, order, new TaskCompletionSource<AccountAnswer>(TaskCreationOptions.RunContinuationsAsynchronously));
+        var answer = new TaskCompletionSource<AccountAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiting = new Waiting(client, order, answer);
         Lane lane;
         lock (gate)
         {
             lane = LaneOf(client);
-            lane.Jobs.Add(job);
+            lane.Orders.Add(waiting);
             lane.Bell?.TrySetResult();
         }
 
         try
         {
-            return await job.Done.Task.WaitAsync(Answer, stop);
+            return await answer.Task.WaitAsync(Answer, stop);
         }
         catch (Exception e) when (e is TimeoutException or OperationCanceledException)
         {
@@ -66,7 +68,7 @@ public sealed class ClientCommands
         {
             lock (gate)
             {
-                lane.Jobs.Remove(job);
+                lane.Orders.Remove(waiting);
                 taken.Remove(order.Id);
             }
         }
@@ -134,13 +136,13 @@ public sealed class ClientCommands
     {
         lock (gate)
         {
-            if (answer.Id is null || !taken.TryGetValue(answer.Id, out var job) || job.Client != client)
+            if (answer.Id is null || !taken.TryGetValue(answer.Id, out var waiting) || waiting.Client != client)
             {
                 return false;
             }
 
             taken.Remove(answer.Id);
-            return job.Done.TrySetResult(answer);
+            return waiting.Done.TrySetResult(answer);
         }
     }
 
@@ -162,21 +164,21 @@ public sealed class ClientCommands
     {
         if (!isSecure)
         {
-            foreach (var refused in lane.Jobs.Where(j => !string.IsNullOrEmpty(j.Order.NewPassword)).ToList())
+            foreach (var refused in lane.Orders.Where(waiting => !string.IsNullOrEmpty(waiting.Order.NewPassword)).ToList())
             {
-                lane.Jobs.Remove(refused);
+                lane.Orders.Remove(refused);
                 refused.Done.TrySetResult(AccountAnswer.Failed(refused.Order.Id, PlainHttp));
             }
         }
 
-        if (lane.Jobs.FirstOrDefault() is not { } job)
+        if (lane.Orders.FirstOrDefault() is not { } next)
         {
             return null;
         }
 
-        lane.Jobs.Remove(job);
-        taken[job.Order.Id!] = job;
-        return job.Order;
+        lane.Orders.Remove(next);
+        taken[next.Order.Id!] = next;
+        return next.Order;
     }
 
     private async Task<bool> Rings(Lane lane, Task bell, DateTime until, CancellationToken stop)

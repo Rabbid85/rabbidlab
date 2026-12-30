@@ -33,7 +33,7 @@ public sealed partial class ConnectedApps
             }
         }
 
-        return Copy(rule);
+        return JsonStyle.Copy(rule);
     });
 
     /// <summary>gives back what was deleted, null when it was gone already</summary>

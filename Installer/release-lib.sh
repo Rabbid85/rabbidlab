@@ -1,9 +1,32 @@
 #!/usr/bin/env bash
-# Shared by publish.sh and dev.sh: release signature, release.json, GitHub upload. Sourced, not run. Callers set $repo and run from the repo root.
+# what dev.sh and publish.sh share. Sourced from the root of the repository, not run
+
+repo="https://github.com/Rabbid85/rabbidlab"
+
+# stop <message>
+stop() {
+  echo "$1"
+  exit 1
+}
+
+# project_value <name>
+# something the server's project says, such as Version
+project_value() {
+  sed -n "s:.*<$1>\(.*\)</$1>.*:\1:p" Src/RabbidLab.Server/RabbidLab.Server.csproj | head -1
+}
+
+# write_docker_zip <zip> <folder in it> <compose file>
+# everything the Dockerfile copies and the README links to, as it is in the last commit
+write_docker_zip() {
+  git archive --format=zip --prefix="$2/" -o "$1" HEAD \
+    Dockerfile "$3" .dockerignore README.md CHANGELOG.md LICENSE Tools/Remove-RabbidLabClient.ps1 \
+    Src/RabbidLab.Server Src/Utilities \
+    Installer/Setup/DnsPlan.cs Src/Client/RabbidLab.Client/UninstallCode.cs
+}
 
 # sign_release <installer> <version> <product>
-# Prints the base64 release signature, made with the offline key and checked against the built-in public key.
-# product is "Rabbid Lab" or "Rabbid Lab Dev" and is part of what is signed. Returns 1 on failure.
+# prints the signature, made with the offline key and checked with the public one every console has.
+# The product is signed too, so a dev build can't pass as a release
 sign_release() {
   local setup="$1" version="$2" product="$3" signature
   signature=$(dotnet run --project Tools/ReleaseSign -v q -- sign "$setup" "$version" "$product" | tail -1) || return 1
@@ -11,13 +34,14 @@ sign_release() {
   printf '%s\n' "$signature"
 }
 
-# write_manifest <release.json> <product> <version> <installer path> <installer name on GitHub> <Docker zip name> <tag> <signature>
-# Writes release.json, which Rabbid Lab and Setup read to find a newer version.
+# write_manifest <release.json> <product> <version> <installer> <its name on GitHub> <Docker zip's name> <tag> <signature>
+# release.json is where the console and Setup look for a newer version
 write_manifest() {
-  local manifest="$1" product="$2" version="$3" setup="$4" file="$5" docker="$6" tag="$7" signature="$8" size sha
+  local manifest="$1" product="$2" version="$3" setup="$4" file="$5" docker="$6" tag="$7" signature="$8"
+  local size sha
   size=$(stat -c %s "$setup")
   sha=$(sha256sum "$setup" | cut -d' ' -f1)
-  cat > "$manifest" <<EOF
+  cat > "$manifest" <<JSON
 {
   "product": "$product",
   "version": "$version",
@@ -35,11 +59,11 @@ write_manifest() {
     "url": "$repo/releases/download/$tag/$docker"
   }
 }
-EOF
+JSON
 }
 
 # release_exists <tag>
-# 0 when it's on GitHub, 1 when it isn't, 2 when GitHub didn't answer.
+# 0 when it's on GitHub, 1 when it isn't, 2 when GitHub didn't answer
 release_exists() {
   local tag="$1" try answer
   for try in 1 2 3 4 5; do
@@ -55,34 +79,47 @@ release_exists() {
   return 2
 }
 
+# is_draft <tag>
+is_draft() {
+  [ "$(gh release view "$1" --json isDraft --jq .isDraft)" = true ]
+}
+
 # put_release <tag> <title> <notes> <prerelease: yes|no> <file>... <release.json>
-# Creates the GitHub release, or re-uploads its files. release.json goes last so it never points at a missing installer.
+# makes the release, or puts new files in the one that's there. release.json goes last, or it names an installer nobody can get yet
 put_release() {
   local tag="$1" title="$2" notes="$3" prerelease="$4"
   shift 4
+
   local found=0
   release_exists "$tag" || found=$?
   if [ "$found" = 2 ]; then
     return 1
   fi
-  # Notes go through a file: a prod release's notes are too long for a Windows command line.
+
+  # the notes of a release are too long for a windows command line
   local said
   said=$(mktemp)
   printf '%s\n' "$notes" > "$said"
-  if [ "$found" = 0 ]; then
+
+  if [ "$found" = 1 ]; then
     if [ "$prerelease" = yes ]; then
-      gh release edit "$tag" --prerelease --title "$title" --notes-file "$said" >/dev/null
+      gh release create "$tag" "$@" --verify-tag --prerelease --title "$title" --notes-file "$said" >/dev/null
+    else
+      gh release create "$tag" "$@" --verify-tag --title "$title" --notes-file "$said"
     fi
-    gh release upload "$tag" "${@:1:$#-1}" --clobber
-    gh release upload "$tag" "${@: -1}" --clobber
-    # A prod release an earlier try left as a draft (GitHub failed half way) is published now, as the latest.
-    if [ "$prerelease" = no ] && [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
-      gh release edit "$tag" --draft=false --latest --notes-file "$said" >/dev/null
-    fi
-  elif [ "$prerelease" = yes ]; then
-    gh release create "$tag" "$@" --verify-tag --prerelease --title "$title" --notes-file "$said" >/dev/null
-  else
-    gh release create "$tag" "$@" --verify-tag --title "$title" --notes-file "$said"
+    rm -f "$said"
+    return
+  fi
+
+  if [ "$prerelease" = yes ]; then
+    gh release edit "$tag" --prerelease --title "$title" --notes-file "$said" >/dev/null
+  fi
+  gh release upload "$tag" "${@:1:$#-1}" --clobber
+  gh release upload "$tag" "${@: -1}" --clobber
+
+  # GitHub gave up half way the last time
+  if [ "$prerelease" = no ] && is_draft "$tag"; then
+    gh release edit "$tag" --draft=false --latest --notes-file "$said" >/dev/null
   fi
   rm -f "$said"
 }

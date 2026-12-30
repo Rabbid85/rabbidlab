@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace RabbidLab.Server;
 
 /// <summary>utc to this server's clock and back</summary>
@@ -16,5 +18,12 @@ public static class ServerTime
             time = time.AddHours(1);
         }
         return TimeZoneInfo.ConvertTimeToUtc(time, zone);
+    }
+
+    /// <summary>a time another program wrote down, utc unless it says something else</summary>
+    public static DateTime? ReadUtc(string? text)
+    {
+        const DateTimeStyles Utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
+        return DateTime.TryParse(text, CultureInfo.InvariantCulture, Utc, out var time) ? time : null;
     }
 }

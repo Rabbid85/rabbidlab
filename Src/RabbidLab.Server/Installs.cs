@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
@@ -132,7 +131,7 @@ public sealed partial class Installs(DataFolder folder, TimeProvider clock)
         {
             var now = Now;
             install.Id = Ids.New();
-            install.TokenHash = HashOf(token);
+            install.TokenHash = SecretText.Hash(token);
             install.State = Waiting;
             install.Started = now;
             install.Heard = now;
@@ -153,7 +152,7 @@ public sealed partial class Installs(DataFolder folder, TimeProvider clock)
         var token = NewToken();
         var renewed = Change(id, install => install.State == Waiting, install =>
         {
-            install.TokenHash = HashOf(token);
+            install.TokenHash = SecretText.Hash(token);
             install.Heard = Now;
         });
         return renewed is null ? null : token;
@@ -306,17 +305,14 @@ public sealed partial class Installs(DataFolder folder, TimeProvider clock)
             return null;
         }
 
-        var hash = Encoding.ASCII.GetBytes(HashOf(token));
+        var hash = SecretText.Hash(token);
         lock (file.Gate)
         {
-            return file.Read().Installs.Find(install =>
-                when(install) && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(install.TokenHash), hash));
+            return file.Read().Installs.Find(install => when(install) && SecretText.Same(install.TokenHash, hash));
         }
     }
 
     private static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(TokenLength / 2));
-
-    private static string HashOf(string token) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
 
     [GeneratedRegex("^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$")]
     private static partial Regex ComputerName();

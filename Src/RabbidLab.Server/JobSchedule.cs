@@ -60,7 +60,9 @@ public static class JobSchedule
         {
             return true;
         }
-        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var day) && day is >= 1 and <= 28;
+        return !text.StartsWith('0')
+            && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var day)
+            && day is >= 1 and <= 28;
     }
 
     /// <summary>the next time it runs, null when it's done or only runs by hand</summary>
@@ -82,10 +84,18 @@ public static class JobSchedule
         return next;
     }
 
-    /// <summary>the time it should be starting now, null when it isn't time</summary>
-    public static DateTime? Due(Job job, DateTime now)
+    /// <summary>how far back Due looks. When the clocks go forward that's before the missing hour, so its jobs still run</summary>
+    public static DateTime DueSince(TimeProvider clock)
     {
-        var next = Next(job, now - Late);
+        var since = clock.LocalTimeZone.ToLocal((clock.GetUtcNow() - Late).UtcDateTime);
+        var onTheClock = clock.GetLocalNow().DateTime - Late;
+        return since < onTheClock ? since : onTheClock;
+    }
+
+    /// <summary>the time it should be starting now, null when it isn't time</summary>
+    public static DateTime? Due(Job job, DateTime now, DateTime? since = null)
+    {
+        var next = Next(job, since ?? now - Late);
         if (next is { } at && at <= now)
         {
             return at;

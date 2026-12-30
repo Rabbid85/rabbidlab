@@ -14,7 +14,7 @@ public sealed class WindowsPrintLog : IPrintLog
     {
         try
         {
-            using var password = ToSecure(login.Password);
+            using var password = SecretText.Secure(login.Password);
             using var session = SignIn(host, login.Username, password);
             using var config = new EventLogConfiguration(Log, session);
             if (!config.IsEnabled)
@@ -53,15 +53,5 @@ public sealed class WindowsPrintLog : IPrintLog
         var slash = username.IndexOf('\\');
         var domain = slash > 0 ? username[..slash] : null;
         return new EventLogSession(host, domain, username[(slash + 1)..], password, SessionAuthentication.Default);
-    }
-
-    private static SecureString ToSecure(string password)
-    {
-        var secure = new SecureString();
-        foreach (var letter in password)
-        {
-            secure.AppendChar(letter);
-        }
-        return secure;
     }
 }

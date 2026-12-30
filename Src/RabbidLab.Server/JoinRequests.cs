@@ -1,6 +1,5 @@
 using System.Security;
 using Microsoft.Win32;
-using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
@@ -24,7 +23,7 @@ public sealed class JoinRequests(
         var address = ActivityLog.Address(context);
         if (!limiter.Take(address))
         {
-            return TooMany("Too many connection attempts from this address. Wait a few minutes and try again.");
+            return Access.TooMany("Too many connection attempts from this address. Wait a few minutes and try again.");
         }
 
         var name = form.Computer?.Trim() ?? "";
@@ -38,7 +37,7 @@ public sealed class JoinRequests(
         {
             return InstallsApi.Joined(context, install, form) is var (installed, itsSecret)
                 ? Accepted(installed, itsSecret)
-                : TooMany("Devices is full. Remove some computers first.");
+                : Access.TooMany("Devices is full. Remove some computers first.");
         }
 
         var isBack = clients.Gone().Any(c => string.Equals(c.Computer, name, StringComparison.OrdinalIgnoreCase));
@@ -100,9 +99,7 @@ public sealed class JoinRequests(
     // a rejected client stops asking when it sees rejected
     private static IResult Refused(string? problem) => problem == Clients.RejectedText
         ? Results.Json(new { error = problem, rejected = true }, statusCode: StatusCodes.Status403Forbidden)
-        : TooMany(problem);
-
-    private static IResult TooMany(string? error) => Results.Json(new { error }, statusCode: StatusCodes.Status429TooManyRequests);
+        : Access.TooMany(problem);
 
     private static bool IsThisServer(HttpContext context, string name, string? proof) =>
         Addresses.OnServer(context.Connection.RemoteIpAddress)

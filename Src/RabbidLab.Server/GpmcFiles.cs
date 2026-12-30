@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -31,7 +30,7 @@ public static class GpmcFiles
                 id.ToUpperInvariant(),
                 gpo.ToUpperInvariant(),
                 Field(info, "GPODisplayName") ?? gpo,
-                ReadTime(Field(info, "BackupTime")) ?? Directory.GetCreationTimeUtc(folder),
+                ServerTime.ReadUtc(Field(info, "BackupTime")) ?? Directory.GetCreationTimeUtc(folder),
                 Field(info, "Comment"));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or XmlException)
@@ -42,10 +41,4 @@ public static class GpmcFiles
 
     private static string? Field(XElement info, string name) =>
         PlainText.Trimmed(info.Elements().FirstOrDefault(element => element.Name.LocalName == name)?.Value);
-
-    private static DateTime? ReadTime(string? value)
-    {
-        const DateTimeStyles Utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
-        return DateTime.TryParse(value, CultureInfo.InvariantCulture, Utc, out var time) ? time : null;
-    }
 }

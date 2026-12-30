@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
@@ -205,9 +204,8 @@ public sealed class PrintHistory(
         }
 
         XElement? Find(string name) => root.Descendants().FirstOrDefault(element => element.Name.LocalName == name);
-        const DateTimeStyles utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
         var time = Find("TimeCreated")?.Attribute("SystemTime")?.Value;
-        if (!DateTime.TryParse(time, CultureInfo.InvariantCulture, utc, out var at))
+        if (ServerTime.ReadUtc(time) is not { } at)
         {
             return null;
         }

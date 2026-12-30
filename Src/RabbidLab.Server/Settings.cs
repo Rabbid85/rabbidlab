@@ -61,6 +61,7 @@ public sealed class ConsoleSettings
 
 public sealed class SettingsStore(DataFolder folder, IDataProtectionProvider protection)
 {
+    // not JsonStyle, the names in this file have always been capitalized
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     private readonly JsonFile<ConsoleSettings> file = folder.Json<ConsoleSettings>("settings.json", Json);
@@ -80,8 +81,8 @@ public sealed class SettingsStore(DataFolder folder, IDataProtectionProvider pro
     {
         lock (file.Gate)
         {
-            // on a copy, others may be reading the current ones
-            var settings = JsonSerializer.Deserialize<ConsoleSettings>(JsonSerializer.Serialize(file.Read(), Json), Json) ?? new();
+            // others may be reading the current ones
+            var settings = JsonStyle.Copy(file.Read());
             change(settings);
             file.Save(settings);
             Brand.Named = settings.LabName;

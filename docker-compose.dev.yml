@@ -1,6 +1,7 @@
-# Rabbid Lab Dev with Docker Compose, beside the release:  docker compose -f docker-compose.dev.yml up -d   then open
-# http://<this machine>:8421. The dev build: its own container, data volume and port, and a DEV tag beside the name
-# (built with DEV=true). Everything else is as docker-compose.yml.
+# Rabbid Lab Dev with Docker Compose, next to the release: docker compose -f docker-compose.dev.yml up -d
+#
+# It has a container, a volume and a port (8421) of its own. HTTPS and the setup code work the same as in
+# docker-compose.yml, the container is called rabbidlab-dev.
 name: rabbidlab-dev
 services:
   rabbidlab-dev:
@@ -14,10 +15,12 @@ services:
     ports:
       - "8421:8420"
     volumes:
-      # Everything Rabbid Lab Dev keeps, apart from the release's.
+      # everything Rabbid Lab Dev keeps, the release never sees it
       - rabbidlab-dev:/data
     environment:
       - TZ=America/New_York
+      # - Proxy__Trusted=172.16.0.0/12
+      # - AllowPlainHttp=true
 
 volumes:
   rabbidlab-dev:

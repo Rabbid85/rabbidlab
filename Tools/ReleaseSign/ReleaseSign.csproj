@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Signs Rabbid Lab releases with the offline release key (see Program.cs). Runs on the publisher's PC only. -->
+  <!-- only for the PC releases are made on -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0-windows</TargetFramework>
@@ -13,7 +13,7 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
   </ItemGroup>
 
-  <!-- The public key Rabbid Lab trusts, so a signature or a restored key is checked against exactly that. -->
+  <!-- what installs check with, so this can't disagree with them -->
   <ItemGroup>
     <Compile Include="..\..\Src\Utilities\RabbidLab.Updater\Release.cs" Link="Release.cs" />
   </ItemGroup>

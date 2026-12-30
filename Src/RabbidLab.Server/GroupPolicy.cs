@@ -59,7 +59,7 @@ public sealed record GpoDetail(
 public sealed record GpoSetting(string Area, string Name, string Value);
 
 /// <summary>Access is apply, read, edit, full or custom</summary>
-public sealed record GpoTrustee(string Name, string? Sid, string Access, bool Denied, bool Inherited);
+public sealed record GpoTrustee(string Name, string? Sid, string Access, bool Denied);
 
 /// <summary>Order is the place it moves to, 1 first</summary>
 public sealed record GpoLinkChange(

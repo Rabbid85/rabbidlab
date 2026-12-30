@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.671 (2026-12-30)
+
+- Jobs: a job set for a time between 2:00 and 3:00 AM now runs on the night the clocks go forward. Before, a job set to run once at that time never ran.
+- Jobs: a monthly job with a day such as 05, saved through the API, is refused. Before, it was saved and never ran.
+- Docker: the image can be built again, and the Docker download has the license, the changelog and the script that removes the client.
+
 ## 1.1.670 (2026-12-30)
 
 - The wiki has been checked line by line against the app and corrected. It now covers the setup code for the first sign-in, HTTPS in Docker, how AD audit reads who made each change, and the menu as it is today.

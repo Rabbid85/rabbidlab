@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -34,13 +33,12 @@ public sealed record SecurityEvent(
 
     private static SecurityEvent? Read(XElement root, string dc)
     {
-        const DateTimeStyles Utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
         var space = root.Name.Namespace;
         var system = root.Element(space + "System");
         var time = system?.Element(space + "TimeCreated")?.Attribute("SystemTime")?.Value;
         if (!int.TryParse(system?.Element(space + "EventID")?.Value, out var id)
             || !long.TryParse(system?.Element(space + "EventRecordID")?.Value, out var record)
-            || !DateTime.TryParse(time, CultureInfo.InvariantCulture, Utc, out var at))
+            || ServerTime.ReadUtc(time) is not { } at)
         {
             return null;
         }

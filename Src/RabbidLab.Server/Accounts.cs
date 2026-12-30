@@ -62,7 +62,7 @@ public sealed class Accounts(DataFolder folder)
             return "The password must be at least 8 characters.";
         }
 
-        var isEasy = IsSame(password, username) || CommonPasswords.Contains(password) || password.Distinct().Count() == 1;
+        var isEasy = PlainText.IsSame(password, username) || CommonPasswords.Contains(password) || password.Distinct().Count() == 1;
         return isEasy ? "This password is too easy to guess. Enter a different password." : null;
     }
 
@@ -129,7 +129,7 @@ public sealed class Accounts(DataFolder folder)
         lock (file.Gate)
         {
             var all = file.Read();
-            all.Local.RemoveAll(account => IsSame(account.Username, username));
+            all.Local.RemoveAll(account => PlainText.IsSame(account.Username, username));
             all.Local.Add(NewAccount(username, password, role));
             file.Save(all);
         }
@@ -254,9 +254,7 @@ public sealed class Accounts(DataFolder folder)
     private static bool IsUsernameLetter(char letter) => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-' or '_';
 
     private static LocalAccount? Find(AccountsFile all, string username) =>
-        all.Local.FirstOrDefault(account => IsSame(account.Username, username));
-
-    private static bool IsSame(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+        all.Local.FirstOrDefault(account => PlainText.IsSame(account.Username, username));
 
     private static string Missing(string username) => $"The account {username} does not exist.";
 

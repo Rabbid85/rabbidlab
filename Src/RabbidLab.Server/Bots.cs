@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace RabbidLab.Server;
 
 /// <summary>the bots in bots.json and their connections, BotsWorker keeps them running</summary>
@@ -43,11 +41,11 @@ public sealed partial class Bots(
     {
         lock (file.Gate)
         {
-            return [.. file.Read().Bots.Where(bot => wanted is null || wanted(bot)).Select(Copy)];
+            return [.. file.Read().Bots.Where(bot => wanted is null || wanted(bot)).Select(JsonStyle.Copy)];
         }
     }
 
-    public Bot? Find(string id) => Read(id, Copy);
+    public Bot? Find(string id) => Read(id, JsonStyle.Copy);
 
     public Bot Get(string id) => Find(id) ?? throw new BotProblem("This bot was removed.");
 
@@ -77,7 +75,4 @@ public sealed partial class Bots(
 
     public IBotPlatform Platform(string? id) =>
         platforms.FirstOrDefault(platform => platform.Id == id) ?? throw new BotProblem("Select which bot to add.");
-
-    private static Bot Copy(Bot bot) =>
-        JsonSerializer.Deserialize<Bot>(JsonSerializer.SerializeToUtf8Bytes(bot, JsonStyle.Compact), JsonStyle.Compact)!;
 }

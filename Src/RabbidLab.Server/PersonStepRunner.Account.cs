@@ -187,7 +187,7 @@ public sealed partial class PersonStepRunner
         if (run.Value(step, "to") is { Length: > 0 } wanted)
         {
             (var dn, newManager) = await Who(run, wanted, stop);
-            foreach (var report in reports.Where(report => report.Username is not null && !IsSame(report.Dn, dn)))
+            foreach (var report in reports.Where(report => report.Username is not null && !PlainText.IsSame(report.Dn, dn)))
             {
                 var line = Edited(report.Username!, $"Manager set to {newManager}");
                 await Change(step, run, line, () => actions.Edit(report.Username!, EditOnly(manager: dn), stop));
@@ -330,6 +330,4 @@ public sealed partial class PersonStepRunner
         var title = $"Changed group membership for {run.User}: {what}";
         Record(run, new LogLine("ad.groups", title, warning, warning is null ? "ok" : "warning"));
     }
-
-    private static bool IsSame(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 }

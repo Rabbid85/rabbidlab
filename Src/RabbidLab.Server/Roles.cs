@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 
 namespace RabbidLab.Server;
 
@@ -33,8 +32,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     }
 
     /// <summary>a copy of the whole file</summary>
-    public RolesFile Snapshot() =>
-        Read(file => JsonSerializer.Deserialize<RolesFile>(JsonSerializer.Serialize(file, JsonStyle.Indented), JsonStyle.Indented)!);
+    public RolesFile Snapshot() => Read(JsonStyle.Copy);
 
     /// <summary>the roles made here, for a company template</summary>
     public IReadOnlyList<Role> Made() => [.. InOrder(Snapshot().Roles)];
@@ -140,7 +138,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private static List<string> WithoutNested(IEnumerable<string> dns)
     {
         var places = dns.Select(dn => dn?.Trim() ?? "").Where(dn => dn.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return places.FindAll(place => !places.Any(other => !Same(other, place) && Ldap.Under(place, other)));
+        return places.FindAll(place => !places.Any(other => !PlainText.IsSame(other, place) && Ldap.Under(place, other)));
     }
 
     private bool IsActive(Member member) => member.Ends is not { } ends || ends > Now;
@@ -148,11 +146,9 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private static bool Matches(Member member, Who who) => member.Kind switch
     {
         Member.Everyone => who.Source == SignIn.Directory,
-        Member.Group => who.Source == SignIn.Directory && who.Groups.Any(group => Same(group, member.Name)),
-        Member.Person => who.Source == SignIn.Directory && Same(member.Name, who.Username),
-        Member.Local => who.Source == SignIn.Local && Same(member.Name, who.Username),
+        Member.Group => who.Source == SignIn.Directory && who.Groups.Any(group => PlainText.IsSame(group, member.Name)),
+        Member.Person => who.Source == SignIn.Directory && PlainText.IsSame(member.Name, who.Username),
+        Member.Local => who.Source == SignIn.Local && PlainText.IsSame(member.Name, who.Username),
         _ => false,
     };
-
-    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

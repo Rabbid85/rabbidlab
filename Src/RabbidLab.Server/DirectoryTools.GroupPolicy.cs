@@ -161,7 +161,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
 
     private static GpoPlaceView ToGpoPlace(LdapRow row, string baseDn, string domain)
     {
-        var isDomain = IsSameDn(row.Dn, baseDn);
+        var isDomain = PlainText.IsSame(row.Dn, baseDn);
         var links = new List<GpoLinkView>();
         var order = 0;
         foreach (var link in GpoLinks.Parse(row.Text("gPLink")))
@@ -188,8 +188,6 @@ public sealed partial class DirectoryTools : IGroupPolicy
         var path = Ldap.Path(dn, baseDn).Replace(" / ", "/", StringComparison.Ordinal);
         return path.Length == 0 ? domain : $"{domain}/{path}";
     }
-
-    private static bool IsSameDn(string dn, string? other) => string.Equals(dn, other, StringComparison.OrdinalIgnoreCase);
 
     private async Task<GpoView> FindGpo(string id, CancellationToken stop)
     {

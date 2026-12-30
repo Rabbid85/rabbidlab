@@ -165,7 +165,7 @@ public sealed class DcSettings(
     {
         lock (file.Gate)
         {
-            var kept = KnownDcs(login).Where(dc => !read.Exists(other => IsSame(other.Name, dc.Name)));
+            var kept = KnownDcs(login).Where(dc => !read.Exists(other => PlainText.IsSame(other.Name, dc.Name)));
             file.Save(new DcReadingsFile
             {
                 Dcs = [.. kept.Concat(read).OrderBy(dc => dc.Name, StringComparer.OrdinalIgnoreCase)],
@@ -173,7 +173,5 @@ public sealed class DcSettings(
         }
     }
 
-    private static bool IsInDomain(DcReading dc, AuditLogin login) => login.Dcs.Any(other => IsSame(other.Name, dc.Name));
-
-    private static bool IsSame(string name, string other) => string.Equals(name, other, StringComparison.OrdinalIgnoreCase);
+    private static bool IsInDomain(DcReading dc, AuditLogin login) => login.Dcs.Any(other => PlainText.IsSame(other.Name, dc.Name));
 }

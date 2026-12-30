@@ -33,7 +33,8 @@ public sealed class HereClient(DataFolder folder, ILogger<HereClient> log) : IHe
 
         try
         {
-            using var installer = Process.Start(new ProcessStartInfo("msiexec.exe", arguments) { UseShellExecute = false, CreateNoWindow = true });
+            var start = new ProcessStartInfo("msiexec.exe", arguments) { UseShellExecute = false, CreateNoWindow = true };
+            using var installer = Process.Start(start);
             if (installer is null)
             {
                 return null;

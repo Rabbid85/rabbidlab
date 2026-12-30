@@ -68,7 +68,7 @@ public static class SetupActions
     ];
 
     /// <summary>the recovery password goes to the computer's object in AD first, and never into the output</summary>
-    public static JobStep BitLocker() => PowerShellStep("Turn on BitLocker", 5, """
+    public static JobStep BitLocker() => DeviceActions.PowerShellStep("Turn on BitLocker", 5, """
         $drive = $env:SystemDrive
         try { $volume = Get-BitLockerVolume -MountPoint $drive -ErrorAction Stop }
         catch { "BitLocker is not available on this computer: $($_.Exception.Message.Trim())"; exit 1 }
@@ -108,7 +108,7 @@ public static class SetupActions
             "$remove -contains $_.Name");
     }
 
-    private static JobStep HighPerformance() => PowerShellStep("Set the power plan to High performance", 2, """
+    private static JobStep HighPerformance() => DeviceActions.PowerShellStep("Set the power plan to High performance", 2, """
         $high = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
         & powercfg.exe /setactive $high 2>$null
         if ($LASTEXITCODE -ne 0) {
@@ -121,7 +121,7 @@ public static class SetupActions
         'The power plan is High performance.'
         """);
 
-    private static JobStep Balanced() => PowerShellStep("Set the power plan to Balanced, never sleep on power", 2, """
+    private static JobStep Balanced() => DeviceActions.PowerShellStep("Set the power plan to Balanced, never sleep on power", 2, """
         & powercfg.exe /setactive 381b4222-f694-41f0-9685-ff5bb260df2e
         if ($LASTEXITCODE -ne 0) { "powercfg ended with exit code $LASTEXITCODE."; exit 1 }
         & powercfg.exe /change standby-timeout-ac 0
@@ -129,7 +129,7 @@ public static class SetupActions
         'The power plan is Balanced. Plugged in, the computer never sleeps or hibernates.'
         """);
 
-    private static JobStep RemoveApps(string title, string list, string forNewUsers, string forEveryone) => PowerShellStep(title, 15, $$"""
+    private static JobStep RemoveApps(string title, string list, string forNewUsers, string forEveryone) => DeviceActions.PowerShellStep(title, 15, $$"""
         {{list}}
         $gone = @()
         # New users: the copies Windows gives each new profile.
@@ -147,12 +147,4 @@ public static class SetupActions
         """);
 
     private static string Quoted(string[] apps) => string.Join(", ", apps.Select(DeviceScripts.Quote));
-
-    private static JobStep PowerShellStep(string title, int minutes, string script) => new()
-    {
-        Title = title,
-        Language = DeviceScripts.PowerShell,
-        Minutes = minutes,
-        Text = DeviceScripts.Clean(script),
-    };
 }

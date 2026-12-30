@@ -36,7 +36,7 @@ public sealed class ChannelsFile
 }
 
 /// <summary>an empty url, password or secret keeps the saved one</summary>
-public sealed record ChannelForm(string? Kind, string? Name, string? Url, bool? OnForNew = null, MailForm? Mail = null);
+public sealed record ChannelForm(string? Kind, string? Name, string? Url, MailForm? Mail = null);
 
 /// <summary>a saved one, a new one as typed, or a saved one with changes nobody saved yet</summary>
 public sealed record ChannelTestForm(string? Id, ChannelForm? Form);

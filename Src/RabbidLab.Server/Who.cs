@@ -12,6 +12,8 @@ public sealed record Who(string Source, string Username, string? Domain, IReadOn
 
     public static Who Of(Session session) => new(session.Source, session.Username, session.Domain, session.Groups);
 
+    public static Who Of(Person person) => new(person.Source, person.Username, person.Domain, person.Groups);
+
     /// <summary>the person signed in, whoever they preview as</summary>
     public static Who Self(ClaimsPrincipal user) => new(
         user.FindFirstValue("source") ?? "",

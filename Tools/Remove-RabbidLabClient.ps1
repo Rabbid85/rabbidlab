@@ -41,202 +41,307 @@ For the startup script, to see which computers are done. Not used with -Computer
 #>
 [CmdletBinding()]
 param(
-    [string[]]$ComputerName,
-    [switch]$Check,
-    [string]$Report
+    [string[]] $ComputerName,
+    [switch] $Check,
+    [string] $Report
 )
 
-# Everything done on one computer. Sent as it is to the others with -ComputerName.
+# everything that happens on one computer. -ComputerName sends it to the others as it is, so nothing in here can use the rest of the file
 $work = {
-    param([bool]$Check, [string]$Report)
+    param([bool] $Check, [string] $Report)
     $ErrorActionPreference = 'Stop'
     $keyPath = 'SOFTWARE\Rabbid Lab\Client'
     $data = Join-Path $env:ProgramData 'Rabbid Lab Client'
-    $out = [pscustomobject]@{ Computer = $env:COMPUTERNAME; Result = ''; Server = ''; Detail = '' }
-    try {
-        # The 64-bit registry, whichever PowerShell this is.
-        $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $out = [pscustomobject] @{ Computer = $env:COMPUTERNAME; Result = ''; Server = ''; Detail = '' }
 
-        # The client in Windows' list of installed programs.
-        $product = $null
+    # the client writes to the 64-bit registry, this can be a 32-bit PowerShell
+    function Open-Registry {
+        [Microsoft.Win32.RegistryKey]::OpenBaseKey(
+            [Microsoft.Win32.RegistryHive]::LocalMachine,
+            [Microsoft.Win32.RegistryView]::Registry64)
+    }
+
+    # its id in the list of installed programs, nothing when it isn't there
+    function Find-Product($hklm) {
+        $found = $null
         $list = $hklm.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
         foreach ($name in $list.GetSubKeyNames()) {
-            if ($name -notlike '{*') { continue }
+            if ($name -notlike '{*') {
+                continue
+            }
             $entry = $list.OpenSubKey($name)
-            if ($entry.GetValue('DisplayName') -eq 'Rabbid Lab Client' -and $entry.GetValue('WindowsInstaller') -eq 1) { $product = $name }
+            if ($entry.GetValue('DisplayName') -eq 'Rabbid Lab Client' -and $entry.GetValue('WindowsInstaller') -eq 1) {
+                $found = $name
+            }
             $entry.Close()
         }
         $list.Close()
+        $found
+    }
 
-        $locked = $false
-        $key = $hklm.OpenSubKey($keyPath)
-        if ($key) {
-            $out.Server = [string]$key.GetValue('Server')
-            $locked = $key.GetValue('RemovalAllowed') -ne 'yes'
-            $key.Close()
-        }
-
-        if ($Check) {
-            $out.Result = if (-not $product) { 'Not installed' } elseif ($locked) { 'Installed, locked' } else { 'Installed, not locked' }
-            return $out
-        }
-
-        $me = [Security.Principal.WindowsIdentity]::GetCurrent()
-        if (-not ([Security.Principal.WindowsPrincipal]$me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    function Assert-Administrator($me) {
+        if (-not ([Security.Principal.WindowsPrincipal] $me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
             throw 'This needs administrator rights. Start PowerShell with Run as administrator.'
         }
+    }
 
-        # A network block the client applied (Devices > Block network) stays in Windows after the client is gone: remove it first, using the same keys as the client (its NetBlock.cs). No-op if there is none.
-        $unblocked = $false
-        try {
-            if (-not ('RabbidLabNet' -as [type])) {
-                Add-Type -TypeDefinition @'
+    function Add-NativeCalls {
+        if ('RabbidLabNet' -as [type]) {
+            return
+        }
+        Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
-public static class RabbidLabNet {
-    [DllImport("fwpuclnt.dll")] static extern uint FwpmEngineOpen0(IntPtr server, uint authn, IntPtr identity, IntPtr session, out IntPtr engine);
-    [DllImport("fwpuclnt.dll")] static extern uint FwpmEngineClose0(IntPtr engine);
-    [DllImport("fwpuclnt.dll")] static extern uint FwpmFilterDeleteByKey0(IntPtr engine, ref Guid key);
-    [DllImport("fwpuclnt.dll")] static extern uint FwpmSubLayerDeleteByKey0(IntPtr engine, ref Guid key);
-    [DllImport("fwpuclnt.dll")] static extern uint FwpmProviderDeleteByKey0(IntPtr engine, ref Guid key);
-    // How many of the client's rules were there and are gone; -1 when Windows' filtering engine would not open.
-    public static int Clear() {
+
+public static class RabbidLabNet
+{
+    private const uint AuthnWindows = 10;
+
+    [DllImport("fwpuclnt.dll")]
+    private static extern uint FwpmEngineOpen0(IntPtr server, uint authn, IntPtr identity, IntPtr session, out IntPtr engine);
+
+    [DllImport("fwpuclnt.dll")]
+    private static extern uint FwpmEngineClose0(IntPtr engine);
+
+    [DllImport("fwpuclnt.dll")]
+    private static extern uint FwpmFilterDeleteByKey0(IntPtr engine, ref Guid key);
+
+    [DllImport("fwpuclnt.dll")]
+    private static extern uint FwpmSubLayerDeleteByKey0(IntPtr engine, ref Guid key);
+
+    [DllImport("fwpuclnt.dll")]
+    private static extern uint FwpmProviderDeleteByKey0(IntPtr engine, ref Guid key);
+
+    // the same keys as in the client's NetworkFilter.cs. How many were there, -1 when Windows won't let us look
+    public static int Clear()
+    {
         IntPtr engine;
-        if (FwpmEngineOpen0(IntPtr.Zero, 10, IntPtr.Zero, IntPtr.Zero, out engine) != 0) return -1;
-        var removed = 0;
-        try {
-            for (var n = 0; n < 64; n++) {
-                var key = new Guid(0xb0b2a6f4, 0x52c1, 0x4d0e, 0x9c, 0x7e, 0x5a, 0x1f, 0x3c, 0x8d, 0x7f, (byte) n);
-                if (FwpmFilterDeleteByKey0(engine, ref key) == 0) removed++;
+        if (FwpmEngineOpen0(IntPtr.Zero, AuthnWindows, IntPtr.Zero, IntPtr.Zero, out engine) != 0)
+        {
+            return -1;
+        }
+        try
+        {
+            var removed = 0;
+            for (var number = 0; number < 64; number++)
+            {
+                var rule = new Guid(0xb0b2a6f4, 0x52c1, 0x4d0e, 0x9c, 0x7e, 0x5a, 0x1f, 0x3c, 0x8d, 0x7f, (byte) number);
+                if (FwpmFilterDeleteByKey0(engine, ref rule) == 0)
+                {
+                    removed++;
+                }
             }
             var layer = new Guid("b0b2a6f4-52c1-4d0e-9c7e-5a1f3c8d7e11");
-            if (FwpmSubLayerDeleteByKey0(engine, ref layer) == 0) removed++;
+            if (FwpmSubLayerDeleteByKey0(engine, ref layer) == 0)
+            {
+                removed++;
+            }
             var owner = new Guid("b0b2a6f4-52c1-4d0e-9c7e-5a1f3c8d7e10");
             FwpmProviderDeleteByKey0(engine, ref owner);
+            return removed;
         }
-        finally { FwpmEngineClose0(engine); }
-        return removed;
+        finally
+        {
+            FwpmEngineClose0(engine);
+        }
     }
 
-    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-    [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
-    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool LookupPrivilegeValue(string system, string name, out long luid);
-    [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Privilege { public int Count; public long Luid; public int Attributes; }
-    [DllImport("advapi32.dll", SetLastError = true)] static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref Privilege state, int length, IntPtr previous, IntPtr returned);
-    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr OpenSCManager(string machine, string database, uint access);
-    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr OpenService(IntPtr manager, string name, uint access);
-    [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetServiceObjectSecurity(IntPtr service, uint information, byte[] descriptor);
-    [DllImport("advapi32.dll")] static extern bool CloseServiceHandle(IntPtr handle);
-    // A service of the client's back to Windows' usual permissions. While a computer is locked the client leaves
-    // administrators unable to stop its services, so the service is taken into the administrators' ownership first,
-    // which an administrator may always do. False when there is no such service or Windows refused.
-    public static bool Usual(string name) {
+    private const uint AdjustAndQuery = 0x28;
+    private const int Enabled = 2;
+    private const uint Connect = 1;
+    private const uint ChangeOwner = 0x00080000;
+    private const uint ChangePermissions = 0x00040000;
+    private const uint OwnerPart = 1;
+    private const uint PermissionsPart = 4;
+
+    // what Windows gives any new service
+    private const string UsualPermissions =
+        "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct Privilege
+    {
+        public int Count;
+        public long Luid;
+        public int Attributes;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool LookupPrivilegeValue(string system, string name, out long luid);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool AdjustTokenPrivileges(
+        IntPtr token, bool disableAll, ref Privilege state, int length, IntPtr previous, IntPtr returned);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr OpenSCManager(string machine, string database, uint access);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr OpenService(IntPtr manager, string name, uint access);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool SetServiceObjectSecurity(IntPtr service, uint information, byte[] descriptor);
+
+    [DllImport("advapi32.dll")]
+    private static extern bool CloseServiceHandle(IntPtr handle);
+
+    // on a locked computer administrators can't stop the client. They may always take ownership though, and then change that
+    public static bool Usual(string name)
+    {
+        AllowTakingOwnership();
+        var manager = OpenSCManager(null, null, Connect);
+        if (manager == IntPtr.Zero)
+        {
+            return false;
+        }
+        try
+        {
+            Set(manager, name, ChangeOwner, OwnerPart, "O:BA");
+            return Set(manager, name, ChangePermissions, PermissionsPart, UsualPermissions);
+        }
+        finally
+        {
+            CloseServiceHandle(manager);
+        }
+    }
+
+    private static void AllowTakingOwnership()
+    {
         IntPtr token;
         long luid;
-        if (OpenProcessToken(GetCurrentProcess(), 0x28, out token) && LookupPrivilegeValue(null, "SeTakeOwnershipPrivilege", out luid)) {
-            var take = new Privilege { Count = 1, Luid = luid, Attributes = 2 };
+        if (OpenProcessToken(GetCurrentProcess(), AdjustAndQuery, out token)
+            && LookupPrivilegeValue(null, "SeTakeOwnershipPrivilege", out luid))
+        {
+            var take = new Privilege { Count = 1, Luid = luid, Attributes = Enabled };
             AdjustTokenPrivileges(token, false, ref take, 0, IntPtr.Zero, IntPtr.Zero);
         }
-        var manager = OpenSCManager(null, null, 1);
-        if (manager == IntPtr.Zero) return false;
-        try {
-            var owned = OpenService(manager, name, 0x00080000);
-            if (owned != IntPtr.Zero) {
-                var owner = new RawSecurityDescriptor("O:BA");
-                var ownerBytes = new byte[owner.BinaryLength];
-                owner.GetBinaryForm(ownerBytes, 0);
-                SetServiceObjectSecurity(owned, 1, ownerBytes);
-                CloseServiceHandle(owned);
-            }
-            var service = OpenService(manager, name, 0x00040000);
-            if (service == IntPtr.Zero) return false;
-            try {
-                var usual = new RawSecurityDescriptor("D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)");
-                var bytes = new byte[usual.BinaryLength];
-                usual.GetBinaryForm(bytes, 0);
-                return SetServiceObjectSecurity(service, 4, bytes);
-            }
-            finally { CloseServiceHandle(service); }
+    }
+
+    private static bool Set(IntPtr manager, string name, uint access, uint part, string permissions)
+    {
+        var service = OpenService(manager, name, access);
+        if (service == IntPtr.Zero)
+        {
+            return false;
         }
-        finally { CloseServiceHandle(manager); }
+        try
+        {
+            var descriptor = new RawSecurityDescriptor(permissions);
+            var bytes = new byte[descriptor.BinaryLength];
+            descriptor.GetBinaryForm(bytes, 0);
+            return SetServiceObjectSecurity(service, part, bytes);
+        }
+        finally
+        {
+            CloseServiceHandle(service);
+        }
     }
 }
 '@
-            }
+    }
+
+    # Block network in Devices stays in Windows when the client is gone. True when there was one
+    function Clear-NetworkBlock {
+        try {
+            [RabbidLabNet]::Clear() -gt 0
         }
-        catch { }
-        $unblock = { try { [RabbidLabNet]::Clear() -gt 0 } catch { $false } }
+        catch {
+            $false
+        }
+    }
 
-        if ($product) {
-            # Stop the client's services first: while the main one runs it re-locks the uninstall every minute, and the guard service restarts it. On a locked computer admins can't stop either, so reset each service's permissions to the Windows default before stopping it.
-            foreach ($name in 'RabbidLabClientGuard', 'RabbidLabClient') { try { [void][RabbidLabNet]::Usual($name) } catch { } }
-            $guard = Get-Service RabbidLabClientGuard -ErrorAction SilentlyContinue
-            if ($guard -and $guard.Status -ne 'Stopped') {
-                Stop-Service -InputObject $guard -Force
-                $guard.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
-            }
-            $service = Get-Service RabbidLabClient -ErrorAction SilentlyContinue
-            if ($service) {
-                if ($service.Status -eq 'StartPending') {
-                    try { $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(30)) } catch { }
-                    $service.Refresh()
-                }
-                if ($service.Status -ne 'Stopped') {
-                    Stop-Service -InputObject $service -Force
-                    $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
-                }
-            }
-            # The tray icons too, so nothing holds the program's file open.
-            Get-Process RabbidLab-Client -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-            # With the service stopped, nothing puts a block back.
-            $unblocked = & $unblock
-
-            # What ties the client to its server goes, then the mark its installer looks for is set.
-            $key = $hklm.CreateSubKey($keyPath)
-            foreach ($name in 'LastContact', 'UninstallCode', 'UnlockAfterDays', 'CodeUnlockedUntil', 'CodeUsed', 'RemovalUntil') { $key.DeleteValue($name, $false) }
-            $key.SetValue('RemovalAllowed', 'yes', [Microsoft.Win32.RegistryValueKind]::String)
-            $key.Close()
-            Remove-Item (Join-Path $data 'identity.dat') -Force -ErrorAction SilentlyContinue
-
-            $msi = Start-Process (Join-Path $env:SystemRoot 'System32\msiexec.exe') -ArgumentList "/x $product /qn /norestart" -Wait -PassThru
-            # 0 is done, 3010 is done and wants a restart, 1605 is that it was gone already.
-            if ($msi.ExitCode -notin 0, 3010, 1605) {
-                throw "Windows Installer returned $($msi.ExitCode). The client is unlocked now: uninstall it from Installed apps."
-            }
-            $out.Result = 'Removed'
-            if ($msi.ExitCode -eq 3010) { $out.Detail = 'Windows wants a restart to finish' }
-            if ($unblocked) { $out.Detail = ("$($out.Detail). Its network was blocked and is unblocked").TrimStart('.', ' ') }
+    # the main service locks the uninstall again every minute, and the guard starts it again
+    function Stop-Client {
+        $guard = 'RabbidLabClientGuard'
+        $client = 'RabbidLabClient'
+        foreach ($name in $guard, $client) {
             try {
-                if (-not [Diagnostics.EventLog]::SourceExists('Rabbid Lab Client')) { [Diagnostics.EventLog]::CreateEventSource('Rabbid Lab Client', 'Application') }
-                [Diagnostics.EventLog]::WriteEntry('Rabbid Lab Client', "The Rabbid Lab client was removed from this computer with Remove-RabbidLabClient.ps1 by $($me.Name). It was connected to $($out.Server).", 'Warning', 4101)
+                [void] [RabbidLabNet]::Usual($name)
             }
             catch { }
         }
-        else {
-            # A client taken off while its network was blocked leaves the block behind: it goes now.
-            $unblocked = & $unblock
-            $out.Result = 'Not installed'
-            if ($unblocked) { $out.Detail = 'Its network was still blocked by the client that was here, and is unblocked' }
+
+        $wait = [TimeSpan]::FromSeconds(30)
+        $service = Get-Service $guard -ErrorAction SilentlyContinue
+        if ($service -and $service.Status -ne 'Stopped') {
+            Stop-Service -InputObject $service -Force
+            $service.WaitForStatus('Stopped', $wait)
         }
 
-        # What the client's installer keeps for a reinstall: it points at the server that's gone.
+        $service = Get-Service $client -ErrorAction SilentlyContinue
+        if ($service -and $service.Status -eq 'StartPending') {
+            try {
+                $service.WaitForStatus('Running', $wait)
+            }
+            catch { }
+            $service.Refresh()
+        }
+        if ($service -and $service.Status -ne 'Stopped') {
+            Stop-Service -InputObject $service -Force
+            $service.WaitForStatus('Stopped', $wait)
+        }
+
+        # the tray icons have the exe open too
+        Get-Process RabbidLab-Client -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
+
+    # the MSI looks for RemovalAllowed, the rest is what could lock it again
+    function Clear-Lock($hklm) {
+        $key = $hklm.CreateSubKey($keyPath)
+        foreach ($name in 'LastContact', 'UninstallCode', 'UnlockAfterDays', 'CodeUnlockedUntil', 'CodeUsed', 'RemovalUntil') {
+            $key.DeleteValue($name, $false)
+        }
+        $key.SetValue('RemovalAllowed', 'yes', [Microsoft.Win32.RegistryValueKind]::String)
+        $key.Close()
+        Remove-Item (Join-Path $data 'identity.dat') -Force -ErrorAction SilentlyContinue
+    }
+
+    # true when Windows wants a restart
+    function Uninstall-Client([string] $product) {
+        $restartNeeded = 3010
+        $alreadyGone = 1605
+        $msiexec = Join-Path $env:SystemRoot 'System32\msiexec.exe'
+        $msi = Start-Process $msiexec -ArgumentList "/x $product /qn /norestart" -Wait -PassThru
+        if ($msi.ExitCode -notin 0, $restartNeeded, $alreadyGone) {
+            throw "Windows Installer returned $($msi.ExitCode). The client is unlocked now: uninstall it from Installed apps."
+        }
+        $msi.ExitCode -eq $restartNeeded
+    }
+
+    function Write-Event([string] $text) {
+        $source = 'Rabbid Lab Client'
+        try {
+            if (-not [Diagnostics.EventLog]::SourceExists($source)) {
+                [Diagnostics.EventLog]::CreateEventSource($source, 'Application')
+            }
+            [Diagnostics.EventLog]::WriteEntry($source, $text, 'Warning', 4101)
+        }
+        catch { }
+    }
+
+    # the installer keeps these for the next time, and they name the server that's gone
+    function Remove-Leftovers($hklm) {
         $hklm.DeleteSubKeyTree($keyPath, $false)
         $vendor = $hklm.OpenSubKey('SOFTWARE\Rabbid Lab')
         if ($vendor) {
-            $empty = $vendor.SubKeyCount -eq 0 -and $vendor.ValueCount -eq 0
+            $isEmpty = $vendor.SubKeyCount -eq 0 -and $vendor.ValueCount -eq 0
             $vendor.Close()
-            if ($empty) { $hklm.DeleteSubKey('SOFTWARE\Rabbid Lab', $false) }
+            if ($isEmpty) {
+                $hklm.DeleteSubKey('SOFTWARE\Rabbid Lab', $false)
+            }
         }
         Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
     }
-    catch {
-        $out.Result = 'Failed'
-        $out.Detail = "$($_.Exception.Message)".Trim()
-    }
 
-    if ($Report) {
-        # One file per computer. A computer that never had the client doesn't write over what an earlier run said.
+    # a computer that never had the client must not write over what an earlier run said
+    function Write-Report {
         try {
             $file = Join-Path $Report "$env:COMPUTERNAME.txt"
             if ($out.Result -ne 'Not installed' -or -not (Test-Path $file)) {
@@ -244,6 +349,71 @@ public static class RabbidLabNet {
             }
         }
         catch { }
+    }
+
+    try {
+        $hklm = Open-Registry
+        $product = Find-Product $hklm
+        $isLocked = $false
+        $key = $hklm.OpenSubKey($keyPath)
+        if ($key) {
+            $out.Server = [string] $key.GetValue('Server')
+            $isLocked = $key.GetValue('RemovalAllowed') -ne 'yes'
+            $key.Close()
+        }
+
+        if ($Check) {
+            if (-not $product) {
+                $out.Result = 'Not installed'
+            }
+            elseif ($isLocked) {
+                $out.Result = 'Installed, locked'
+            }
+            else {
+                $out.Result = 'Installed, not locked'
+            }
+            return $out
+        }
+
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+        Assert-Administrator $me
+        try {
+            Add-NativeCalls
+        }
+        catch { }
+
+        if ($product) {
+            Stop-Client
+            $wasBlocked = Clear-NetworkBlock
+            Clear-Lock $hklm
+            $details = @()
+            if (Uninstall-Client $product) {
+                $details += 'Windows wants a restart to finish'
+            }
+            if ($wasBlocked) {
+                $details += 'Its network was blocked and is unblocked'
+            }
+            $out.Result = 'Removed'
+            $out.Detail = $details -join '. '
+            Write-Event ("The Rabbid Lab client was removed from this computer with Remove-RabbidLabClient.ps1 by $($me.Name). " +
+                "It was connected to $($out.Server).")
+        }
+        else {
+            $wasBlocked = Clear-NetworkBlock
+            $out.Result = 'Not installed'
+            if ($wasBlocked) {
+                $out.Detail = 'Its network was still blocked by the client that was here, and is unblocked'
+            }
+        }
+        Remove-Leftovers $hklm
+    }
+    catch {
+        $out.Result = 'Failed'
+        $out.Detail = "$($_.Exception.Message)".Trim()
+    }
+
+    if ($Report) {
+        Write-Report
     }
     $out
 }
@@ -254,11 +424,22 @@ if (-not $ComputerName) {
 }
 
 $failed = @()
-$results = @(Invoke-Command -ComputerName $ComputerName -ScriptBlock $work -ArgumentList $Check.IsPresent, '' -ErrorAction SilentlyContinue -ErrorVariable failed)
+$remote = @{
+    ComputerName = $ComputerName
+    ScriptBlock = $work
+    ArgumentList = $Check.IsPresent, ''
+    ErrorAction = 'SilentlyContinue'
+    ErrorVariable = 'failed'
+}
+$results = @(Invoke-Command @remote)
 $results | Select-Object Computer, Result, Server, Detail
+
+# off, or it doesn't take PowerShell remoting
 foreach ($name in $ComputerName | Where-Object { $_ -notin $results.PSComputerName }) {
-    # Off, or PowerShell remoting isn't on there: the first line of what Windows said.
     $why = $failed | Where-Object { "$($_.TargetObject)" -eq $name } | Select-Object -First 1
-    $detail = if ($why) { ("$($why.Exception.Message)" -split "`r?`n")[0].Trim() } else { 'No answer' }
-    [pscustomobject]@{ Computer = $name; Result = 'Not reached'; Server = ''; Detail = $detail }
+    $detail = 'No answer'
+    if ($why) {
+        $detail = ("$($why.Exception.Message)" -split "`r?`n")[0].Trim()
+    }
+    [pscustomobject] @{ Computer = $name; Result = 'Not reached'; Server = ''; Detail = $detail }
 }

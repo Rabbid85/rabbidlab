@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace RabbidLab.Server;
 
 /// <summary>reads every domain controller's Security log every few minutes, from where it stopped last time</summary>
@@ -106,7 +104,7 @@ public sealed class AuditCollector(
 
         // nothing gets changed on a read-only one
         login = login with { Dcs = [.. login.Dcs.Where(dc => !dc.ReadOnly)] };
-        var saved = Copy(file.Read());
+        var saved = JsonStyle.Copy(file.Read());
         RemoveGone(saved, login.Dcs);
         foreach (var dc in login.Dcs)
         {
@@ -127,10 +125,7 @@ public sealed class AuditCollector(
     }
 
     // the page can be reading the one in memory, so that one never changes
-    private void Save(AuditStateFile state) => file.Save(Copy(state));
-
-    private static AuditStateFile Copy(AuditStateFile state) =>
-        JsonSerializer.Deserialize<AuditStateFile>(JsonSerializer.Serialize(state, JsonStyle.Indented), JsonStyle.Indented)!;
+    private void Save(AuditStateFile state) => file.Save(JsonStyle.Copy(state));
 
     private void RemoveGone(AuditStateFile state, IReadOnlyList<SyncDc> dcs)
     {

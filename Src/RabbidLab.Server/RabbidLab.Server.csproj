@@ -1,25 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <!-- Runs anywhere .NET does: in Docker (Linux), and on Windows as a Windows service. What only Windows has (DPAPI, the
-         event log, installing its own updates) is used only there. -->
+    <!-- runs in Docker (Linux) and as a Windows service, what only Windows has is used only there -->
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.1.670</Version>
+    <Version>1.1.671</Version>
     <!-- The client's own version: the release it last changed in. Raise it to Version only when the client changes, so computers don't reinstall it for nothing. Installer\build.ps1 checks. -->
     <ClientVersion>1.1.667</ClientVersion>
     <Product>Rabbid Lab</Product>
     <Company>Rabbid</Company>
     <Authors>Anthony Wiles</Authors>
-    <!-- On Windows, the program's icon: Setup's shortcuts and the Settings > Apps entry show it. -->
+    <!-- Setup's shortcuts and the Settings > Apps entry show it -->
     <ApplicationIcon>rabbidlab.ico</ApplicationIcon>
-    <!-- No web.config: it runs on its own web server, never under IIS. -->
+    <!-- no web.config, it never runs under IIS -->
     <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
   </PropertyGroup>
 
-  <!-- -p:Dev=true: Rabbid Lab Dev, the build that installs beside the release (Product.cs): its own name, port (8421), data
-       folder and service, and the release's look with a DEV tag (Installer\dev.sh), with its own icon. -->
+  <!-- -p:Dev=true is Rabbid Lab Dev, which installs beside the release with its own port, data folder and service (Product.cs) -->
   <PropertyGroup Condition="'$(Dev)' == 'true'">
     <Product>Rabbid Lab Dev</Product>
     <ApplicationIcon>rabbidlab-dev.ico</ApplicationIcon>
@@ -30,8 +28,7 @@
     <AssemblyMetadata Include="ClientVersion" Value="$(ClientVersion)" />
   </ItemGroup>
 
-  <!-- -p:TestBuild=true (Installer\build.ps1 on a PC, without -Release): a test build, which the release with the same
-       version replaces (Product.Test). -->
+  <!-- Installer\build.ps1 without -Release: the release with the same version replaces this build (Product.Test) -->
   <ItemGroup Condition="'$(TestBuild)' == 'true'">
     <AssemblyMetadata Include="TestBuild" Value="true" />
   </ItemGroup>
@@ -54,30 +51,30 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The icon as its own file for the shortcuts: Defender can stop Explorer reading it out of a new, unknown exe. -->
+    <!-- a file of its own for the shortcuts, Defender can stop Explorer reading it out of a new, unknown exe -->
     <None Update="$(ApplicationIcon)" Link="RabbidLab.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- the client compiles these too -->
     <Compile Include="..\Utilities\Shared\*.cs" LinkBase="Shared" />
-    <!-- Setup's rules for a DNS alias of this computer, used again when a console address is added in Settings. -->
+    <!-- Setup's rules for a DNS alias, used again when a console address is added in Settings -->
     <Compile Include="..\..\Installer\Setup\DnsPlan.cs" Link="Setup\DnsPlan.cs" />
-    <!-- The client's uninstall code: made here, checked on the computer, by the same code. -->
+    <!-- the uninstall code is made here and checked on the computer by the same code -->
     <Compile Include="..\Client\RabbidLab.Client\UninstallCode.cs" Link="Client\UninstallCode.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The Use at your own risk notice (RiskNotice.cs). Setup shows and installs the same file. -->
+    <!-- the Use at your own risk notice (RiskNotice.cs), Setup shows and installs the same file -->
     <None Remove="notice.txt" />
     <EmbeddedResource Include="notice.txt" LogicalName="notice.txt" />
-    <!-- The IEEE's list of MAC address prefixes and who they belong to, for Network's Vendor column (NetworkScan.Vendor). -->
+    <!-- the IEEE's list of MAC address prefixes and their makers, for Network's Vendor column (MacVendors.cs) -->
     <None Remove="oui.tsv.gz" />
     <EmbeddedResource Include="oui.tsv.gz" LogicalName="oui.tsv.gz" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Updating itself: the update engine, on its own (ConsoleUpdateHost.cs is our side of it). -->
+    <!-- the update engine, ConsoleUpdateHost.cs is our side of it -->
     <ProjectReference Include="..\Utilities\RabbidLab.Updater\RabbidLab.Updater.csproj" />
   </ItemGroup>
 
