@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!--
-    The imaging tool on Rabbid Lab's boot media: the one screen a new computer shows in Windows PE. .NET Framework, which is what Windows PE has.
-    Its version stays the same between releases: the server makes the boot media again when this program changes.
-  -->
+  <!-- .NET Framework is what Windows PE has. The version stays: the server makes the boot media again whenever this program changes. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -32,7 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The server is trusted by its key, checked by the same code as the client's. -->
     <Compile Include="..\RabbidLab.Client\Pin.cs" Link="Shared\Pin.cs" />
   </ItemGroup>
 

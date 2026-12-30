@@ -2,6 +2,19 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.666 (2026-12-29)
+
+- Setup, the updater and the imaging tool are rewritten to our code rules. They look and work as before, except for the fixes below.
+- An update that finds a file in use puts every earlier file back. Before, the server could be left with files from two versions.
+- An update waits for a service that is slow to stop, and starts it again when the update fails.
+- A download that fails or stalls keeps saying why. After a server restart in the middle of a download it starts again right away. Before, it could wait six hours.
+- A quiet installation checks the port, the folder and the names before it changes anything.
+- Cancel after Change in Setup brings back the earlier answers.
+- Renewing the certificate never deletes a key that the new certificate uses.
+- Removing Rabbid Lab with all data also removes downloaded updates, the license and the notice.
+- Sending an image to the server stops with a clear message after ten minutes without an answer.
+- Boot media has to be made again once, because the imaging tool on it changed.
+
 ## 1.1.665 (2026-12-29)
 
 - Lists, the filter bar, the picker windows and Ctrl+K search are rewritten to our code rules. They look and work as before, except for the fixes below.

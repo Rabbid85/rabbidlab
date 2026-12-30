@@ -2,7 +2,7 @@ using RabbidLab.Setup;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Setup's decision about adding the console's own name to DNS (DnsPlan), from what it read first. It may only add a new alias to this server; anything already at the name, or a computer's name, is left alone.</summary>
+/// <summary>whether the console's name may be added to DNS; only a new alias to this server ever is</summary>
 public sealed class DnsPlanTests
 {
     private const string Server = "srv01.contoso.local";
@@ -16,11 +16,11 @@ public sealed class DnsPlanTests
         [
             new() { Name = "contoso.local", Primary = true },
             new() { Name = "_msdcs.contoso.local", Primary = true },
-            new() { Name = "2.168.192.in-addr.arpa", Primary = true, Reverse = true },
+            new() { Name = "2.0.192.in-addr.arpa", Primary = true, Reverse = true },
         ],
         Records = [.. records],
-        TargetAddresses = ["192.168.2.28"],
-        MyAddresses = ["192.168.2.28"],
+        TargetAddresses = ["192.0.2.28"],
+        MyAddresses = ["192.0.2.28"],
     };
 
     private static DnsRecordInfo Record(string type, string data) => new() { Type = type, Data = data };
@@ -60,12 +60,12 @@ public sealed class DnsPlanTests
     [Fact]
     public void An_address_record_for_this_server_counts_as_already_there()
     {
-        Assert.Equal(DnsVerdict.AlreadyHere, Decide(Facts(records: Record("A", "192.168.2.28"))).Verdict);
+        Assert.Equal(DnsVerdict.AlreadyHere, Decide(Facts(records: Record("A", "192.0.2.28"))).Verdict);
     }
 
     [Theory]
     [InlineData("CNAME", "web01.contoso.local.", "web01.contoso.local")]
-    [InlineData("A", "192.168.2.50", "192.168.2.50")]
+    [InlineData("A", "192.0.2.50", "192.0.2.50")]
     [InlineData("TXT", "\"v=spf1 -all\"", "TXT")]
     [InlineData("MX", "[10] mail.contoso.local.", "MX")]
     public void A_name_already_used_for_anything_else_is_left_alone(string type, string data, string said)
@@ -78,7 +78,7 @@ public sealed class DnsPlanTests
     [Fact]
     public void A_name_pointing_here_and_somewhere_else_too_is_left_alone()
     {
-        Assert.Equal(DnsVerdict.Taken, Decide(Facts(records: [Record("A", "192.168.2.28"), Record("A", "192.168.2.50")])).Verdict);
+        Assert.Equal(DnsVerdict.Taken, Decide(Facts(records: [Record("A", "192.0.2.28"), Record("A", "192.0.2.50")])).Verdict);
     }
 
     [Fact]
@@ -130,10 +130,10 @@ public sealed class DnsPlanTests
         Assert.Equal(DnsVerdict.NoTarget, Decide(missing).Verdict);
 
         var stale = Facts();
-        stale.TargetAddresses = ["192.168.2.99"];
+        stale.TargetAddresses = ["192.0.2.99"];
         var (verdict, _, message) = Decide(stale);
         Assert.Equal(DnsVerdict.NoTarget, verdict);
-        Assert.Contains("192.168.2.99", message);
+        Assert.Contains("192.0.2.99", message);
     }
 
     [Fact]

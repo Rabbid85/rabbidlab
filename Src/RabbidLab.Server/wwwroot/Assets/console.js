@@ -1,5 +1,17 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.666', [
+    'Setup, the updater and the imaging tool are rewritten to our code rules. They look and work as before, except for the fixes below.',
+    'An update that finds a file in use puts every earlier file back. Before, the server could be left with files from two versions.',
+    'An update waits for a service that is slow to stop, and starts it again when the update fails.',
+    'A download that fails or stalls keeps saying why. After a server restart in the middle of a download it starts again right away. Before, it could wait six hours.',
+    'A quiet installation checks the port, the folder and the names before it changes anything.',
+    'Cancel after Change in Setup brings back the earlier answers.',
+    'Renewing the certificate never deletes a key that the new certificate uses.',
+    'Removing Rabbid Lab with all data also removes downloaded updates, the license and the notice.',
+    'Sending an image to the server stops with a clear message after ten minutes without an answer.',
+    'Boot media has to be made again once, because the imaging tool on it changed.',
+  ]],
   ['1.1.665', [
     'Lists, the filter bar, the picker windows and Ctrl+K search are rewritten to our code rules. They look and work as before, except for the fixes below.',
     'Opening all filters is about 13 times faster in a list with 1,000 rows, and 4 times with 5,000.',
@@ -2562,6 +2574,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.666': ['2026-12-29', 'fix', 'Setup and updates', 'setup-1-1-666.jpg'],
   '1.1.665': ['2026-12-29', 'update', 'Lists and search, faster and tidier', 'lists-1-1-665.jpg'],
   '1.1.664': ['2026-12-29', 'fix', 'Sign-in rewritten, with eleven fixes', 'signin664.jpg'],
   '1.1.663': ['2026-12-29', 'fix', 'Replaced certificates are no longer trusted', 'address663.jpg'],

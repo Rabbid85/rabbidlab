@@ -8,9 +8,7 @@
     <WindowChrome CaptionHeight="34" GlassFrameThickness="0" ResizeBorderThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
   </WindowChrome.WindowChrome>
 
-  <!-- One dark window in the client's look ("I like this type."): the steps down a panel at the left, ticking off as they're
-       done, with the client's ring while it installs; at the right the page (a heading, what it does in plain words, and the
-       actions Setup will take) and the bar along its foot, with a link on the left and the buttons on the right. -->
+  <!-- the steps at the left, the page at the right, and the buttons under it -->
   <Grid x:Name="Root" Background="{StaticResource PanelSolid}">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="230" />
@@ -22,7 +20,6 @@
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <!-- The steps panel: the mark and Setup's name, the ring while it installs, the steps (ShowSteps), the version. -->
     <Border Grid.RowSpan="3" Background="{StaticResource Aside}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
       <DockPanel Margin="20,18,16,16">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
@@ -40,13 +37,8 @@
             </Canvas>
           </Viewbox>
           <TextBlock x:Name="TitleText" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Title}" VerticalAlignment="Center" Text="Rabbid Lab Setup" />
-          <!-- Rabbid Lab Dev only (DevLook). -->
-          <Border x:Name="DevTag" Visibility="Collapsed" VerticalAlignment="Center" Margin="8,0,0,0" Padding="6,1,6,1" CornerRadius="4" Background="#F2BE6B">
-            <TextBlock Text="DEV" FontSize="11" FontWeight="ExtraBold" Foreground="#0B0C14" />
-          </Border>
         </StackPanel>
         <TextBlock x:Name="SideVersion" DockPanel.Dock="Bottom" FontSize="12" Foreground="{StaticResource Muted}" />
-        <!-- While it installs: the client's ring, filling with the percentage (ShowProgress). -->
         <Grid x:Name="InstallRing" DockPanel.Dock="Top" Width="112" Height="112" Margin="0,26,0,0" HorizontalAlignment="Center" Visibility="Collapsed">
           <Ellipse Stroke="{StaticResource Ring}" StrokeThickness="3" Margin="5.5" />
           <Path x:Name="RingArc" Stroke="{StaticResource Title}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
@@ -56,7 +48,6 @@
       </DockPanel>
     </Border>
 
-    <!-- The window's own buttons, top right; the strip across the top drags the window. -->
     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
       <Button Style="{StaticResource Chrome}" WindowChrome.IsHitTestVisibleInChrome="True" Click="Minimise_Click" ToolTip="Minimize">
         <Path Data="M0,0 L10,0" Stroke="{StaticResource Muted}" StrokeThickness="1.1" />
@@ -66,7 +57,6 @@
       </Button>
     </StackPanel>
 
-    <!-- The bar along the foot: a link on the left, the buttons on the right. -->
     <DockPanel Grid.Row="2" Grid.Column="1" Margin="32,12,28,20" LastChildFill="False">
       <Button x:Name="NextButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Next" Click="Next_Click" IsDefault="True" />
       <Button x:Name="BackButton" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Cancel" Click="Back_Click" Margin="0,0,8,0" />
@@ -76,7 +66,6 @@
     </DockPanel>
 
     <Grid Grid.Row="1" Grid.Column="1" Margin="32,8,28,0">
-      <!-- License agreement: the first page of a new install, and of an update whose agreement changed. Next waits for the box. -->
       <DockPanel x:Name="LicensePage" Visibility="Collapsed">
         <StackPanel DockPanel.Dock="Top">
           <TextBlock Style="{StaticResource H1}" Text="License agreement" />
@@ -90,8 +79,6 @@
         </Border>
       </DockPanel>
 
-      <!-- Use at your own risk: after the license on a new install, and on an update whose notice changed. Read to the end,
-           then the box wakes up; Next waits for it. -->
       <DockPanel x:Name="NoticePage" Visibility="Collapsed">
         <StackPanel DockPanel.Dock="Top">
           <TextBlock x:Name="NoticeTitle" Style="{StaticResource H1}" Text="Use at your own risk" />
@@ -105,12 +92,11 @@
         </Border>
       </DockPanel>
 
-      <!-- Summary of actions: last page of a new install, first page of an update. -->
-      <ScrollViewer x:Name="WelcomePage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <ScrollViewer x:Name="WelcomePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="0,0,4,4">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
           <TextBlock x:Name="WelcomeTitle" Style="{StaticResource H1}" Margin="0" VerticalAlignment="Center" Text="Install Rabbid Lab" />
-          <!-- Rabbid Lab Dev only (DevLook): DEV beside the heading, so it can't be taken for the release. -->
+          <!-- Dev only -->
           <Border x:Name="HeadDevTag" Visibility="Collapsed" VerticalAlignment="Center" Margin="12,2,0,0" Padding="9,2,9,3" CornerRadius="6" Background="#F2BE6B">
             <TextBlock Text="DEV" FontSize="14" FontWeight="ExtraBold" Foreground="#0B0C14" />
           </Border>
@@ -119,19 +105,14 @@
         <Border x:Name="PresetChip" Style="{StaticResource Note}" Visibility="Collapsed">
           <TextBlock x:Name="PresetText" FontSize="12.5" LineHeight="19" />
         </Border>
-        <!-- A newer Rabbid Lab than this Setup: Next downloads it and it continues instead (SetupUpdate). -->
         <Border x:Name="NewerChip" Style="{StaticResource Note}" Visibility="Collapsed">
           <TextBlock x:Name="NewerText" FontSize="12.5" LineHeight="19" />
         </Border>
-
-
-        <!-- What Setup will do (DrawPlan), and under it how long the console is down and what's in this version. -->
         <StackPanel x:Name="Plan" />
         <UniformGrid x:Name="Facts" Rows="1" Margin="-5,10,-5,0" />
       </StackPanel>
       </ScrollViewer>
 
-      <!-- 3. Installation settings: each one as it will be, with Change (ShowSettings). -->
       <ScrollViewer x:Name="SettingsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="0,0,4,4">
         <TextBlock Style="{StaticResource H1}" Text="Installation settings" />
@@ -142,7 +123,6 @@
       </StackPanel>
       </ScrollViewer>
 
-      <!-- 4. Console address. Sized to fit the window in every state (the window never grows). -->
       <ScrollViewer x:Name="AddressPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="0,0,4,4">
         <TextBlock Style="{StaticResource H1}" Text="Console address" />
@@ -164,7 +144,6 @@
             <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0" Text="Maps the name to this computer, so the address keeps working if the IP address changes." />
           </StackPanel>
         </CheckBox>
-        <!-- What Setup found when it checked it can add the name: on which DNS server, or why not. -->
         <TextBlock x:Name="DnsCheck" Style="{StaticResource Hint}" Margin="26,0,0,12" Visibility="Collapsed" TextWrapping="Wrap" />
         <TextBlock x:Name="DnsNote" Style="{StaticResource Hint}" Margin="0,0,0,12" Visibility="Collapsed" />
         <Border Style="{StaticResource Panel}" Padding="16,10" Margin="0,0,0,14">
@@ -175,12 +154,10 @@
         </Border>
         <CheckBox x:Name="FirewallBox" Content="Allow inbound connections through Windows Firewall (Domain and Private profiles)" />
         <CheckBox x:Name="RedirectBox" Content="Redirect requests on port 80 to the console, so the address works without a port number" Margin="0,10,0,0" />
-        <!-- Port 80 is another program's (Engine.PortUser): who has it. -->
         <TextBlock x:Name="RedirectNote" Style="{StaticResource Hint}" Margin="26,2,0,0" Visibility="Collapsed" TextWrapping="Wrap" />
       </StackPanel>
       </ScrollViewer>
 
-      <!-- 5. HTTPS certificate -->
       <ScrollViewer x:Name="SecurityPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="0,0,4,4">
         <TextBlock Style="{StaticResource H1}" Text="HTTPS certificate" />
@@ -213,8 +190,6 @@
       </StackPanel>
       </ScrollViewer>
 
-      <!-- Installation options: folder and shortcuts -->
-      <!-- Name this install: what people see on their computers and in Installed apps. New installs only; later in the console's Settings > Appearance. -->
       <ScrollViewer x:Name="NamePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="0,0,4,4">
         <TextBlock Style="{StaticResource H1}" Text="Name this install" />
@@ -236,7 +211,6 @@
       <StackPanel Margin="0,0,4,4">
         <TextBlock Style="{StaticResource H1}" Text="Installation options" />
         <TextBlock Style="{StaticResource Lead}" Text="Choose where Rabbid Lab is installed and which shortcuts to create." />
-        <!-- A newer Rabbid Lab is on GitHub (new installs: shown here, the first page). -->
         <Border x:Name="FolderNewerChip" Style="{StaticResource Note}" Visibility="Collapsed">
           <TextBlock x:Name="FolderNewerText" FontSize="12.5" LineHeight="19" />
         </Border>
@@ -245,7 +219,7 @@
           <Button x:Name="FolderBrowse" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Browse…" Margin="8,0,0,0" Click="ChangeFolder_Click" />
           <TextBox x:Name="FolderBox" />
         </DockPanel>
-        <TextBlock Style="{StaticResource Hint}" Margin="0" Text="Settings and data are stored in C:\ProgramData\Rabbid Lab." />
+        <TextBlock x:Name="DataFolderText" Style="{StaticResource Hint}" Margin="0" />
         <Border Height="1" Background="{StaticResource Line}" Margin="0,20,0,20" />
         <TextBlock Text="Shortcuts" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource Title}" Margin="0,0,0,12" />
         <CheckBox x:Name="DesktopBox" Margin="0,0,0,14">
@@ -260,7 +234,7 @@
             <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0" Text="Opens the console, and starts the Rabbid Lab service if it is stopped." />
           </StackPanel>
         </CheckBox>
-        <!-- Only on computers whose Defender has attack surface reduction rules, which block new programs like Rabbid Lab. -->
+        <!-- only where Defender would block a new program -->
         <StackPanel x:Name="DefenderSection" Visibility="Collapsed">
           <Border Height="1" Background="{StaticResource Line}" Margin="0,16,0,16" />
           <TextBlock Text="Microsoft Defender" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource Title}" Margin="0,0,0,12" />
@@ -274,8 +248,6 @@
       </StackPanel>
       </ScrollViewer>
 
-      <!-- 7. Working: each action as Setup takes it, ticked off as it moves on; the bar stays put at the foot of the page
-           while the list grows above it. -->
       <DockPanel x:Name="WorkPage" Visibility="Collapsed">
         <StackPanel DockPanel.Dock="Top">
           <TextBlock x:Name="WorkTitle" Style="{StaticResource H1}" Text="Installing Rabbid Lab" />
@@ -297,7 +269,6 @@
         </ScrollViewer>
       </DockPanel>
 
-      <!-- 8. Done: it worked, and where to open it; or what went wrong and how to fix it. -->
       <ScrollViewer x:Name="DonePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="0,0,4,4">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -305,7 +276,6 @@
             <Ellipse Fill="{StaticResource Green}" />
             <Path Data="M7.5,13.5 L11.5,17.5 L19,9.5" Stroke="#0A0B12" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
           </Grid>
-          <!-- Failed: a red cross where the tick goes. -->
           <Grid x:Name="FailMark" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="Collapsed">
             <Ellipse Fill="{StaticResource Red}" />
             <Path Data="M9,9 L17,17 M17,9 L9,17" Stroke="#0A0B12" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
@@ -313,7 +283,6 @@
           <TextBlock x:Name="DoneTitle" Style="{StaticResource H1}" Margin="0" VerticalAlignment="Center" Text="Installation complete" />
         </StackPanel>
         <TextBlock x:Name="DoneLead" Style="{StaticResource Lead}" Text="" />
-        <!-- The service would not start: how to fix it (ServiceStartException.Fix). -->
         <StackPanel x:Name="FixPanel" Visibility="Collapsed" Margin="0,0,0,14">
           <TextBlock Text="How to fix this" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,10" />
           <StackPanel x:Name="FixSteps" />
@@ -336,9 +305,8 @@
             <StackPanel x:Name="DoneUrlList" Margin="0,2,0,2" />
           </StackPanel>
         </Border>
-        <!-- What to do next: after a new installation, how to sign in the first time (Edition.FirstSignIn). -->
         <TextBlock x:Name="DoneNext" Style="{StaticResource Hint}" FontSize="12.5" Margin="0,0,0,8" Text="" />
-        <!-- Developer options: Rabbid Lab Dev, or Setup started with /devtools. -->
+        <!-- Dev, or Setup started with /devtools -->
         <Border x:Name="DevTools" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="0,18,0,0" Padding="0,12,0,0" Visibility="Collapsed">
           <StackPanel>
             <StackPanel Orientation="Horizontal">
@@ -352,7 +320,6 @@
       </StackPanel>
       </ScrollViewer>
 
-      <!-- Removing: what to remove. -->
       <ScrollViewer x:Name="RemovePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="0,0,4,4">
         <TextBlock Style="{StaticResource H1}" Text="Remove Rabbid Lab" />
@@ -369,7 +336,6 @@
             <TextBlock x:Name="DataPathText" Style="{StaticResource Hint}" Margin="0,3,0,0" Text="Select this option if you plan to reinstall. Settings and saved credentials are retained for the new installation." />
           </StackPanel>
         </RadioButton>
-        <!-- Other computers with this server's client: removing all data leaves them locked (ClientPlan). -->
         <Border x:Name="OthersChip" Style="{StaticResource Note}" Margin="0,6,0,0" Visibility="Collapsed">
           <TextBlock x:Name="OthersText" FontSize="12.5" LineHeight="19" TextWrapping="Wrap" />
         </Border>
@@ -377,7 +343,7 @@
       </ScrollViewer>
     </Grid>
 
-    <!-- The window's edge, over everything (so the preview's pictures show it too). -->
+    <!-- the edge goes over everything -->
     <Border Grid.RowSpan="3" BorderBrush="{StaticResource WindowEdge}" BorderThickness="1" IsHitTestVisible="False" Panel.ZIndex="100" />
   </Grid>
 </Window>

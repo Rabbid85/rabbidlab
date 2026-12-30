@@ -1,10 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!--
-    Rabbid Lab's installer: one RabbidLab-Setup-<version>.exe with the console inside it (payload.zip,
-    made by Installer\build.ps1). .NET Framework 4.7.2 because every Windows Server 2019 and newer already has
-    it, so the installer runs before anything else is installed. The console it installs brings its own .NET.
-  -->
+  <!-- .NET Framework 4.7.2 is on every Windows Server since 2019, so Setup runs before anything is installed -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net472</TargetFramework>
@@ -22,23 +18,20 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- -p:Preview=true: the same window without asking for administrator rights, for looking at the pages
-       (build.ps1 -Preview). It refuses to install anything. -->
+  <!-- draws the pages without administrator rights, and refuses to install -->
   <PropertyGroup Condition="'$(Preview)' == 'true'">
     <ApplicationManifest>app.preview.manifest</ApplicationManifest>
     <DefineConstants>$(DefineConstants);PREVIEW</DefineConstants>
   </PropertyGroup>
 
-  <!-- -p:Uninstaller=true: RabbidLab-Uninstall.exe, which only removes Rabbid Lab (everything, by default),
-       without the console inside it, so it's small. Downloadable on its own from the GitHub release. -->
+  <!-- only removes Rabbid Lab, and has no payload -->
   <PropertyGroup Condition="'$(Uninstaller)' == 'true'">
     <AssemblyName>RabbidLab-Uninstall</AssemblyName>
     <AssemblyTitle>Rabbid Lab Uninstaller</AssemblyTitle>
     <DefineConstants>$(DefineConstants);UNINSTALLER</DefineConstants>
   </PropertyGroup>
 
-  <!-- -p:Dev=true: Rabbid Lab Dev, the dev build that installs beside the release (Edition.cs), with its
-       own icon. Setup RabbidLab-Dev-Setup.exe, and with -p:Uninstaller=true, RabbidLab-Dev-Uninstall.exe. -->
+  <!-- Rabbid Lab Dev, it installs beside the release -->
   <PropertyGroup Condition="'$(Dev)' == 'true'">
     <AssemblyName>$(AssemblyName.Replace('RabbidLab-', 'RabbidLab-Dev-'))</AssemblyName>
     <Product>Rabbid Lab Dev</Product>
@@ -46,7 +39,6 @@
     <ApplicationIcon>..\..\Src\RabbidLab.Server\rabbidlab-dev.ico</ApplicationIcon>
     <DefineConstants>$(DefineConstants);DEV</DefineConstants>
   </PropertyGroup>
-
 
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
@@ -60,9 +52,7 @@
     <Reference Include="System.Xml.Linq" />
 
     <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" Condition="'$(PayloadZip)' != ''" />
-    <!-- The license agreement Setup shows and installs: the repository's own LICENSE (MIT). -->
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE.txt" />
-    <!-- The Use at your own risk notice, read to the end and accepted after the license: the console's own (RiskNotice.cs). -->
     <EmbeddedResource Include="..\..\Src\RabbidLab.Server\notice.txt" LogicalName="notice.txt" />
   </ItemGroup>
 

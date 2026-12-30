@@ -26,7 +26,7 @@ If you enable or do not configure this policy setting, scripts and actions are a
       <string id="Quiet">Hide the client from signed-in users</string>
       <string id="Quiet_Help">Controls whether users signed in to this computer see the Rabbid Lab client: its tray icon and its notifications, such as when the computer is approved. The client service runs in either case.
 
-If you enable this policy setting, the tray icon and notifications are hidden. The client still connects to the server and appears under Devices in Rabbid Lab. If you disable this policy setting, the tray icon is shown, even if the installer was run with QUIET=1. If you do not configure this policy setting, the installer's QUIET setting applies.</string>
+If you enable this policy setting, the tray icon and notifications are hidden. The client still connects to the server and appears under Devices in Rabbid Lab. If you disable this policy setting, or do not configure it, the tray icon and notifications are shown.</string>
     </stringTable>
     <presentationTable>
       <presentation id="Server">

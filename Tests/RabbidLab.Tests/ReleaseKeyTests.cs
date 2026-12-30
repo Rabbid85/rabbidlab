@@ -5,10 +5,10 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The release key (Release.cs) and what a signature covers. Setup (SetupUpdate.cs) must trust exactly the same key.</summary>
+/// <summary>the release key and what a signature covers</summary>
 public sealed class ReleaseKeyTests
 {
-    /// <summary>The repository's root: the folder with Installer and Src in it, above the test's build output.</summary>
+    /// <summary>the repository's own folder</summary>
     public static string Root()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
@@ -16,6 +16,7 @@ public sealed class ReleaseKeyTests
         {
             root = root.Parent;
         }
+
         Assert.NotNull(root);
         return root.FullName;
     }

@@ -39,8 +39,12 @@
     <Compile Include="..\..\Src\Client\RabbidLab.Client\FileBlock.cs" Link="Client\FileBlock.cs" />
     <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchBlocked.cs" Link="Client\WatchBlocked.cs" />
     <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchAllowed.cs" Link="Client\WatchAllowed.cs" />
-    <!-- What removing the server does about computers with its client (Setup's ClientPlan.cs). -->
+    <!-- the parts of Setup that need nothing of the computer -->
+    <Compile Include="..\..\Installer\Setup\BusyFile.cs" Link="Setup\BusyFile.cs" />
     <Compile Include="..\..\Installer\Setup\ClientPlan.cs" Link="Setup\ClientPlan.cs" />
+    <Compile Include="..\..\Installer\Setup\CommandLine.cs" Link="Setup\CommandLine.cs" />
+    <Compile Include="..\..\Installer\Setup\FileSwap.cs" Link="Setup\FileSwap.cs" />
+    <Compile Include="..\..\Installer\Setup\ProgramFolder.cs" Link="Setup\ProgramFolder.cs" />
   </ItemGroup>
 
 </Project>

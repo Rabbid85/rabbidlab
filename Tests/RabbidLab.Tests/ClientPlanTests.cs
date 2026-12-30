@@ -5,10 +5,11 @@ using RabbidLab.Setup;
 
 namespace RabbidLab.Tests;
 
-/// <summary>What Setup does about computers with the client when the server is removed.</summary>
+/// <summary>what Setup does about computers with the client when the server is removed</summary>
 public class ClientPlanTests
 {
     private static readonly int[] Dev = [8421];
+
     private static bool Here(string host) => host is "localhost" or "127.0.0.1" or "::1" or "LAB01" or "lab.home.lan";
 
     [Theory]
@@ -33,17 +34,25 @@ public class ClientPlanTests
     [Fact]
     public void The_other_computers_are_counted_from_the_file_the_server_writes()
     {
-        // Written the way Clients.cs writes it.
+        // the way Clients.cs writes it
         var file = new ClientsFile { UnlockAfterDays = 14 };
         foreach (var name in new[] { "LAB01", "FRONT-DESK", "desk-02" })
         {
-            file.Clients.Add(new RabbidLab.Server.Client { Id = name, Computer = name, Joined = DateTime.UtcNow, LastSeen = DateTime.UtcNow });
+            file.Clients.Add(new RabbidLab.Server.Client
+            {
+                Id = name,
+                Computer = name,
+                Joined = DateTime.UtcNow,
+                LastSeen = DateTime.UtcNow,
+            });
         }
+
         var json = JsonSerializer.SerializeToUtf8Bytes(file, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
 
         Assert.Equal((2, 14), ClientPlan.Others(json, "lab01"));
         Assert.Equal((3, 14), ClientPlan.Others(json, "SOMEWHERE-ELSE"));
-        // With a byte order mark in front, as some editors save it.
+
+        // some editors save it with a byte order mark
         Assert.Equal((2, 14), ClientPlan.Others([0xEF, 0xBB, 0xBF, .. json], "LAB01"));
     }
 

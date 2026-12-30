@@ -458,6 +458,7 @@ public sealed class InstallsTests : IDisposable
         }
         Assert.Equal(('S', 'W', 'R'), InstallPlan.Letters("XC"));
         Assert.Equal(('W', 'T', 'U'), InstallPlan.Letters("sr"));
+        Assert.Throws<InvalidOperationException>(() => InstallPlan.Letters("DEFGHIJKLMNOPQRSTUVW"));
         var uefi = InstallPlan.DiskPart(3, true, ('S', 'W', 'R'));
         Assert.StartsWith("select disk 3\r\nclean\r\nconvert gpt\r\n", uefi);
         Assert.Contains("format quick fs=ntfs label=\"Windows\"\r\nassign letter=W", uefi);

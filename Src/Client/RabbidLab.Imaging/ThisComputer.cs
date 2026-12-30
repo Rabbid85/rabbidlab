@@ -4,67 +4,111 @@ using System.IO;
 using System.Linq;
 using System.Management;
 using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using Microsoft.Win32;
 
 namespace RabbidLab.Imaging;
 
-/// <summary>What this computer is, as the server lists it.</summary>
+/// <summary>what this computer is, as the server lists it</summary>
 [DataContract]
 internal sealed class ThisComputer
 {
-    [DataMember(Name = "serial")] public string? Serial { get; set; }
-    [DataMember(Name = "maker")] public string? Maker { get; set; }
-    [DataMember(Name = "model")] public string? Model { get; set; }
-    [DataMember(Name = "mac")] public string? Mac { get; set; }
-    [DataMember(Name = "memory")] public long? Memory { get; set; }
-    [DataMember(Name = "via")] public string? Via { get; set; }
+    // left there by the board's maker instead of a real one
+    private static readonly HashSet<string> Placeholders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "System Serial Number",
+        "System Product Name",
+        "System manufacturer",
+        "To be filled by O.E.M.",
+        "Default string",
+        "None",
+        "0",
+        "123456789",
+    };
 
-    /// <summary>The disks Windows may go on.</summary>
-    [DataMember(Name = "disks")] public List<DiskInfo> Disks { get; set; } = new();
+    [DataMember(Name = "serial")]
+    public string? Serial { get; set; }
 
-    public string Name => string.Join(" ", new[] { Maker, Model }.Where(x => !string.IsNullOrEmpty(x)));
+    [DataMember(Name = "maker")]
+    public string? Maker { get; set; }
+
+    [DataMember(Name = "model")]
+    public string? Model { get; set; }
+
+    [DataMember(Name = "mac")]
+    public string? Mac { get; set; }
+
+    [DataMember(Name = "memory")]
+    public long? Memory { get; set; }
+
+    /// <summary>started from the network, an ISO or a USB drive</summary>
+    [DataMember(Name = "via")]
+    public string? Via { get; set; }
+
+    /// <summary>only the ones Windows may go on</summary>
+    [DataMember(Name = "disks")]
+    public List<DiskInfo> Disks { get; set; } = [];
+
+    public string Name => string.Join(" ", new[] { Maker, Model }.Where(part => !string.IsNullOrEmpty(part)));
 
     public static ThisComputer Read()
     {
-        var found = new ThisComputer { Via = From() };
-        Ask("SELECT SerialNumber FROM Win32_BIOS", o => found.Serial = Text(o["SerialNumber"]));
-        Ask("SELECT Manufacturer, Model, TotalPhysicalMemory FROM Win32_ComputerSystem", o =>
+        var computer = new ThisComputer
         {
-            (found.Maker, found.Model) = (Text(o["Manufacturer"]), Text(o["Model"]));
-            found.Memory = o["TotalPhysicalMemory"] is { } m ? Convert.ToInt64(m) : null;
+            Via = ReadBootSource(),
+            Disks = Imaging.Disks.ReadAll().Where(disk => disk.Bus is { } bus && InstallPlan.IsInsideComputer(bus)).ToList(),
+        };
+        ReadWmi("SELECT SerialNumber FROM Win32_BIOS", row => computer.Serial = Clean(row["SerialNumber"]));
+        ReadWmi("SELECT Manufacturer, Model, TotalPhysicalMemory FROM Win32_ComputerSystem", row =>
+        {
+            computer.Model = Clean(row["Model"]);
+            computer.Maker = ShortenMaker(Clean(row["Manufacturer"]), computer.Model);
+            computer.Memory = row["TotalPhysicalMemory"] is { } memory ? Convert.ToInt64(memory) : null;
         });
-        // "Dell Inc." and "Dell OptiPlex" make one Dell.
-        if (found.Maker is { } maker && maker.Split(' ')[0] is { Length: > 1 } first)
-        {
-            found.Maker = found.Model?.StartsWith(first, StringComparison.OrdinalIgnoreCase) == true ? null : first;
-        }
-        found.Disks = Imaging.Disks.All().Where(d => d.Bus is { } bus && InstallPlan.May(bus)).ToList();
-        found.ReadMac();
-        return found;
+        computer.ReadMac();
+        return computer;
     }
 
-    /// <summary>The network card in use, or the first one when none is connected. Null when Windows PE has no driver for any.</summary>
+    /// <summary>the network card in use, or any other; none when Windows PE has no driver for it</summary>
     public void ReadMac()
     {
         var card = NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) && n.GetPhysicalAddress().GetAddressBytes().Length == 6)
-            .OrderByDescending(n => n.OperationalStatus == OperationalStatus.Up).ThenByDescending(n => n.GetIPProperties().GatewayAddresses.Count).FirstOrDefault();
+            .Where(network => IsNetworkCard(network) && network.GetPhysicalAddress().GetAddressBytes().Length == 6)
+            .OrderByDescending(network => network.OperationalStatus == OperationalStatus.Up)
+            .ThenByDescending(network => network.GetIPProperties().GatewayAddresses.Count)
+            .FirstOrDefault();
         Mac = card is null ? null : BitConverter.ToString(card.GetPhysicalAddress().GetAddressBytes()).Replace('-', ':');
     }
 
-    // Windows PE keeps what it started from: a network boot server, or the drive the boot image was read from.
-    private static string? From()
+    public static bool IsNetworkCard(NetworkInterface network) =>
+        network.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel);
+
+    // "Dell Inc." is Dell, and nothing at all when the model already says Dell
+    private static string? ShortenMaker(string? maker, string? model)
+    {
+        var first = maker?.Split(' ')[0];
+        if (first is not { Length: > 1 })
+        {
+            return maker;
+        }
+
+        return model?.StartsWith(first, StringComparison.OrdinalIgnoreCase) == true ? null : first;
+    }
+
+    private static string? ReadBootSource()
     {
         using var control = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control");
         if (control?.GetValue("PEBootServerName") is string { Length: > 0 })
         {
             return "network";
         }
+
         if (control?.GetValue("PEBootRamdiskSourceDrive") is not string { Length: > 1 } drive)
         {
             return null;
         }
+
         try
         {
             return new DriveInfo(drive.Substring(0, 1)).DriveType == DriveType.CDRom ? "iso" : "usb";
@@ -75,28 +119,26 @@ internal sealed class ThisComputer
         }
     }
 
-    private static void Ask(string query, Action<ManagementObject> take)
+    private static void ReadWmi(string query, Action<ManagementObject> read)
     {
         try
         {
             using var search = new ManagementObjectSearcher(query);
-            foreach (ManagementObject o in search.Get())
+            using var row = search.Get().Cast<ManagementObject>().FirstOrDefault();
+            if (row is not null)
             {
-                using (o)
-                {
-                    take(o);
-                    return;
-                }
+                read(row);
             }
         }
-        catch (Exception e) when (e is ManagementException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        catch (Exception e) when (e is ManagementException or COMException or UnauthorizedAccessException)
         {
-            // Listed without it.
+            // listed without it
         }
     }
 
-    // What a board's maker left in place of a serial number or model is the same as none.
-    private static readonly HashSet<string> Filler = new(StringComparer.OrdinalIgnoreCase) { "System Serial Number", "System Product Name", "System manufacturer", "To be filled by O.E.M.", "Default string", "None", "0", "123456789" };
-
-    private static string? Text(object? value) => value?.ToString().Trim() is { Length: > 0 } s && !Filler.Contains(s) ? s : null;
+    private static string? Clean(object? value)
+    {
+        var text = value?.ToString().Trim();
+        return string.IsNullOrEmpty(text) || Placeholders.Contains(text!) ? null : text;
+    }
 }

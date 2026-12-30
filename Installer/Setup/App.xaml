@@ -2,8 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnMainWindowClose">
-  <!-- Setup's look, the client's Ink: near black, hairlines, the lab's purple for the button that goes on ("I like this type."),
-       and amber, blue and green for the actions Setup lists. Rabbid Lab Dev uses them too, with a DEV tag (DevLook). -->
   <Application.Resources>
     <FontFamily x:Key="Font">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
@@ -11,14 +9,13 @@
     <SolidColorBrush x:Key="Field" Color="#121215" />
     <SolidColorBrush x:Key="Line" Color="#1D1D21" />
     <SolidColorBrush x:Key="LineStrong" Color="#27272A" />
-    <!-- The window's own edge: faint, so it shows where the window ends over other dark windows. -->
+    <!-- lighter than the lines inside, it has to show over another dark window -->
     <SolidColorBrush x:Key="WindowEdge" Color="#2E2E34" />
     <SolidColorBrush x:Key="RowSep" Color="#18181B" />
     <SolidColorBrush x:Key="Text" Color="#ECECEF" />
     <SolidColorBrush x:Key="Title" Color="#FAFAFA" />
     <SolidColorBrush x:Key="Muted" Color="#8B8B94" />
     <SolidColorBrush x:Key="Soft" Color="#B99CFF" />
-    <!-- Links (Change installation settings and the like): neon purple. -->
     <SolidColorBrush x:Key="Link" Color="#A58BFF" />
     <SolidColorBrush x:Key="Blue" Color="#8FB1FF" />
     <SolidColorBrush x:Key="Green" Color="#5FD4A0" />
@@ -27,10 +24,8 @@
     <SolidColorBrush x:Key="Accent" Color="#5900FF" />
     <SolidColorBrush x:Key="AccentLine" Color="#7A33FF" />
     <SolidColorBrush x:Key="AccentHover" Color="#7024FF" />
-    <!-- The chosen option card, a field being typed in, and selected text. -->
     <SolidColorBrush x:Key="Picked" Color="#1A5900FF" />
     <SolidColorBrush x:Key="PickedLine" Color="#807A33FF" />
-    <!-- Selected card and certificate row: border only. -->
     <SolidColorBrush x:Key="ChosenLine" Color="#5900FF" />
     <SolidColorBrush x:Key="FocusLine" Color="#7A33FF" />
     <SolidColorBrush x:Key="Selection" Color="#5900FF" />
@@ -43,7 +38,6 @@
     <SolidColorBrush x:Key="CardBack" Color="#121215" />
     <SolidColorBrush x:Key="CardHover" Color="#18181B" />
     <SolidColorBrush x:Key="Track" Color="#1D1D21" />
-    <!-- The steps panel down the left, as the client's state panel. -->
     <SolidColorBrush x:Key="Aside" Color="#0F0F12" />
     <SolidColorBrush x:Key="Ring" Color="#222226" />
     <SolidColorBrush x:Key="StepDone" Color="#A1A1AA" />
@@ -79,8 +73,6 @@
       <Setter Property="Margin" Value="0,6,0,0" />
     </Style>
 
-    <!-- A box for a list (the actions, the settings, the addresses): the window's own colour inside a thin line,
-         as the facts under the actions; and a note above the page's content. -->
     <Style x:Key="Panel" TargetType="Border">
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Background" Value="Transparent" />
@@ -96,7 +88,6 @@
       <Setter Property="BorderThickness" Value="1" />
     </Style>
 
-    <!-- Buttons: the violet one goes on, the dark one is everything else. -->
     <Style x:Key="ButtonBase" TargetType="Button">
       <Setter Property="FontFamily" Value="{StaticResource Font}" />
       <Setter Property="FontSize" Value="13" />
@@ -165,7 +156,6 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- A small button that's just an icon (Copy beside each address). -->
     <Style x:Key="IconButton" TargetType="Button">
       <Setter Property="Width" Value="28" />
       <Setter Property="Height" Value="28" />
@@ -183,7 +173,7 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- The minimise and close buttons on the title bar. -->
+    <!-- minimize and close -->
     <Style x:Key="Chrome" TargetType="Button">
       <Setter Property="Width" Value="46" />
       <Setter Property="Height" Value="33" />
@@ -227,7 +217,7 @@
       </Setter>
     </Style>
 
-    <!-- The × that clears a text box: grey, lighter with a round backing on hover. Not a tab stop, so typing isn't interrupted. -->
+    <!-- no tab stop, tabbing goes from box to box -->
     <Style x:Key="ClearButton" TargetType="Button">
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Cursor" Value="Hand" />
@@ -252,7 +242,7 @@
       </Setter>
     </Style>
 
-    <!-- A text box with an × on the right that empties it, shown while there's something to clear. -->
+    <!-- the × only shows while there is something to clear -->
     <Style x:Key="ClearableBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
       <Setter Property="Template">
         <Setter.Value>
@@ -282,7 +272,7 @@
       </Setter>
     </Style>
 
-    <!-- A text box without its own box, for fields drawn around it and text to copy. -->
+    <!-- text to copy, inside a box of its own -->
     <Style x:Key="BareBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Height" Value="Auto" />
@@ -333,7 +323,6 @@
       </Setter>
     </Style>
 
-    <!-- A certificate to pick, inside a card choice: a slimmer row. -->
     <Style x:Key="CertChoice" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -365,7 +354,7 @@
       </Setter>
     </Style>
 
-    <!-- Keyboard focus around a card: shown only when tabbing, never on a click. -->
+    <!-- shows when tabbing, never on a click -->
     <Style x:Key="CardFocus">
       <Setter Property="Control.Template">
         <Setter.Value>
@@ -374,7 +363,6 @@
       </Setter>
     </Style>
 
-    <!-- A choice shown as a card: the picked one gets an accent border. -->
     <Style x:Key="CardChoice" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{StaticResource CardFocus}" />
@@ -421,7 +409,6 @@
       </Setter>
     </Style>
 
-    <!-- Thin scroll bars: faint until hovered. -->
     <Style TargetType="ScrollBar">
       <Setter Property="Width" Value="6" />
       <Setter Property="Margin" Value="8,0,0,0" />

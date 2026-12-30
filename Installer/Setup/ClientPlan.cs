@@ -1,68 +1,79 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.Serialization.Json;
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace RabbidLab.Setup
+namespace RabbidLab.Setup;
+
+/// <summary>what removing the server means for the computers that run its client</summary>
+public static class ClientPlan
 {
-    /// <summary>What removing the server means for its clients: uninstall the local one if it points here, and count the other computers still on it.</summary>
-    public static class ClientPlan
+    /// <summary>a client unlocks itself after this many days without its server, unless the settings say otherwise</summary>
+    public const int UsualDays = 30;
+
+    /// <summary>true when a client with this server address belongs to the server on this computer</summary>
+    public static bool Ours(string server, ICollection<int> ports, Func<string, bool> isHere)
     {
-        /// <summary>The days without the server after which a client's lock lets go, unless the server's settings say otherwise.</summary>
-        public const int UsualDays = 30;
+        return Uri.TryCreate(server, UriKind.Absolute, out var address)
+            && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp)
+            && ports.Contains(address.Port)
+            && isHere(address.DnsSafeHost);
+    }
 
-        /// <summary>True if the client's server address is this computer on one of the server's ports.</summary>
-        public static bool Ours(string server, ICollection<int> ports, Func<string, bool> here)
+    /// <summary>how many other computers are in clients.json, and after how many days they unlock (0 is never)</summary>
+    public static (int Others, int Days) Others(byte[] clientsJson, string thisComputer)
+    {
+        if (clientsJson == null || clientsJson.Length == 0)
         {
-            return Uri.TryCreate(server, UriKind.Absolute, out var at) && (at.Scheme == Uri.UriSchemeHttps || at.Scheme == Uri.UriSchemeHttp)
-                && ports.Contains(at.Port) && here(at.DnsSafeHost);
+            return (0, UsualDays);
         }
 
-        /// <summary>Reads clients.json: how many other computers have the client, and after how many days their lock releases (0 = never). Unreadable = none.</summary>
-        public static (int Others, int Days) Others(byte[] clientsJson, string thisComputer)
+        try
         {
-            if (clientsJson == null || clientsJson.Length == 0)
-            {
-                return (0, UsualDays);
-            }
-            try
-            {
-                // Past a byte order mark, which the reader doesn't take.
-                var skip = clientsJson.Length >= 3 && clientsJson[0] == 0xEF && clientsJson[1] == 0xBB && clientsJson[2] == 0xBF ? 3 : 0;
-                XElement root;
-                using (var reader = JsonReaderWriterFactory.CreateJsonReader(clientsJson, skip, clientsJson.Length - skip, XmlDictionaryReaderQuotas.Max))
-                {
-                    root = XElement.Load(reader);
-                }
-                var others = root.Element("clients")?.Elements()
-                    .Count(c => !string.Equals((string) c.Element("computer"), thisComputer, StringComparison.OrdinalIgnoreCase)) ?? 0;
-                var days = int.TryParse((string) root.Element("unlockAfterDays"), out var said) && said >= 0 ? said : UsualDays;
-                return (others, days);
-            }
-            catch (Exception e) when (e is XmlException || e is FormatException || e is InvalidOperationException)
-            {
-                return (0, UsualDays);
-            }
+            var root = ReadJson(clientsJson);
+            var others = root.Element("clients")?
+                .Elements()
+                .Count(client => !string.Equals((string) client.Element("computer"), thisComputer, StringComparison.OrdinalIgnoreCase));
+            var isSet = int.TryParse((string) root.Element("unlockAfterDays"), out var days) && days >= 0;
+            return (others ?? 0, isSet ? days : UsualDays);
+        }
+        catch (Exception e) when (e is XmlException || e is FormatException || e is InvalidOperationException)
+        {
+            return (0, UsualDays);
+        }
+    }
+
+    /// <summary>the warning on the Remove page, null when no other computer has the client</summary>
+    public static string OthersNote(int others, int days)
+    {
+        if (others <= 0)
+        {
+            return null;
         }
 
-        /// <summary>The Remove page's note about the other computers; null when there are none.</summary>
-        public static string OthersNote(int others, int days)
-        {
-            if (others <= 0)
-            {
-                return null;
-            }
-            var what = others == 1 ? "The Rabbid Lab client is installed on 1 other computer" : $"The Rabbid Lab client is installed on {others} other computers";
-            var each = others == 1 ? "that computer" : "each computer";
-            const string script = "After this server is removed, the client can be removed only with Remove-RabbidLabClient.ps1 (in the Tools folder of the Rabbid Lab GitHub repository)";
-            var after = days > 0
-                ? $"{script}, or uninstalled after the uninstall lock expires {days} days later."
-                : $"{script}. This server is configured to never release the uninstall lock.";
-            return $"{what}, and uninstalling the client requires approval from this server. Before you remove all data, uninstall the client from {each}: "
-                + $"in Rabbid Lab, go to Devices, select the computer, and then select Uninstall now. {after}";
-        }
+        var installedOn = others == 1
+            ? "The Rabbid Lab client is installed on 1 other computer"
+            : $"The Rabbid Lab client is installed on {others} other computers";
+        var fromEach = others == 1 ? "that computer" : "each computer";
+        const string script = "After this server is removed, the client can be removed only with Remove-RabbidLabClient.ps1 (in the Tools folder of the Rabbid Lab GitHub repository)";
+        var afterwards = days > 0
+            ? $"{script}, or uninstalled after the uninstall lock expires {days} days later."
+            : $"{script}. This server is configured to never release the uninstall lock.";
+        return $"{installedOn}, and uninstalling the client requires approval from this server. Before you remove all data, uninstall the client from {fromEach}: "
+            + $"in Rabbid Lab, go to Devices, select the computer, and then select Uninstall now. {afterwards}";
+    }
+
+    private static XElement ReadJson(byte[] json)
+    {
+        // the reader chokes on a byte order mark
+        using var file = new StreamReader(new MemoryStream(json));
+        var text = Encoding.UTF8.GetBytes(file.ReadToEnd());
+        using var reader = JsonReaderWriterFactory.CreateJsonReader(text, XmlDictionaryReaderQuotas.Max);
+        return XElement.Load(reader);
     }
 }

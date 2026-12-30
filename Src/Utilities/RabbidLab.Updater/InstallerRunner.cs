@@ -2,25 +2,30 @@ using System.Diagnostics;
 
 namespace RabbidLab.Updater;
 
-/// <summary>Starts Rabbid Lab's own installer, quietly, to update in place.</summary>
 public interface IInstallerRunner
 {
     void Run(string installer, string log);
 }
 
-/// <summary>Runs the installer with /quiet /acceptlicense: it reuses the earlier answers, stops this service, replaces the program and starts the service again. /noupdatecheck: install the verified download without asking GitHub for a newer one.</summary>
+/// <summary>starts Setup without a window, it keeps the settings and restarts the service</summary>
 public sealed class InstallerRunner : IInstallerRunner
 {
     public void Run(string installer, string log)
     {
-        var start = new ProcessStartInfo(installer) { UseShellExecute = false, CreateNoWindow = true };
+        var start = new ProcessStartInfo(installer)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
         start.ArgumentList.Add("/quiet");
         start.ArgumentList.Add("/acceptlicense");
+
+        // this one is verified, Setup shouldn't look for another
         start.ArgumentList.Add("/noupdatecheck");
         start.ArgumentList.Add("/log=" + log);
-        Process.Start(start);
+        using var started = Process.Start(start);
     }
 }
 
-/// <summary>Windows wouldn't run the installer. The message says what stopped it and how to allow it, in sentences.</summary>
+/// <summary>Windows won't run the installer; the message says what blocked it and how to allow it</summary>
 public sealed class InstallerBlockedException(string message, Exception inner) : Exception(message, inner);

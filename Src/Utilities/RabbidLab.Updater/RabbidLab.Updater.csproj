@@ -1,8 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Rabbid Lab's update engine (UpdateEngine.cs): deciding when a newer release installs, checking Rabbid Lab's
-       release signature, downloading and verifying the installer, and running it. It knows nothing of the web console,
-       the license or the settings: the console tells it those through IUpdateSource and IUpdateHost. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>

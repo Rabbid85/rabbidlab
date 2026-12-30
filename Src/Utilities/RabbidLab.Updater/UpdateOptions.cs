@@ -1,44 +1,46 @@
 namespace RabbidLab.Updater;
 
-/// <summary>How Rabbid Lab updates itself: how often it looks, how long it waits, and the key releases are signed with.</summary>
+/// <summary>how often it looks, how long it waits, and the key a release has to be signed with</summary>
 public sealed class UpdateOptions
 {
-    /// <summary>How often it looks at what the source last offered.</summary>
     public TimeSpan Every { get; set; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>Nothing in the first moments after starting, so the source's first check-in has answered.</summary>
+    /// <summary>nothing installs this soon after a start, the source hasn't answered yet</summary>
     public TimeSpan SettleTime { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>How long an action by a signed-in person counts as using the console (background polls don't). With automatic install on, a newer version installs once nobody has used the console for this long; until then it is offered and installs on Install now.</summary>
+    /// <summary>how long the console counts as in use after somebody did something in it</summary>
     public TimeSpan InUseFor { get; set; } = TimeSpan.FromMinutes(2);
 
-    /// <summary>A version that didn't install isn't tried again by itself for this long.</summary>
+    /// <summary>a version that failed isn't tried again by itself for this long</summary>
     public TimeSpan RetryAfter { get; set; } = TimeSpan.FromHours(6);
 
-    /// <summary>Check for updates doesn't ask the source again if anything asked it this recently.</summary>
+    /// <summary>Check for updates uses the last answer while it's newer than this</summary>
     public TimeSpan AskAgainAfter { get; set; } = TimeSpan.FromSeconds(15);
 
-    /// <summary>A page opening (the sign-in page) asks the source again unless its last check-in is newer than this.</summary>
+    /// <summary>a page that opens asks again when the last answer is older than this</summary>
     public TimeSpan CheckWhenOpened { get; set; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>A page that stays open asks the source again once its last check is older than this: one small request at most this often, and only while someone is looking.</summary>
+    /// <summary>the same for a page that stays open</summary>
     public TimeSpan CheckWhileOpen { get; set; } = TimeSpan.FromMinutes(5);
 
-    /// <summary>The longest a download may take in all.</summary>
+    /// <summary>for the whole download</summary>
     public TimeSpan DownloadLimit { get; set; } = TimeSpan.FromMinutes(15);
 
-    /// <summary>The longest a download may go without a byte arriving: a stalled one ends with its reason.</summary>
+    /// <summary>without a single byte arriving</summary>
     public TimeSpan StallAfter { get; set; } = TimeSpan.FromMinutes(2);
 
-    /// <summary>A download piece still in flight after this long, once nothing else is left to start, is requested again on a free connection.</summary>
+    /// <summary>once nothing else is left, a piece this slow is asked for a second time</summary>
     public TimeSpan RaceAfter { get; set; } = TimeSpan.FromSeconds(4);
 
-    /// <summary>Once the installer has started, this long counts as installing: it restarts Rabbid Lab within it.</summary>
+    /// <summary>before a failed piece is asked for again, longer after every failure</summary>
+    public TimeSpan RetryPieceAfter { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>Setup restarts the console within this</summary>
     public TimeSpan InstallWait { get; set; } = TimeSpan.FromMinutes(3);
 
-    /// <summary>How long the engine announces "installing" before starting the installer (which stops the console): long enough for every open page to hear it.</summary>
+    /// <summary>every open page hears about the installation before Setup stops the console</summary>
     public TimeSpan Announce { get; set; } = TimeSpan.FromSeconds(3);
 
-    /// <summary>The public key every release must be signed with (Rabbid Lab's offline release key; the tests use their own).</summary>
+    /// <summary>tests sign with their own</summary>
     public string ReleasePublicKey { get; set; } = Release.ReleaseKey;
 }

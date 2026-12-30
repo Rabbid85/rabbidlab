@@ -5,53 +5,113 @@ using System.Security;
 
 namespace RabbidLab.Imaging;
 
-/// <summary>What installing an image writes and checks, without doing any of it: which disk may be erased, how it is laid out, and what the new Windows is told. The server's tests check it too.</summary>
+/// <summary>which disk may be erased, how it's laid out and what the new Windows is told; it does none of it</summary>
 internal static class InstallPlan
 {
-    // Windows' bus types (STORAGE_BUS_TYPE) for disks inside a computer: SCSI, ATA, RAID, SAS, SATA, eMMC, virtual machines' disks, NVMe, storage class memory, UFS.
-    private static readonly int[] Inside = { 1, 3, 8, 10, 11, 13, 14, 17, 18, 19 };
+    /// <summary>the bus type of a virtual disk in a file, which only a test may erase</summary>
+    public const int FileDisk = 15;
 
-    /// <summary>A virtual disk in a file, which only a test may erase.</summary>
-    public const int InAFile = 15;
+    private const long Gigabyte = 1024 * 1024 * 1024;
 
-    /// <summary>Whether Windows may go on a disk with this bus type. Never on USB, SD cards, iSCSI, Fibre Channel or a kind that is not known.</summary>
-    public static bool May(int bus) => Inside.Contains(bus);
+    // STORAGE_BUS_TYPE
+    private static readonly int[] InsideComputer =
+    [
+        1, // SCSI
+        3, // ATA
+        8, // RAID
+        10, // SAS
+        11, // SATA
+        13, // eMMC
+        14, // a virtual machine's disk
+        17, // NVMe
+        18, // storage class memory
+        19, // UFS
+    ];
 
-    /// <summary>Why the disk that was approved cannot be erased, or null when it is the same one still. A size of null is not checked: the disk the old Windows is on.</summary>
-    public static string? Problem(int number, long? size, long room, int? foundBus, long foundSize) =>
-        foundBus is not { } bus ? $"Disk {number} is no longer in this computer."
-        : !May(bus) ? $"Disk {number} is not a disk inside this computer."
-        : size is { } approved && approved != foundSize ? $"Disk {number} is not the disk that was approved: its size is different."
-        : foundSize < room ? $"Disk {number} has {foundSize / 1073741824} GB, and the image needs {room / 1073741824} GB." : null;
+    /// <summary>never USB, SD cards, iSCSI, Fibre Channel or a kind nobody knows</summary>
+    public static bool IsInsideComputer(int bus) => InsideComputer.Contains(bus);
 
-    /// <summary>Drive letters for the three partitions, as Microsoft's own scripts name them, or the next free ones.</summary>
+    /// <summary>why the approved disk can't be erased, or null; without a size it's the disk the old Windows is on</summary>
+    public static string? Problem(int number, long? approvedSize, long room, int? bus, long size)
+    {
+        if (bus is null)
+        {
+            return $"Disk {number} is no longer in this computer.";
+        }
+
+        if (!IsInsideComputer(bus.Value))
+        {
+            return $"Disk {number} is not a disk inside this computer.";
+        }
+
+        if (approvedSize is not null && approvedSize != size)
+        {
+            return $"Disk {number} is not the disk that was approved: its size is different.";
+        }
+
+        return size < room ? $"Disk {number} has {size / Gigabyte} GB, and the image needs {room / Gigabyte} GB." : null;
+    }
+
+    /// <summary>S, W and R as in Microsoft's own scripts, or the next free ones</summary>
     public static (char System, char Windows, char Recovery) Letters(IEnumerable<char> taken)
     {
-        var free = "SWRTUVYZQPONMLKJIHGFED".Where(c => !taken.Select(char.ToUpperInvariant).Contains(c)).Take(3).ToArray();
+        var used = taken.Select(char.ToUpperInvariant).ToList();
+        var free = "SWRTUVYZQPONMLKJIHGFED".Where(letter => !used.Contains(letter)).Take(3).ToArray();
+        if (free.Length < 3)
+        {
+            throw new InvalidOperationException("Three free drive letters are needed. Disconnect some drives and try again.");
+        }
+
         return (free[0], free[1], free[2]);
     }
 
-    /// <summary>DiskPart's script for the whole disk, laid out as Microsoft documents it: the boot partition, Windows, and the recovery environment behind it.</summary>
-    public static string DiskPart(int disk, bool uefi, (char System, char Windows, char Recovery) at) => string.Join("\r\n", uefi
-        ? new[]
-        {
-            $"select disk {disk}", "clean", "convert gpt",
-            "create partition efi size=260", "format quick fs=fat32 label=\"System\"", $"assign letter={at.System}",
+    /// <summary>DiskPart's script for the whole disk, laid out as Microsoft documents it</summary>
+    public static string DiskPart(int disk, bool isUefi, (char System, char Windows, char Recovery) letters)
+    {
+        string[] uefi =
+        [
+            $"select disk {disk}",
+            "clean",
+            "convert gpt",
+            "create partition efi size=260",
+            "format quick fs=fat32 label=\"System\"",
+            $"assign letter={letters.System}",
             "create partition msr size=16",
-            "create partition primary", "shrink minimum=1024", "format quick fs=ntfs label=\"Windows\"", $"assign letter={at.Windows}",
-            "create partition primary", "format quick fs=ntfs label=\"Recovery\"", $"assign letter={at.Recovery}", "set id=\"de94bba4-06d1-4d40-a16a-bfd50179d6ac\"", "gpt attributes=0x8000000000000001",
-            "exit", "",
-        }
-        : new[]
-        {
-            $"select disk {disk}", "clean",
-            "create partition primary size=100", "format quick fs=ntfs label=\"System\"", $"assign letter={at.System}", "active",
-            "create partition primary", "shrink minimum=1024", "format quick fs=ntfs label=\"Windows\"", $"assign letter={at.Windows}",
-            "create partition primary", "format quick fs=ntfs label=\"Recovery\"", $"assign letter={at.Recovery}", "set id=27",
-            "exit", "",
-        });
+            "create partition primary",
+            "shrink minimum=1024",
+            "format quick fs=ntfs label=\"Windows\"",
+            $"assign letter={letters.Windows}",
+            "create partition primary",
+            "format quick fs=ntfs label=\"Recovery\"",
+            $"assign letter={letters.Recovery}",
+            "set id=\"de94bba4-06d1-4d40-a16a-bfd50179d6ac\"",
+            "gpt attributes=0x8000000000000001",
+            "exit",
+            "",
+        ];
+        string[] bios =
+        [
+            $"select disk {disk}",
+            "clean",
+            "create partition primary size=100",
+            "format quick fs=ntfs label=\"System\"",
+            $"assign letter={letters.System}",
+            "active",
+            "create partition primary",
+            "shrink minimum=1024",
+            "format quick fs=ntfs label=\"Windows\"",
+            $"assign letter={letters.Windows}",
+            "create partition primary",
+            "format quick fs=ntfs label=\"Recovery\"",
+            $"assign letter={letters.Recovery}",
+            "set id=27",
+            "exit",
+            "",
+        ];
+        return string.Join("\r\n", isUefi ? uefi : bios);
+    }
 
-    /// <summary>The answer file for the new Windows' first start: its name. Everything else it asks, as a new computer does.</summary>
+    /// <summary>the answer file: only the name, Windows asks the rest as on a new computer</summary>
     public static string Unattend(string computer) => $"""
         <?xml version="1.0" encoding="utf-8"?>
         <unattend xmlns="urn:schemas-microsoft-com:unattend">

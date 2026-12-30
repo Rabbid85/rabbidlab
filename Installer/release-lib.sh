@@ -38,16 +38,38 @@ write_manifest() {
 EOF
 }
 
+# release_exists <tag>
+# 0 when it's on GitHub, 1 when it isn't, 2 when GitHub didn't answer.
+release_exists() {
+  local tag="$1" try answer
+  for try in 1 2 3 4 5; do
+    if answer=$(gh release view "$tag" --json tagName 2>&1); then
+      return 0
+    fi
+    case "$answer" in
+      *'release not found'*) return 1 ;;
+    esac
+    sleep 5
+  done
+  echo "GitHub did not say whether the release $tag exists: $answer" >&2
+  return 2
+}
+
 # put_release <tag> <title> <notes> <prerelease: yes|no> <file>... <release.json>
 # Creates the GitHub release, or re-uploads its files. release.json goes last so it never points at a missing installer.
 put_release() {
   local tag="$1" title="$2" notes="$3" prerelease="$4"
   shift 4
+  local found=0
+  release_exists "$tag" || found=$?
+  if [ "$found" = 2 ]; then
+    return 1
+  fi
   # Notes go through a file: a prod release's notes are too long for a Windows command line.
   local said
   said=$(mktemp)
   printf '%s\n' "$notes" > "$said"
-  if gh release view "$tag" >/dev/null 2>&1; then
+  if [ "$found" = 0 ]; then
     if [ "$prerelease" = yes ]; then
       gh release edit "$tag" --prerelease --title "$title" --notes-file "$said" >/dev/null
     fi

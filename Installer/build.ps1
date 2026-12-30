@@ -59,7 +59,7 @@ if ($Stage -ne 'Setup') {
     } elseif (-not (Test-Path (Join-Path $clientOut 'RabbidLab-Client.exe'))) {
         throw "No client to put in the MSI: build.ps1 -Stage Client first ($clientOut is missing)."
     }
-    # The client's file version must be the project's ClientVersion. 1.1.444 shipped a stale MSI (exe version 0.0.0.0) and the upgrade removed the client. So bin and obj are wiped first and the built exe's version is checked before anything is published.
+    # A stale exe in the MSI would remove the client on an upgrade, so its version is checked before anything is published.
     $made = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $clientOut 'RabbidLab-Client.exe')).FileVersion
     if ($made -ne "$clientVersion.0") { throw "The client's file version is $made, not $clientVersion.0: it would not replace an older client. Nothing was published." }
     foreach ($old in 'bin', 'obj') { $p = Join-Path $client "Installer\$old"; if (Test-Path $p) { Remove-Item $p -Recurse -Force } }

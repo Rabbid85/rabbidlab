@@ -3,89 +3,82 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 
-namespace RabbidLab.Setup
+namespace RabbidLab.Setup;
+
+/// <summary>the headlines the update page shows, from RELEASE_NOTES in the console's own script</summary>
+internal static class WhatsNew
 {
-    /// <summary>What's new for the update window: headlines from RELEASE_NOTES in console.js (inside payload.zip) for versions after the installed one, newest first. Empty if none.</summary>
-    internal static class WhatsNew
+    private const int MostShown = 4;
+
+    // ['1.1.650', [ 'one note', 'another' ]],
+    private static readonly Regex VersionBlock = new Regex(@"\['(\d+\.\d+\.\d+)', \[(.*?)\]\],", RegexOptions.Singleline);
+    private static readonly Regex Note = new Regex(@"'((?:[^'\\]|\\.)*)'", RegexOptions.Singleline);
+
+    /// <summary>empty when there is nothing newer to tell</summary>
+    public static List<string> Since(string installed)
     {
-        public static List<string> Since(string installed, int most = 4)
+        try
         {
-            var notes = new List<string>();
-            try
+            using var payload = Payload.Program();
+            var script = payload?.Entries.FirstOrDefault(IsConsoleScript);
+            if (script == null)
             {
-                using (var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip"))
-                {
-                    if (payload == null)
-                    {
-                        return notes;
-                    }
-                    using (var zip = new ZipArchive(payload, ZipArchiveMode.Read))
-                    {
-                        var entry = zip.Entries.FirstOrDefault(e => e.FullName.Replace('\\', '/').EndsWith("wwwroot/Assets/console.js", StringComparison.OrdinalIgnoreCase));
-                        if (entry == null)
-                        {
-                            return notes;
-                        }
-                        using (var reader = new StreamReader(entry.Open()))
-                        {
-                            notes.AddRange(Parse(reader.ReadToEnd(), installed));
-                        }
-                    }
-                }
+                return new List<string>();
             }
-            catch (Exception e) when (e is IOException || e is InvalidDataException)
-            {
-                return notes;
-            }
-            return notes.Take(most).ToList();
+
+            using var reader = new StreamReader(script.Open());
+            return Parse(reader.ReadToEnd(), installed).Take(MostShown).ToList();
+        }
+        catch (Exception e) when (e is IOException || e is InvalidDataException)
+        {
+            return new List<string>();
+        }
+    }
+
+    /// <summary>the first sentence of every note after the installed version, the newest first</summary>
+    public static IEnumerable<string> Parse(string script, string installed)
+    {
+        var start = script.IndexOf("const RELEASE_NOTES = [", StringComparison.Ordinal);
+        if (start < 0)
+        {
+            yield break;
         }
 
-        /// <summary>Each note of every version newer than installed, its first sentence, newest version first.</summary>
-        public static IEnumerable<string> Parse(string script, string installed)
+        Version.TryParse(installed ?? "", out var from);
+        foreach (Match block in VersionBlock.Matches(script, start))
         {
-            var start = script.IndexOf("const RELEASE_NOTES = [", StringComparison.Ordinal);
-            if (start < 0)
+            if (from != null && Version.Parse(block.Groups[1].Value) <= from)
             {
                 yield break;
             }
-            Version.TryParse(installed ?? "", out var from);
-            foreach (Match version in VersionBlock.Matches(script, start))
+
+            foreach (Match note in Note.Matches(block.Groups[2].Value))
             {
-                if (!Version.TryParse(version.Groups[1].Value, out var v))
-                {
-                    continue;
-                }
-                if (from != null && v <= from)
-                {
-                    yield break; // newest first: everything after this is older still
-                }
-                foreach (Match note in Note.Matches(version.Groups[2].Value))
-                {
-                    yield return FirstSentence(note.Groups[1].Value.Replace("\\'", "'"));
-                }
-                if (from == null)
-                {
-                    yield break; // no version to compare with: the newest's notes only
-                }
+                yield return Headline(note.Groups[1].Value.Replace("\\'", "'"));
+            }
+
+            // nothing to compare with, so only the newest
+            if (from == null)
+            {
+                yield break;
             }
         }
+    }
 
-        /// <summary>A note's headline: its first sentence, or the text before the colon if that comes first.</summary>
-        private static string FirstSentence(string text)
+    private static bool IsConsoleScript(ZipArchiveEntry entry) =>
+        entry.FullName.Replace('\\', '/').EndsWith("wwwroot/Assets/console.js", StringComparison.OrdinalIgnoreCase);
+
+    private static string Headline(string text)
+    {
+        var colon = text.IndexOf(": ", StringComparison.Ordinal);
+        var end = text.IndexOf(". ", StringComparison.Ordinal);
+        if (colon > 20 && (end < 0 || colon < end))
         {
-            var end = text.IndexOf(". ", StringComparison.Ordinal);
-            var colon = text.IndexOf(": ", StringComparison.Ordinal);
-            if (colon > 20 && (end < 0 || colon < end))
-            {
-                return text.Substring(0, colon) + ".";
-            }
-            return end > 0 ? text.Substring(0, end + 1) : text;
+            return text.Substring(0, colon) + ".";
         }
 
-        private static readonly Regex VersionBlock = new Regex(@"\['(\d+\.\d+\.\d+)', \[(.*?)\]\],", RegexOptions.Singleline);
-        private static readonly Regex Note = new Regex(@"'((?:[^'\\]|\\.)*)'", RegexOptions.Singleline);
+        return end > 0 ? text.Substring(0, end + 1) : text;
     }
 }
