@@ -1,42 +1,24 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace RabbidLab.Server;
 
-/// <summary>One signed-in session: who, as what, how they signed in, from where, and when it was last heard from.</summary>
-public sealed class Session
-{
-    public string Id { get; set; } = "";
-    public string Username { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Source { get; set; } = "";
-
-    /// <summary>The AD domain or computer they signed in with, and the role groups they were in: what their roles derive from.</summary>
-    public string? Domain { get; set; }
-    public List<string> Groups { get; set; } = [];
-    public bool Remembered { get; set; }
-    public DateTimeOffset Started { get; set; }
-    public DateTimeOffset LastSeen { get; set; }
-
-    /// <summary>When they last did something: signed in, or a click, key or scroll the page reported. Polls don't count.</summary>
-    public DateTimeOffset Active { get; set; }
-    public DateTimeOffset? Expires { get; set; }
-    public string? Address { get; set; }
-    public string? Agent { get; set; }
-
-    /// <summary>The sign-in itself, encrypted: what the cookie used to carry.</summary>
-    public string Ticket { get; set; } = "";
-}
-
-/// <summary>Server-side sessions; the cookie holds only the session id, so admins can see who is signed in and sign them out. Saved to sessions.json with the tickets encrypted, so an update or restart signs nobody out.</summary>
+/// <summary>who is signed in. The cookie is only an id, everything else is in sessions.json so a restart signs nobody out</summary>
 public sealed class Sessions : ITicketStore, IDisposable
 {
-    private static readonly TimeSpan SaveEvery = TimeSpan.FromSeconds(30); // last seen changes on every request
-    private const string Asking = "rabbidlab.session";
+    private const string CurrentKey = "rabbidlab.session";
+
+    /// <summary>a tab in the background may only report once a minute, so it gets three</summary>
+    public static readonly TimeSpan TabAlive = TimeSpan.FromMinutes(3);
+
+    /// <summary>a reload closes the tab and opens it again, so the last one closing doesn't end it right away</summary>
+    public static readonly TimeSpan Closing = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan SaveEvery = TimeSpan.FromSeconds(30);
+
     private readonly JsonFile<List<Session>> file;
     private readonly IDataProtector protector;
     private readonly TimeProvider clock;
@@ -44,62 +26,11 @@ public sealed class Sessions : ITicketStore, IDisposable
     private readonly Timer saver;
     private readonly Dictionary<string, Session> sessions = [];
     private readonly Dictionary<string, AuthenticationTicket> tickets = [];
-    private bool changed;
 
-    /// <summary>A console tab counts as open this long after it was last heard from: a hidden tab may check in once a minute.</summary>
-    public static readonly TimeSpan TabAlive = TimeSpan.FromMinutes(3);
-
-    /// <summary>After the last tab closes the session ends this long after, unless a tab reopens (a reload does, in a second or two).</summary>
-    public static readonly TimeSpan Closing = TimeSpan.FromSeconds(5);
-
-    // Open console tabs per session (tab id and last heartbeat), and when a session whose last tab closed should end. Memory only.
+    // open tabs per session, and when a session without any should end
     private readonly Dictionary<string, Dictionary<string, DateTimeOffset>> tabs = [];
     private readonly Dictionary<string, DateTimeOffset> leaving = [];
-
-    private Lock gate => file.Gate;
-
-    /// <summary>A console tab opened or is still open (gone false), or closed (gone true).</summary>
-    public void Tab(string session, string tab, bool gone)
-    {
-        lock (gate)
-        {
-            if (!sessions.ContainsKey(session))
-            {
-                return;
-            }
-            var now = clock.GetUtcNow();
-            if (!tabs.TryGetValue(session, out var open))
-            {
-                tabs[session] = open = [];
-            }
-            foreach (var old in open.Where(t => now - t.Value > TabAlive).Select(t => t.Key).ToList())
-            {
-                open.Remove(old);
-            }
-            if (gone)
-            {
-                open.Remove(tab);
-                if (open.Count == 0)
-                {
-                    leaving[session] = now + Closing;
-                }
-            }
-            else
-            {
-                open[tab] = now;
-                leaving.Remove(session);
-            }
-        }
-    }
-
-    /// <summary>Whether this session's last console tab closed and none opened again since: it's over.</summary>
-    public bool Closed(string session)
-    {
-        lock (gate)
-        {
-            return leaving.TryGetValue(session, out var at) && clock.GetUtcNow() >= at;
-        }
-    }
+    private bool changed;
 
     public Sessions(DataFolder folder, IDataProtectionProvider protection, TimeProvider clock)
     {
@@ -107,138 +38,160 @@ public sealed class Sessions : ITicketStore, IDisposable
         protector = protection.CreateProtector("RabbidLab.Sessions");
         this.clock = clock;
         log = folder.Log;
-        try
-        {
-            foreach (var s in file.Read())
-            {
-                // Saved before Active was kept: counted from when it was last seen.
-                if (s.Active == default)
-                {
-                    s.Active = s.LastSeen;
-                }
-                sessions[s.Id] = s;
-            }
-        }
-        catch (IOException)
-        {
-            // A file that can't be opened signs everyone out, nothing worse.
-        }
-        // Last seen is written here, off the requests that change it.
+        Load();
+
+        // last seen changes with every request, so it's written from here
         saver = new Timer(_ => Flush(), null, SaveEvery, SaveEvery);
     }
 
-    public void Dispose() => saver.Dispose();
+    private Lock Gate => file.Gate;
 
-    /// <summary>The id of the session making this request, once sign-in has read its cookie.</summary>
-    public static string? Current(HttpContext context) => context.Items[Asking] as string;
+    /// <summary>the id of the session this request came with</summary>
+    public static string? Current(HttpContext context) => context.Items[CurrentKey] as string;
 
-    /// <summary>Everyone signed in now, the most recently seen first.</summary>
+    /// <summary>the last one seen first</summary>
     public IReadOnlyList<Session> All()
     {
-        lock (gate)
+        lock (Gate)
         {
             Prune();
-            return [.. sessions.Values.OrderByDescending(s => s.LastSeen)];
+            return [.. sessions.Values.OrderByDescending(session => session.LastSeen)];
         }
     }
 
     public Session? Find(string id)
     {
-        lock (gate)
+        lock (Gate)
         {
             return sessions.GetValueOrDefault(id);
         }
     }
 
-    /// <summary>Marks a session as just used by its person, for Sign out when idle.</summary>
+    /// <summary>somebody clicked or typed, so it isn't idle</summary>
     public void Touch(string id)
     {
-        lock (gate)
+        lock (Gate)
         {
-            if (sessions.TryGetValue(id, out var s))
+            if (sessions.TryGetValue(id, out var session))
             {
-                s.Active = clock.GetUtcNow();
+                session.Active = clock.GetUtcNow();
                 changed = true;
             }
         }
     }
 
-    /// <summary>Ends a session: its next request finds itself signed out.</summary>
+    /// <summary>a console tab opened or is still there, or it closed</summary>
+    public void Tab(string id, string tab, bool isGone)
+    {
+        lock (Gate)
+        {
+            if (!sessions.ContainsKey(id))
+            {
+                return;
+            }
+
+            var now = clock.GetUtcNow();
+            if (!tabs.TryGetValue(id, out var open))
+            {
+                open = [];
+                tabs[id] = open;
+            }
+
+            foreach (var (old, seen) in open)
+            {
+                if (now - seen > TabAlive)
+                {
+                    open.Remove(old);
+                }
+            }
+
+            if (!isGone)
+            {
+                open[tab] = now;
+                leaving.Remove(id);
+                return;
+            }
+
+            open.Remove(tab);
+            if (open.Count == 0)
+            {
+                leaving[id] = now + Closing;
+            }
+        }
+    }
+
+    /// <summary>its last tab closed and nobody opened another one</summary>
+    public bool IsClosed(string id)
+    {
+        lock (Gate)
+        {
+            return leaving.TryGetValue(id, out var at) && clock.GetUtcNow() >= at;
+        }
+    }
+
+    /// <summary>false when it had ended already</summary>
     public bool End(string id)
     {
-        lock (gate)
+        lock (Gate)
         {
-            tickets.Remove(id);
-            tabs.Remove(id);
-            leaving.Remove(id);
-            if (!sessions.Remove(id))
+            if (!sessions.ContainsKey(id))
             {
                 return false;
             }
+
+            Forget(id);
             Save();
             return true;
         }
     }
 
-    /// <summary>Writes what's changed, such as when Rabbid Lab stops.</summary>
     public void Flush()
     {
-        try
+        lock (Gate)
         {
-            lock (gate)
+            if (changed)
             {
-                if (changed)
-                {
-                    Save();
-                }
+                Save();
             }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            log.LogWarning(e, "sessions.json could not be written");
         }
     }
 
-    public Task<string> StoreAsync(AuthenticationTicket ticket) => Task.FromResult(Store(ticket, null));
+    public void Dispose() => saver.Dispose();
 
-    public Task<string> StoreAsync(AuthenticationTicket ticket, CancellationToken cancellationToken) => Task.FromResult(Store(ticket, null));
+    Task<string> ITicketStore.StoreAsync(AuthenticationTicket ticket) => Task.FromResult(Store(ticket, null));
 
-    public Task<string> StoreAsync(AuthenticationTicket ticket, HttpContext httpContext, CancellationToken cancellationToken) => Task.FromResult(Store(ticket, httpContext));
+    Task<string> ITicketStore.StoreAsync(AuthenticationTicket ticket, HttpContext httpContext, CancellationToken cancellationToken) =>
+        Task.FromResult(Store(ticket, httpContext));
 
-    public Task RenewAsync(string key, AuthenticationTicket ticket) => Renew(key, ticket);
+    Task ITicketStore.RenewAsync(string key, AuthenticationTicket ticket)
+    {
+        Renew(key, ticket);
+        return Task.CompletedTask;
+    }
 
-    public Task RenewAsync(string key, AuthenticationTicket ticket, CancellationToken cancellationToken) => Renew(key, ticket);
+    Task<AuthenticationTicket?> ITicketStore.RetrieveAsync(string key) => Task.FromResult(Retrieve(key, null));
 
-    public Task RenewAsync(string key, AuthenticationTicket ticket, HttpContext httpContext, CancellationToken cancellationToken) => Renew(key, ticket);
+    Task<AuthenticationTicket?> ITicketStore.RetrieveAsync(string key, HttpContext httpContext, CancellationToken cancellationToken) =>
+        Task.FromResult(Retrieve(key, httpContext));
 
-    public Task<AuthenticationTicket?> RetrieveAsync(string key) => Task.FromResult(Retrieve(key, null));
-
-    public Task<AuthenticationTicket?> RetrieveAsync(string key, CancellationToken cancellationToken) => Task.FromResult(Retrieve(key, null));
-
-    public Task<AuthenticationTicket?> RetrieveAsync(string key, HttpContext httpContext, CancellationToken cancellationToken) => Task.FromResult(Retrieve(key, httpContext));
-
-    public Task RemoveAsync(string key)
+    Task ITicketStore.RemoveAsync(string key)
     {
         End(key);
         return Task.CompletedTask;
     }
 
-    public Task RemoveAsync(string key, CancellationToken cancellationToken) => RemoveAsync(key);
-
-    public Task RemoveAsync(string key, HttpContext httpContext, CancellationToken cancellationToken) => RemoveAsync(key);
-
     private string Store(AuthenticationTicket ticket, HttpContext? context)
     {
-        var p = ticket.Principal;
+        var principal = ticket.Principal;
         var now = clock.GetUtcNow();
-        var s = new Session
+        var session = new Session
         {
-            Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant(),
-            Username = p.Identity?.Name ?? "",
-            Name = p.FindFirstValue("name") ?? "",
-            Source = p.FindFirstValue("source") ?? "",
-            Domain = p.FindFirstValue("domain"),
-            Groups = [.. p.FindAll("group").Select(c => c.Value)],
+            Id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)),
+            Username = principal.Identity?.Name ?? "",
+            Name = principal.FindFirstValue("name") ?? "",
+            Source = principal.FindFirstValue("source") ?? "",
+            Domain = principal.FindFirstValue("domain"),
+            Groups = GroupsOf(principal),
             Remembered = ticket.Properties.IsPersistent,
             Started = now,
             LastSeen = now,
@@ -248,86 +201,149 @@ public sealed class Sessions : ITicketStore, IDisposable
             Agent = context?.Request.Headers.UserAgent.ToString(),
             Ticket = Protect(ticket),
         };
-        lock (gate)
+        lock (Gate)
         {
             Prune();
-            sessions[s.Id] = s;
-            tickets[s.Id] = ticket;
+            sessions[session.Id] = session;
+            tickets[session.Id] = ticket;
             Save();
         }
+
         if (context is not null)
         {
-            context.Items[Asking] = s.Id;
+            context.Items[CurrentKey] = session.Id;
         }
-        return s.Id;
+
+        return session.Id;
     }
 
-    private AuthenticationTicket? Retrieve(string key, HttpContext? context)
+    private AuthenticationTicket? Retrieve(string id, HttpContext? context)
     {
-        lock (gate)
+        lock (Gate)
         {
-            if (!sessions.TryGetValue(key, out var s))
+            if (!sessions.TryGetValue(id, out var session))
             {
                 return null;
             }
-            if (!tickets.TryGetValue(key, out var ticket))
+
+            if (Open(session) is not { } ticket)
             {
-                // Read back from the file after a restart; unreadable (its keys are gone) is signed out.
-                if (Unprotect(s.Ticket) is not { } read)
-                {
-                    sessions.Remove(key);
-                    Save();
-                    return null;
-                }
-                ticket = tickets[key] = read;
+                // its keys are gone, nobody can read it anymore
+                Forget(id);
+                Save();
+                return null;
             }
-            s.LastSeen = clock.GetUtcNow();
+
+            session.LastSeen = clock.GetUtcNow();
             if (context is not null)
             {
-                s.Address = ActivityLog.Address(context) ?? s.Address;
-                context.Items[Asking] = key;
+                session.Address = ActivityLog.Address(context) ?? session.Address;
+                context.Items[CurrentKey] = id;
             }
+
             changed = true;
             return ticket;
         }
     }
 
-    private Task Renew(string key, AuthenticationTicket ticket)
+    // the first request after a restart finds only the encrypted one
+    private AuthenticationTicket? Open(Session session)
     {
-        lock (gate)
+        if (tickets.TryGetValue(session.Id, out var known))
         {
-            // Ended meanwhile, by an admin or a sign-out elsewhere: it stays ended.
-            if (sessions.TryGetValue(key, out var s))
-            {
-                s.Expires = ticket.Properties.ExpiresUtc;
-                s.Remembered = ticket.Properties.IsPersistent;
-                s.Groups = [.. ticket.Principal.FindAll("group").Select(c => c.Value)]; // the account check may have changed them
-                s.Ticket = Protect(ticket);
-                tickets[key] = ticket;
-                changed = true;
-            }
+            return known;
         }
-        return Task.CompletedTask;
+
+        if (Unprotect(session.Ticket) is not { } ticket)
+        {
+            return null;
+        }
+
+        tickets[session.Id] = ticket;
+        return ticket;
     }
 
-    private void Prune()
+    private void Renew(string id, AuthenticationTicket ticket)
     {
-        var now = clock.GetUtcNow();
-        foreach (var gone in sessions.Values.Where(s => s.Expires < now).Select(s => s.Id).ToList())
+        lock (Gate)
         {
-            sessions.Remove(gone);
-            tickets.Remove(gone);
+            // somebody ended it meanwhile, it stays that way
+            if (!sessions.TryGetValue(id, out var session))
+            {
+                return;
+            }
+
+            session.Expires = ticket.Properties.ExpiresUtc;
+            session.Remembered = ticket.Properties.IsPersistent;
+            session.Groups = GroupsOf(ticket.Principal);
+            session.Ticket = Protect(ticket);
+            tickets[id] = ticket;
             changed = true;
         }
     }
 
-    private void Save()
+    private static List<string> GroupsOf(ClaimsPrincipal principal) => [.. principal.FindAll("group").Select(claim => claim.Value)];
+
+    private void Prune()
     {
-        file.Save([.. sessions.Values]);
-        changed = false;
+        var now = clock.GetUtcNow();
+        foreach (var (id, session) in sessions)
+        {
+            if (session.Expires < now)
+            {
+                Forget(id);
+                changed = true;
+            }
+        }
     }
 
-    private string Protect(AuthenticationTicket ticket) => Convert.ToBase64String(protector.Protect(TicketSerializer.Default.Serialize(ticket)));
+    private void Forget(string id)
+    {
+        sessions.Remove(id);
+        tickets.Remove(id);
+        tabs.Remove(id);
+        leaving.Remove(id);
+    }
+
+    private void Load()
+    {
+        try
+        {
+            foreach (var session in file.Read())
+            {
+                // an old file doesn't say when they were last active
+                if (session.Active == default)
+                {
+                    session.Active = session.LastSeen;
+                }
+
+                sessions[session.Id] = session;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // everybody signs in again, nothing worse
+            log.LogWarning(e, "sessions.json could not be read");
+        }
+    }
+
+    // a full disk is no reason to keep people out, the timer tries again
+    private void Save()
+    {
+        try
+        {
+            file.Save([.. sessions.Values]);
+            changed = false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            changed = true;
+            log.LogWarning(e, "sessions.json could not be written");
+        }
+    }
+
+    private string Protect(AuthenticationTicket ticket) =>
+        Convert.ToBase64String(protector.Protect(TicketSerializer.Default.Serialize(ticket)));
 
     private AuthenticationTicket? Unprotect(string text)
     {
@@ -340,114 +356,4 @@ public sealed class Sessions : ITicketStore, IDisposable
             return null;
         }
     }
-
-    /// <summary>The browser and system in a few words, such as Edge on Windows.</summary>
-    public static string Device(string? agent)
-    {
-        if (string.IsNullOrWhiteSpace(agent))
-        {
-            return "Unknown";
-        }
-        if (agent.Contains("RabbidLab-Client", StringComparison.Ordinal))
-        {
-            return $"{Product.Title} client";
-        }
-        var browser = agent.Contains("Edg/") ? "Edge" : agent.Contains("OPR/") ? "Opera" : agent.Contains("Firefox/") ? "Firefox"
-            : agent.Contains("Chrome/") ? "Chrome" : agent.Contains("Safari/") ? "Safari" : "Unknown browser";
-        var system = agent.Contains("Windows") ? "Windows" : agent.Contains("Android") ? "Android" : agent.Contains("iPhone") || agent.Contains("iPad") ? "iOS"
-            : agent.Contains("Mac OS X") ? "macOS" : agent.Contains("Linux") ? "Linux" : null;
-        return system is null ? browser : $"{browser} on {system}";
-    }
 }
-
-public static class SessionsApi
-{
-    public static void MapSessionsApi(this WebApplication app)
-    {
-        app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<Sessions>().Flush());
-
-        // Who is signed in: everyone with See everyone signed in, otherwise own sessions. Each with its roles, highest first.
-        app.MapGet("/api/sessions", (HttpContext context, Sessions sessions, Roles roles) =>
-        {
-            var all = Access.Can(context, Permissions.SessionsView);
-            var current = Sessions.Current(context);
-            return sessions.All().Where(s => all || Mine(s, context)).Select(s => new
-            {
-                id = s.Id,
-                username = s.Username,
-                name = s.Name,
-                roles = Roles.Brief(roles.Of(Who.Of(s))),
-                source = s.Source,
-                remembered = s.Remembered,
-                started = s.Started,
-                lastSeen = s.LastSeen,
-                address = Addresses.Normal(s.Address) ?? s.Address,
-                device = Sessions.Device(s.Agent),
-                current = s.Id == current,
-            });
-        });
-
-        // The page reporting user activity (click, key, scroll), which Sign out when idle counts from. Returns the setting.
-        app.MapPost("/api/sessions/active", (HttpContext context, Sessions sessions, SettingsStore settings) =>
-        {
-            if (Access.Refuse(context) is { } refused)
-            {
-                return refused;
-            }
-            if (Sessions.Current(context) is { } id)
-            {
-                sessions.Touch(id);
-            }
-            return Results.Ok(new { idle = settings.Current.IdleMinutes });
-        });
-
-        // A console tab opening, heartbeating (every 30 s) or closing. When the last one closes, the session ends a few seconds later.
-        app.MapPost("/api/sessions/tab", (TabForm form, HttpContext context, Sessions sessions) =>
-        {
-            if (Access.Refuse(context) is { } refused)
-            {
-                return refused;
-            }
-            var tab = form.Id ?? "";
-            if (tab.Length is 0 or > 64 || !tab.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
-            {
-                return Results.BadRequest(new { error = "The tab ID is not valid." });
-            }
-            if (Sessions.Current(context) is { } id)
-            {
-                sessions.Tab(id, tab, form.Gone);
-            }
-            return Results.Ok();
-        });
-
-        // Signs a session out: anyone their own, and others' with Sign other people out.
-        app.MapPost("/api/sessions/{id}/signout", (string id, HttpContext context, Sessions sessions, ActivityLog log) =>
-        {
-            if (Access.Refuse(context) is { } refused)
-            {
-                return refused;
-            }
-            if (sessions.Find(id) is not { } s)
-            {
-                return Results.NotFound(new { error = "The session has already ended." });
-            }
-            if (!Mine(s, context) && !Access.Can(context, Permissions.SessionsSignOut))
-            {
-                return Access.NotAllowed();
-            }
-            sessions.End(id);
-            log.Record(context, "sign-in", "session.end", $"Signed out {s.Name} ({s.Username}) on {Sessions.Device(s.Agent)}");
-            return Results.Ok(new { ended = id });
-        });
-    }
-
-    /// <summary>Whether a session is the asker's own: the same name, signed in the same way to the same domain.</summary>
-    private static bool Mine(Session s, HttpContext context)
-    {
-        var me = Who.Of(context.User);
-        return s.Username == me.Username && s.Source == me.Source && s.Domain == me.Domain;
-    }
-}
-
-/// <summary>A console tab, by the id it made when it opened: open, or gone (closed).</summary>
-public sealed record TabForm(string? Id, bool Gone = false);

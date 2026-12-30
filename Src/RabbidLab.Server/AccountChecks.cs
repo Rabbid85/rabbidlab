@@ -3,128 +3,164 @@ using System.Security.Claims;
 
 namespace RabbidLab.Server;
 
-/// <summary>AD and Windows accounts are rechecked every few minutes during a session. Deleted, disabled, password changed or no longer in a role = signed out. If the domain can't be asked, the session carries on.</summary>
-public sealed class AccountChecks(IDirectory directory, IWindowsAccounts windows, IDomainFinder finder, Accounts accounts, Roles roles, SignInLocks locks, TimeProvider clock)
+/// <summary>asks AD or Windows about everybody signed in, every few minutes. When nobody answers their session goes on</summary>
+public sealed class AccountChecks(
+    IDirectory directory,
+    IWindowsAccounts windows,
+    IDomainFinder finder,
+    Accounts accounts,
+    Roles roles,
+    SignInLocks locks,
+    TimeProvider clock)
 {
-    public static readonly TimeSpan Every = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
-    private const int Most = 2000;
-
-    /// <summary>The claim with the account's password-set time at sign-in, to tell a changed password by.</summary>
+    /// <summary>when the password was set, a different one now means it was changed</summary>
     public const string PasswordClaim = "pwd";
 
-    /// <summary>Why the session ends (null when it goes on), and its groups now when they changed.</summary>
-    public sealed record Verdict(string? Problem, IReadOnlyList<string>? Groups);
+    private const int Most = 2000;
 
+    public static readonly TimeSpan Every = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
     private static readonly Verdict Fine = new(null, null);
-
-    private sealed record Reading(bool Found, bool Enabled, bool Admin, string? PasswordSet, IReadOnlyList<string>? Groups);
 
     private readonly Lock gate = new();
     private readonly Dictionary<string, (DateTimeOffset At, Task<Reading?> Answer)> known = [];
 
-    /// <summary>What to do with this session now. Asked of the domain or Windows at most every five minutes per account.</summary>
-    public async Task<Verdict> Check(ClaimsPrincipal p, CancellationToken stop)
+    /// <summary>Problem ends the session, Groups are the new ones when they changed</summary>
+    public sealed record Verdict(string? Problem, IReadOnlyList<string>? Groups);
+
+    public async Task<Verdict> Check(ClaimsPrincipal principal, CancellationToken stop)
     {
-        var who = Who.Of(p);
+        var who = Who.Of(principal);
         if (who.Source is not (SignIn.Directory or SignIn.Windows))
         {
             return Fine;
         }
-        IReadOnlyList<string> asked = who.Source == SignIn.Directory ? roles.Groups() : [];
-        var key = string.Join('\n', [who.Source, who.Username, who.Domain ?? "", .. asked.Order(StringComparer.OrdinalIgnoreCase)]).ToLowerInvariant();
-        var now = clock.GetUtcNow();
-        Task<Reading?> answer;
-        lock (gate)
-        {
-            if (!known.TryGetValue(key, out var last) || now - last.At >= Every)
-            {
-                if (known.Count >= Most)
-                {
-                    foreach (var old in known.Where(k => now - k.Value.At >= Every).Select(k => k.Key).ToList())
-                    {
-                        known.Remove(old);
-                    }
-                }
-                known[key] = last = (now, Task.Run(() => Read(p, who, asked)));
-            }
-            answer = last.Answer;
-        }
-        Reading? r;
+
         try
         {
-            r = await answer.WaitAsync(Wait, stop);
+            var reading = await Ask(principal, who).WaitAsync(Wait, stop);
+            return reading is null ? Fine : Judge(principal, who, reading);
         }
         catch (Exception e) when (e is TimeoutException or OperationCanceledException)
         {
             return Fine;
         }
-        return r is null ? Fine : Judge(p, who, r);
     }
 
-    /// <summary>Forgets what was read, so the next request asks again (after a change made here, say).</summary>
-    public void Forget()
+    // one question for all their requests, and it's asked again after five minutes
+    private Task<Reading?> Ask(ClaimsPrincipal principal, Who who)
     {
+        IReadOnlyList<string> groups = who.Source == SignIn.Directory ? roles.Groups() : [];
+        string[] parts = [who.Source, who.Username, who.Domain ?? "", .. groups.Order(StringComparer.OrdinalIgnoreCase)];
+        var key = string.Join('\n', parts).ToLowerInvariant();
+        var now = clock.GetUtcNow();
         lock (gate)
         {
-            known.Clear();
+            if (known.TryGetValue(key, out var last) && now - last.At < Every)
+            {
+                return last.Answer;
+            }
+
+            if (known.Count >= Most)
+            {
+                DropOld(now);
+            }
+
+            var answer = Task.Run(() => Read(principal, who, groups));
+            known[key] = (now, answer);
+            return answer;
         }
     }
 
-    private async Task<Reading?> Read(ClaimsPrincipal p, Who who, IReadOnlyList<string> asked)
+    private void DropOld(DateTimeOffset now)
     {
-        using var timeout = new CancellationTokenSource(Wait);
+        foreach (var (key, last) in known)
+        {
+            if (now - last.At >= Every)
+            {
+                known.Remove(key);
+            }
+        }
+    }
+
+    private async Task<Reading?> Read(ClaimsPrincipal principal, Who who, IReadOnlyList<string> groups)
+    {
+        using var limit = new CancellationTokenSource(Wait);
         try
         {
-            if (who.Source == SignIn.Windows)
-            {
-                var w = await windows.Recheck(p.FindFirstValue("name") ?? "", timeout.Token);
-                return w is null ? null : new Reading(w.Found, w.Enabled, w.Admin, w.PasswordSet?.ToString(CultureInfo.InvariantCulture), null);
-            }
-            if ((who.Domain ?? accounts.Directory?.Domain) is not { } domain)
-            {
-                return null;
-            }
-            // Accounts from another domain carry it in their name (awiles@lab.amw.com).
-            var name = who.Username.EndsWith("@" + domain, StringComparison.OrdinalIgnoreCase) ? who.Username[..^(domain.Length + 1)] : who.Username;
-            var host = await finder.Host(domain, p.FindFirstValue("server"), timeout.Token);
-            var d = await directory.Recheck(domain, host, name, asked, timeout.Token);
-            return d is null ? null : new Reading(d.Found, d.Enabled, true, d.PasswordSet?.ToString(CultureInfo.InvariantCulture), d.Groups);
+            return who.Source == SignIn.Windows
+                ? await ReadWindows(principal, limit.Token)
+                : await ReadDomain(principal, who, groups, limit.Token);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            return null; // couldn't ask: the session goes on
+            // couldn't ask, that's not their fault
+            return null;
         }
     }
 
-    private Verdict Judge(ClaimsPrincipal p, Who who, Reading r)
+    private async Task<Reading?> ReadWindows(ClaimsPrincipal principal, CancellationToken stop) =>
+        await windows.Recheck(principal.FindFirstValue("name") ?? "", stop) is { } account
+            ? new Reading(account.Found, account.Enabled, account.Admin, account.PasswordSet, null)
+            : null;
+
+    private async Task<Reading?> ReadDomain(ClaimsPrincipal principal, Who who, IReadOnlyList<string> groups, CancellationToken stop)
     {
-        var windowsAccount = who.Source == SignIn.Windows;
-        if (!r.Found)
+        if ((who.Domain ?? accounts.Directory?.Domain) is not { } domain)
         {
-            return new($"The account no longer exists in {(windowsAccount ? Environment.MachineName : who.Domain)}.", null);
+            return null;
         }
-        if (!r.Enabled)
+
+        var name = SignInDomains.AccountOf(who.Username, domain);
+        var host = await finder.Host(domain, principal.FindFirstValue("server"), stop);
+        return await directory.Recheck(domain, host, name, groups, stop) is { } account
+            ? new Reading(account.Found, account.Enabled, true, account.PasswordSet, account.Groups)
+            : null;
+    }
+
+    private Verdict Judge(ClaimsPrincipal principal, Who who, Reading reading)
+    {
+        if (!reading.IsFound)
         {
-            return new("The account was disabled.", null);
+            return End($"The account no longer exists in {(who.Source == SignIn.Windows ? Environment.MachineName : who.Domain)}.");
         }
-        if (!r.Admin)
+
+        if (!reading.IsEnabled)
         {
-            return new($"The account is no longer a member of the Administrators group on {Environment.MachineName}.", null);
+            return End("The account was disabled.");
         }
-        if (p.FindFirstValue(PasswordClaim) is { } was && r.PasswordSet is { } set && was != set)
+
+        if (!reading.IsAdmin)
         {
-            locks.ForgetBrowsers(SignInLocks.Key(who.Source, who.Username)); // the browsers remembered for it are strangers again
-            return new("The account's password was changed or reset.", null);
+            return End($"The account is no longer a member of the Administrators group on {Environment.MachineName}.");
         }
-        if (r.Groups is not { } groups)
+
+        if (IsPasswordNew(principal, reading))
+        {
+            // whoever changed it may not be who used those browsers
+            locks.ForgetBrowsers(SignInLocks.Key(who.Source, who.Username));
+            return End("The account's password was changed or reset.");
+        }
+
+        if (reading.Groups is not { } groups)
         {
             return Fine;
         }
+
         if (!roles.CanSignIn(who with { Groups = groups }))
         {
-            return new($"The account is no longer assigned to any {Product.Title} role.", null);
+            return End($"The account is no longer assigned to any {Product.Title} role.");
         }
-        return who.Groups.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(groups) ? Fine : new(null, groups);
+
+        return who.Groups.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(groups) ? Fine : new Verdict(null, groups);
     }
+
+    private static Verdict End(string problem) => new(problem, null);
+
+    private static bool IsPasswordNew(ClaimsPrincipal principal, Reading reading) =>
+        principal.FindFirstValue(PasswordClaim) is { } before
+        && reading.PasswordSet is { } set
+        && set.ToString(CultureInfo.InvariantCulture) != before;
+
+    private sealed record Reading(bool IsFound, bool IsEnabled, bool IsAdmin, long? PasswordSet, IReadOnlyList<string>? Groups);
 }

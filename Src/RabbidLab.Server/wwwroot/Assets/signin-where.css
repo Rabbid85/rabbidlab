@@ -1,0 +1,82 @@
+/* the Where you sign in window, over the form's side of the card */
+.where-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  overflow: hidden;
+}
+.where-win {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding: 28px 36px;
+  opacity: 0;
+  transform: scale(.96);
+  transition: transform .12s cubic-bezier(.4, 0, 1, 1), opacity .1s ease;
+}
+.where-win:focus { outline: none; }
+.where-slot.open .where-win {
+  opacity: 1;
+  transform: none;
+  transition: transform .22s cubic-bezier(.16, 1, .3, 1), opacity .16s ease;
+}
+.signin-card:has(.where-slot.open) > :is(.card-body, .card-foot) { opacity: 0; }
+
+/* on an open card the form's own glass fades with it, so the window brings the same */
+html[data-si-card="open"] .where-slot { border-radius: 16px; }
+html[data-si-card="open"] .where-win {
+  border: 1px solid var(--win-edge);
+  border-radius: 16px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+}
+
+.where-win h2 {
+  margin: 0 0 6px;
+  color: var(--title);
+  font: 700 19px/1.25 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+}
+.where-lead {
+  margin: 0 0 22px;
+  color: #8E92A8;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+.where-hint {
+  margin: 4px 0 16px;
+  color: #8E92A8;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+.where-win .auth-error { margin: 0 0 10px; }
+.where-win .combo-list { max-height: 170px; }
+.where-x {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #8E92A8;
+}
+.where-x:hover { background: none; color: var(--title); }
+.where-x svg { width: 16px; height: 16px; }
+
+@media (max-width: 900px) {
+  .where-slot { grid-column: 1; grid-row: 2 / 4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .where-win, .where-slot.open .where-win { transition: none; }
+}

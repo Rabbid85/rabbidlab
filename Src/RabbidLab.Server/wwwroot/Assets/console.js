@@ -1,5 +1,19 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.664', [
+    'Signing in, sessions, MFA and company sign-in are rewritten to our code rules, the page and the server. Signing in works as before, except for the fixes below.',
+    'A job result from a computer can be up to 2 MB. One with a long script output went over the limit of 64 KB and was refused.',
+    'Opening the sign-in page while you are signed in opens the console. Before, it said that the server could not be reached.',
+    'The sign-in page works in a browser that blocks site storage. Before, it stayed empty.',
+    'When a domain name and a local name both have to wait after incorrect passwords, the first button no longer stays stuck.',
+    'The wait after an incorrect password reads Retry in 5 s, with the space that was missing.',
+    'A domain controller you set back to Automatic stays on Automatic after you type a name with another domain and change it back.',
+    'A half-typed domain can no longer become the domain that the box goes back to.',
+    'Signing in and out keeps working when the sessions file cannot be written. The server tries to write it again later.',
+    'The server no longer keeps small leftovers of ended sessions until it restarts.',
+    'There is a setup code even when its file cannot be read.',
+    'Choosing how accounts sign in no longer gives a server error when the list has an empty name.',
+  ]],
   ['1.1.663', [
     'The code that starts the server is rewritten to our code rules, with the certificates, console addresses, updates, inventories and installs of new computers. It works as before, except for the fixes below.',
     'A certificate for added console addresses is no longer trusted on the server after it is replaced.',
@@ -2535,6 +2549,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.664': ['2026-12-29', 'fix', 'Sign-in rewritten, with eleven fixes', 'signin664.jpg'],
   '1.1.663': ['2026-12-29', 'fix', 'Replaced certificates are no longer trusted', 'address663.jpg'],
   '1.1.662': ['2026-12-29', 'fix', 'Overview stays right while it is open', 'home662.jpg'],
   '1.1.661': ['2026-12-29', 'fix', 'Access rules keep working when you close the page', 'apps661.jpg'],

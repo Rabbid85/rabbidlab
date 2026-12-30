@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -85,10 +86,12 @@ public sealed class WorkflowJobsTests : IDisposable
     [InlineData("[2,4]", "week", 2)]
     public void A_workflow_on_a_schedule_becomes_a_job_on_that_schedule(string days, string when, int many)
     {
+        // never due while this runs, whatever time it is now
+        var at = DateTime.Now.AddHours(2).ToString("HH:mm", CultureInfo.InvariantCulture);
         app.Dispose();
         Write("jobs.json", """{ "jobs": [ { "id": "j1", "name": "Tidy up", "steps": [ { "kind": "gpupdate" } ], "when": "hand" } ] }""");
         Write("workflows.json", $$"""
-            { "workflows": [ { "id": "w1", "name": "Patch night", "on": true, "when": "schedule", "days": {{days}}, "time": "22:15", "if": "windows", "ifText": "Server", "groups": null, "lastSlot": "2026-12-22T22:15",
+            { "workflows": [ { "id": "w1", "name": "Patch night", "on": true, "when": "schedule", "days": {{days}}, "time": "{{at}}", "if": "windows", "ifText": "Server", "groups": null, "lastSlot": "2026-12-22T{{at}}",
               "steps": [ { "kind": "updates" }, { "kind": "job", "job": "j1" } ] } ] }
             """);
         Again();
@@ -99,7 +102,7 @@ public sealed class WorkflowJobsTests : IDisposable
         Assert.Equal(many == 1 ? ["Patch night"] : ["Patch night (Thursday)", "Patch night (Tuesday)"], jobs.Select(j => j.Name));
         Assert.All(jobs, j =>
         {
-            Assert.Equal((when, "22:15", true, "2026-12-22T22:15"), (j.When, j.At, j.On, j.LastSlot));
+            Assert.Equal((when, at, true, $"2026-12-22T{at}"), (j.When, j.At, j.On, j.LastSlot));
             Assert.Equal("All computers with Server in the OS name", Get<Jobs>().Where(j));
             Assert.Equal([Jobs.Updates, Jobs.GpUpdate], j.Steps.Select(s => s.Kind));
         });

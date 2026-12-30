@@ -1,328 +1,274 @@
 using System.Security.Cryptography;
-using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One of Rabbid Lab's own accounts. The password is kept as a salted PBKDF2 hash, never as itself.</summary>
-public sealed class LocalAccount
-{
-    public string Username { get; set; } = "";
-    public string Hash { get; set; } = "";
-
-    /// <summary>Created as admin or user; read when roles.json has to be built. Accounts from before roles were admins.</summary>
-    public string Role { get; set; } = Roles.Admin;
-
-    /// <summary>Changes with the password, which signs out every session of the account.</summary>
-    public string Stamp { get; set; } = "";
-    public DateTime Created { get; set; }
-}
-
-/// <summary>Active Directory sign-in: the domain, its domain controller, and the group whose members may sign in.</summary>
-public sealed class DirectorySignIn
-{
-    public string Domain { get; set; } = "";
-
-    /// <summary>The domain controller to use, or null for Automatic: the quickest that answers at each sign-in.</summary>
-    public string? Server { get; set; }
-
-    /// <summary>Before roles.json, whose members could sign in (empty: anyone in the domain). Read once, to make the roles.</summary>
-    public string Group { get; set; } = "";
-
-    /// <summary>Before roles.json, whose members were admins (empty: everyone who signed in). Read once, to make the roles.</summary>
-    public string AdminGroup { get; set; } = "";
-    public string Stamp { get; set; } = "";
-}
-
-public sealed class AccountsFile
-{
-    public List<LocalAccount> Local { get; set; } = [];
-    public DirectorySignIn? Directory { get; set; }
-
-    /// <summary>Roles exist for this install, so a lost roles.json is never rebuilt the pre-roles way.</summary>
-    public bool HasRoles { get; set; }
-}
-
-/// <summary>Who can sign in (accounts.json): local accounts, and AD once set up. Until one exists, Rabbid Lab isn't set up and signin.html runs setup.</summary>
+/// <summary>our own accounts and the domain people sign in from. With neither of them we aren't set up yet</summary>
 public sealed class Accounts(DataFolder folder)
 {
-    // OWASP's iteration count for PBKDF2-SHA256. Weaker hashes are redone at the next sign-in (Strengthen).
-    private const int Iterations = 600_000;
-    // Passwords that are tried first by anyone guessing: not taken, however long.
-    private static readonly HashSet<string> Common = new(StringComparer.OrdinalIgnoreCase)
+    private const int LeastPassword = 8;
+    private const int LongestUsername = 64;
+
+    /// <summary>said to whoever tries to set us up twice</summary>
+    public static readonly string AlreadySetUp = $"{Product.Title} is already set up. Sign in instead.";
+
+    // the ones everybody tries first
+    private static readonly HashSet<string> CommonPasswords = new(StringComparer.OrdinalIgnoreCase)
     {
-        "password", "password1", "password12", "password123", "passw0rd", "p@ssword", "p@ssw0rd", "12345678", "123456789", "1234567890", "87654321",
-        "11111111", "00000000", "88888888", "qwertyui", "qwertyuiop", "qwerty123", "1q2w3e4r", "1qaz2wsx", "qazwsxedc", "zaq12wsx", "abc12345", "abcd1234",
-        "iloveyou", "sunshine", "princess", "football", "baseball", "superman", "trustno1", "welcome1", "welcome123", "letmein1", "letmein123",
-        "changeme", "changeme1", "changeme123", "admin123", "admin1234", "administrator", "rabbidlab", "rabbid lab",
+        "password", "password1", "password12", "password123", "passw0rd", "p@ssword", "p@ssw0rd",
+        "12345678", "123456789", "1234567890", "87654321", "11111111", "00000000", "88888888",
+        "qwertyui", "qwertyuiop", "qwerty123", "1q2w3e4r", "1qaz2wsx", "qazwsxedc", "zaq12wsx", "abc12345", "abcd1234",
+        "iloveyou", "sunshine", "princess", "football", "baseball", "superman", "trustno1",
+        "welcome1", "welcome123", "letmein1", "letmein123", "changeme", "changeme1", "changeme123",
+        "admin123", "admin1234", "administrator", "rabbidlab", "rabbid lab",
     };
-    // Watched: --add-admin writes it while the service runs.
+
+    // --add-admin writes it while the server runs
     private readonly JsonFile<AccountsFile> file = folder.Json<AccountsFile>("accounts.json", JsonStyle.Indented, watch: true);
 
+    /// <summary>a file nobody can read counts as set up, or the next visitor could do it again</summary>
     public bool SetUp
     {
         get
         {
             lock (file.Gate)
             {
-                // An unreadable accounts.json is no reason to offer setup to whoever asks first.
                 return IsSetUp(file.Read()) || file.Broken;
             }
         }
     }
 
-    public DirectorySignIn? Directory
+    public DirectorySignIn? Directory => file.Read().Directory;
+
+    public bool HasRoles => file.Read().HasRoles;
+
+    /// <summary>null when both are fine</summary>
+    public static string? Problem(string? username, string? password)
     {
-        get
+        if (PlainText.Trimmed(username) is not { } name)
         {
-            lock (file.Gate)
-            {
-                return file.Read().Directory;
-            }
+            return "Enter a username.";
         }
+
+        return name.Length > LongestUsername || !name.All(IsUsernameLetter)
+            ? "The username can contain only letters, numbers, periods, hyphens and underscores."
+            : Weak(name, password);
     }
 
-    /// <summary>Whether roles have been kept here before (see AccountsFile.HasRoles).</summary>
-    public bool HasRoles
+    /// <summary>null when it's good enough</summary>
+    public static string? Weak(string username, string? password)
     {
-        get
+        if (password is null || password.Length < LeastPassword)
         {
-            lock (file.Gate)
-            {
-                return file.Read().HasRoles;
-            }
+            return "The password must be at least 8 characters.";
         }
+
+        var isEasy = IsSame(password, username) || CommonPasswords.Contains(password) || password.Distinct().Count() == 1;
+        return isEasy ? "This password is too easy to guess. Enter a different password." : null;
     }
 
-    /// <summary>Notes that roles are kept now.</summary>
     public void NoteRoles()
     {
         lock (file.Gate)
         {
-            var a = file.Read();
-            // Never written over an accounts.json that couldn't be read: that would open setup again.
-            if (!a.HasRoles && !file.Broken)
+            // saving over a file we couldn't read would open the setup again
+            var all = file.Read();
+            if (all.HasRoles || file.Broken)
             {
-                a.HasRoles = true;
-                file.Save(a);
+                return;
             }
+
+            all.HasRoles = true;
+            file.Save(all);
         }
     }
 
-    public LocalAccount? Find(string? username)
-    {
-        lock (file.Gate)
-        {
-            return username is null ? null : Named(file.Read(), username.Trim());
-        }
-    }
+    public LocalAccount? Find(string? username) => username is null ? null : Find(file.Read(), username.Trim());
 
-    /// <summary>Why a new username or password won't do, or null when they're fine.</summary>
-    public static string? Problem(string? username, string? password) =>
-        string.IsNullOrWhiteSpace(username) ? "Enter a username."
-        : username.Trim().Length > 64 || !username.Trim().All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')
-            ? "The username can contain only letters, numbers, periods, hyphens and underscores."
-        : Weak(username.Trim(), password);
-
-    /// <summary>Why a password won't do for this account (too short, its own username, or one everyone tries), or null.</summary>
-    public static string? Weak(string username, string? password) =>
-        string.IsNullOrEmpty(password) || password.Length < 8 ? "The password must be at least 8 characters."
-        : string.Equals(password, username, StringComparison.OrdinalIgnoreCase) || Common.Contains(password) || password.Distinct().Count() == 1
-            ? "This password is too easy to guess. Enter a different password."
-        : null;
-
-    /// <summary>The first account, while Rabbid Lab isn't set up. Null and the reason when it can't be made.</summary>
+    /// <summary>the first account, Problem says why there isn't one</summary>
     public (LocalAccount? Account, string? Problem) SetUpLocal(string? username, string? password)
     {
         lock (file.Gate)
         {
-            var a = file.Read();
-            if (Taken(a) is { } taken)
-            {
-                return (null, taken);
-            }
-            if (Problem(username, password) is { } problem)
+            var all = file.Read();
+            if ((SetUpProblem(all) ?? Problem(username, password)) is { } problem)
             {
                 return (null, problem);
             }
-            var account = New(username!.Trim(), password!);
-            a.Local.Add(account);
-            a.HasRoles = true;
-            file.Save(a);
+
+            var account = NewAccount(username!.Trim(), password!, Roles.Admin);
+            all.Local.Add(account);
+            all.HasRoles = true;
+            file.Save(all);
             return (account, null);
         }
     }
 
-    /// <summary>Active Directory as the way to sign in, while Rabbid Lab isn't set up. The reason when it can't be.</summary>
+    /// <summary>null when it worked</summary>
     public string? SetUpDirectory(string domain, string? server)
     {
         lock (file.Gate)
         {
-            var a = file.Read();
-            if (Taken(a) is { } taken)
+            var all = file.Read();
+            if (SetUpProblem(all) is { } problem)
             {
-                return taken;
+                return problem;
             }
-            a.Directory = new DirectorySignIn { Domain = domain, Server = server, Stamp = NewStamp() };
-            a.HasRoles = true;
-            file.Save(a);
+
+            all.Directory = new DirectorySignIn { Domain = domain, Server = server, Stamp = NewStamp() };
+            all.HasRoles = true;
+            file.Save(all);
             return null;
         }
     }
 
-    /// <summary>An administrator with this password: a new account, or a new password for one that's there (--add-admin).</summary>
     public void AddAdmin(string username, string password) => Add(username, password, Roles.Admin);
 
-    /// <summary>A local account with this password and role: new, or replacing the one with that name and ending its sessions.</summary>
+    /// <summary>replaces the one with that name, and its sessions end</summary>
     public void Add(string username, string password, string role)
     {
         lock (file.Gate)
         {
-            var a = file.Read();
-            a.Local.RemoveAll(x => Same(x.Username, username));
-            var account = New(username, password);
-            account.Role = role;
-            a.Local.Add(account);
-            file.Save(a);
+            var all = file.Read();
+            all.Local.RemoveAll(account => IsSame(account.Username, username));
+            all.Local.Add(NewAccount(username, password, role));
+            file.Save(all);
         }
     }
 
-    /// <summary>The local accounts, without their password hashes.</summary>
     public IReadOnlyList<(string Username, string Role, DateTime Created)> List()
     {
         lock (file.Gate)
         {
-            return [.. file.Read().Local.OrderBy(x => x.Username, StringComparer.OrdinalIgnoreCase).Select(x => (x.Username, x.Role, x.Created))];
+            return file.Read().Local
+                .OrderBy(account => account.Username, StringComparer.OrdinalIgnoreCase)
+                .Select(account => (account.Username, account.Role, account.Created))
+                .ToList();
         }
     }
 
-    /// <summary>A new local account, in no role but User. Why it can't be made, or null.</summary>
+    /// <summary>a new account with only the User role, null when it worked</summary>
     public string? Create(string? username, string? password)
     {
+        if (Problem(username, password) is { } problem)
+        {
+            return problem;
+        }
+
+        var name = username!.Trim();
         lock (file.Gate)
         {
-            var a = file.Read();
-            if (Problem(username, password) is { } problem)
+            var all = file.Read();
+            if (Find(all, name) is not null)
             {
-                return problem;
+                return $"An account named {name} already exists.";
             }
-            if (Named(a, username!.Trim()) is not null)
-            {
-                return $"An account named {username!.Trim()} already exists.";
-            }
-            var account = New(username!.Trim(), password!);
-            account.Role = Roles.User;
-            a.Local.Add(account);
-            file.Save(a);
+
+            all.Local.Add(NewAccount(name, password!, Roles.User));
+            file.Save(all);
             return null;
         }
     }
 
-    /// <summary>A new password for a local account; its sessions end. Why not, or null.</summary>
-    public string? SetPassword(string username, string? password) =>
-        Weak(username, password) ?? Change(username, x =>
+    /// <summary>their sessions end. Null when it worked</summary>
+    public string? SetPassword(string username, string? password)
+    {
+        if (Weak(username, password) is { } problem)
         {
-            x.Hash = Hash(password!);
-            x.Stamp = NewStamp();
-        });
+            return problem;
+        }
 
-    /// <summary>Removes a local account; its sessions end. Why not, or null. Roles.Forget says whether it may go.</summary>
-    public string? Remove(string username) => Change(username, null);
+        lock (file.Gate)
+        {
+            var all = file.Read();
+            if (Find(all, username) is not { } account)
+            {
+                return Missing(username);
+            }
 
-    /// <summary>Changes one account, or removes it when there's no change. Why not, or null.</summary>
-    private string? Change(string username, Action<LocalAccount>? change)
+            account.Hash = PasswordHash.Make(password!);
+            account.Stamp = NewStamp();
+            file.Save(all);
+            return null;
+        }
+    }
+
+    /// <summary>whether they may go is up to Roles.Forget. Null when it worked</summary>
+    public string? Remove(string username)
     {
         lock (file.Gate)
         {
-            var a = file.Read();
-            var account = Named(a, username);
-            if (account is null)
+            var all = file.Read();
+            if (Find(all, username) is not { } account)
             {
-                return $"The account {username} does not exist.";
+                return Missing(username);
             }
-            if (change is null)
-            {
-                a.Local.Remove(account);
-            }
-            else
-            {
-                change(account);
-            }
-            file.Save(a);
+
+            all.Local.Remove(account);
+            file.Save(all);
             return null;
         }
     }
 
-    /// <summary>The account when the password is its own, otherwise null.</summary>
+    /// <summary>null for a wrong password, and for a name that doesn't exist it takes just as long</summary>
     public LocalAccount? Check(string? username, string? password)
     {
         var account = Find(username);
-        // An unknown username takes as long as a wrong password, so timing doesn't tell which usernames exist.
-        var ok = Verify(password ?? "", account?.Hash ?? DummyHash);
-        if (account is null || !ok)
+        if (!PasswordHash.Matches(password ?? "", account?.Hash ?? PasswordHash.Nobody) || account is null)
         {
             return null;
         }
+
         Strengthen(account.Username, password!);
         return account;
     }
 
-    /// <summary>A hash from before the rounds went up is made again from the password just typed. Its sessions stay.</summary>
+    // we only have the password right after they typed it, so an old hash gets redone now
     private void Strengthen(string username, string password)
     {
         lock (file.Gate)
         {
-            var a = file.Read();
-            if (Named(a, username) is { } x && !file.Broken && Rounds(x.Hash) < Iterations)
+            var all = file.Read();
+            if (file.Broken || Find(all, username) is not { } account || !PasswordHash.IsWeak(account.Hash))
             {
-                x.Hash = Hash(password);
-                file.Save(a);
+                return;
             }
+
+            account.Hash = PasswordHash.Make(password);
+            file.Save(all);
         }
     }
 
-    private static int Rounds(string stored) => stored.Split(':') is { Length: 4 } parts && int.TryParse(parts[1], out var n) ? n : 0;
+    private static bool IsSetUp(AccountsFile all) => all.Local.Count > 0 || all.Directory is not null;
 
-    private static bool IsSetUp(AccountsFile a) => a.Local.Count > 0 || a.Directory is not null;
+    private string? SetUpProblem(AccountsFile all)
+    {
+        if (IsSetUp(all))
+        {
+            return AlreadySetUp;
+        }
 
-    /// <summary>Why setup isn't open (it's done, or accounts.json can't be read), or null when it is.</summary>
-    private string? Taken(AccountsFile a) =>
-        IsSetUp(a) ? Product.Title + " is already set up. Sign in instead."
-        : file.Broken ? $"accounts.json cannot be read, so {Product.Title} cannot be set up again here. Restore the file from a backup, or add an administrator with --add-admin."
-        : null;
+        const string fix = "Restore the file from a backup, or add an administrator with --add-admin.";
+        return file.Broken ? $"accounts.json cannot be read, so {Product.Title} cannot be set up again here. {fix}" : null;
+    }
 
-    private static LocalAccount? Named(AccountsFile a, string username) => a.Local.FirstOrDefault(x => Same(x.Username, username));
+    private static bool IsUsernameLetter(char letter) => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-' or '_';
 
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static LocalAccount? Find(AccountsFile all, string username) =>
+        all.Local.FirstOrDefault(account => IsSame(account.Username, username));
 
-    private static LocalAccount New(string username, string password) =>
-        new() { Username = username, Hash = Hash(password), Stamp = NewStamp(), Created = DateTime.UtcNow };
+    private static bool IsSame(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+
+    private static string Missing(string username) => $"The account {username} does not exist.";
+
+    private static LocalAccount NewAccount(string username, string password, string role) =>
+        new()
+        {
+            Username = username,
+            Hash = PasswordHash.Make(password),
+            Role = role,
+            Stamp = NewStamp(),
+            Created = DateTime.UtcNow,
+        };
 
     private static string NewStamp() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-
-    private static readonly string DummyHash = Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(12)));
-
-    private static string Hash(string password)
-    {
-        var salt = RandomNumberGenerator.GetBytes(16);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, 32);
-        return $"pbkdf2-sha256:{Iterations}:{Convert.ToBase64String(salt)}:{Convert.ToBase64String(hash)}";
-    }
-
-    private static bool Verify(string password, string stored)
-    {
-        var parts = stored.Split(':');
-        if (parts.Length != 4 || parts[0] != "pbkdf2-sha256" || !int.TryParse(parts[1], out var iterations))
-        {
-            return false;
-        }
-        var expected = Convert.FromBase64String(parts[3]);
-        var salt = Convert.FromBase64String(parts[2]);
-        var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, expected.Length);
-        // An older hash takes as long as a new one, so timing doesn't tell which accounts have one.
-        if (iterations is > 0 and < Iterations)
-        {
-            Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations - iterations, HashAlgorithmName.SHA256, expected.Length);
-        }
-        return CryptographicOperations.FixedTimeEquals(actual, expected);
-    }
 }

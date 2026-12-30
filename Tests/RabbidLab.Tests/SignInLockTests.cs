@@ -235,7 +235,7 @@ public sealed class SignInLockTests : IDisposable
         var here = new Asker(Here: true);
         for (var i = 0; i < 25; i++)
         {
-            Assert.NotEqual(LockState.Locked, locks.Wrong(key, "::1", here, known: true).State);
+            Assert.NotEqual(LockState.Locked, locks.Wrong(new WrongTry(key, "::1", here) { IsKnown = true }).State);
         }
         Assert.Equal(SignInLocks.LongestWait, locks.Check(key, here).Seconds); // slowed all the same
         Assert.Equal(LockState.Open, locks.Check(key).State); // and nobody else's count moved
@@ -248,10 +248,10 @@ public sealed class SignInLockTests : IDisposable
         Assert.Null(locks.Browser("made-up-token", key));
         for (var i = 0; i < 9; i++)
         {
-            Assert.Equal(LockState.Wait, locks.Wrong(key, "10.0.0.5", browser, known: true).State);
+            Assert.Equal(LockState.Wait, locks.Wrong(new WrongTry(key, "10.0.0.5", browser) { IsKnown = true }).State);
         }
         Assert.Equal(LockState.Open, locks.Check(key).State);
-        locks.Wrong(key, "10.0.0.5", browser, known: true); // its tenth: a stranger from here on
+        locks.Wrong(new WrongTry(key, "10.0.0.5", browser) { IsKnown = true }); // its tenth: a stranger from here on
         Assert.Null(locks.Browser(token, key));
         Assert.True(locks.Check(key).Seconds > 0); // and that one counted as a stranger's
         var old = locks.Remember(null, "local:old");
@@ -263,14 +263,14 @@ public sealed class SignInLockTests : IDisposable
     public void Locks_survive_a_restart_an_unlock_from_outside_is_seen_and_counts_drop_after_a_day()
     {
         var locks = Locks;
-        locks.Wrong("local:mlopez", "10.0.0.5", known: true);
-        Assert.Equal(4, locks.Wrong("local:mlopez", "10.0.0.5", known: true).Seconds);
+        locks.Wrong(new WrongTry("local:mlopez", "10.0.0.5") { IsKnown = true });
+        Assert.Equal(4, locks.Wrong(new WrongTry("local:mlopez", "10.0.0.5") { IsKnown = true }).Seconds);
         app.Clock.Advance(TimeSpan.FromHours(25));
         Assert.Equal(LockState.Open, locks.Check("local:mlopez").State);
-        Assert.Equal(2, locks.Wrong("local:mlopez", "10.0.0.5", known: true).Seconds); // a day on, the first again
+        Assert.Equal(2, locks.Wrong(new WrongTry("local:mlopez", "10.0.0.5") { IsKnown = true }).Seconds); // a day on, the first again
         for (var i = 0; i < 10; i++)
         {
-            locks.Wrong("local:admin", "10.0.0.5", known: true);
+            locks.Wrong(new WrongTry("local:admin", "10.0.0.5") { IsKnown = true });
         }
 
         // Rabbid Lab started again: the same file, and the same lock.
@@ -346,15 +346,15 @@ public sealed class SignInLockTests : IDisposable
         var locks = Locks;
         for (var i = 0; i < 10; i++)
         {
-            locks.Wrong("local:admin", "10.0.0.5", known: true);
+            locks.Wrong(new WrongTry("local:admin", "10.0.0.5") { IsKnown = true });
         }
 
-        Assert.Equal(SignInLocks.LongestWait, locks.Wrong("local:admin", "10.0.0.5", known: true).Seconds); // a wrong code: five minutes, however many
+        Assert.Equal(SignInLocks.LongestWait, locks.Wrong(new WrongTry("local:admin", "10.0.0.5") { IsKnown = true }).Seconds); // a wrong code: five minutes, however many
         for (var i = 0; i < 4; i++)
         {
-            Assert.Equal(SignInLocks.LongestWait, locks.Wrong("local:admin", "10.0.0.5", known: true, heavy: true).Seconds);
+            Assert.Equal(SignInLocks.LongestWait, locks.Wrong(new WrongTry("local:admin", "10.0.0.5") { IsKnown = true, IsHeavy = true }).Seconds);
         }
-        Assert.Equal(86400, locks.Wrong("local:admin", "10.0.0.5", known: true, heavy: true).Seconds);
+        Assert.Equal(86400, locks.Wrong(new WrongTry("local:admin", "10.0.0.5") { IsKnown = true, IsHeavy = true }).Seconds);
         Assert.Equal(86400, locks.Check("local:admin").Seconds);
     }
 
@@ -362,19 +362,19 @@ public sealed class SignInLockTests : IDisposable
     public void Made_up_names_cannot_fill_the_file_and_an_account_is_never_dropped_for_them()
     {
         var locks = Locks;
-        locks.Wrong("local:mlopez", "10.0.0.5", known: true);
+        locks.Wrong(new WrongTry("local:mlopez", "10.0.0.5") { IsKnown = true });
         for (var i = 0; i < 5200; i++)
         {
-            locks.Wrong("local:made-up-" + i, "10.0.0.5");
+            locks.Wrong(new WrongTry("local:made-up-" + i, "10.0.0.5"));
         }
         for (var i = 0; i < 10; i++)
         {
-            locks.Wrong("local:admin", "10.0.0.5", known: true); // the lock writes the file
+            locks.Wrong(new WrongTry("local:admin", "10.0.0.5") { IsKnown = true }); // the lock writes the file
         }
 
         var names = JsonDocument.Parse(File).RootElement.GetProperty("names");
         Assert.InRange(names.GetArrayLength(), 4900, 5002);
-        Assert.Equal(4, locks.Wrong("local:mlopez", "10.0.0.5", known: true).Seconds); // still counted: its second
+        Assert.Equal(4, locks.Wrong(new WrongTry("local:mlopez", "10.0.0.5") { IsKnown = true }).Seconds); // still counted: its second
         Assert.DoesNotContain("made-up", File);
     }
 

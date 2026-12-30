@@ -14,7 +14,8 @@ public static partial class Themes
     /// <summary>The order the pages load the style sheets in, so a theme's rules overrule each other as the originals do.</summary>
     private static readonly string[] Order = ["console.css", "grid.css", "parts.css", "people.css", "new-role.css", "device-panel.css", "service-account.css", "ou-picker.css",
         "lists.css", "filter-window.css", "side-panel.css", "object-picker.css", "directory.css", "links.css", "sensors.css", "alerts.css",
-        "wiki.css", "notes.css", "signin.css", "edition.css", "edition-dev.css"];
+        "wiki.css", "notes.css", "signin.css", "signin-form.css", "signin-where.css", "signin-look.css", "signin-notice.css",
+        "edition.css", "edition-dev.css"];
 
     /// <summary>Not turned: this one is made here, and the fixes are already written for the themes.</summary>
     private static readonly string[] Skip = ["themes.css", "theme-fixes.css"];

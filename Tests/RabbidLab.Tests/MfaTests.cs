@@ -90,7 +90,7 @@ public sealed class MfaTests : IDisposable
         Assert.Null(Totp.Match(secret, null, now));
         Assert.Equal(32, Totp.NewSecret().Length);
         Assert.StartsWith("otpauth://totp/Rabbid%20Lab:awiles?secret=ABC&issuer=Rabbid%20Lab", Totp.Uri("Rabbid Lab", "awiles", "ABC"));
-        Assert.StartsWith("<svg", Totp.Qr(Totp.Uri("Rabbid Lab", "awiles", secret)));
+        Assert.StartsWith("<svg", QrPicture.Of(Totp.Uri("Rabbid Lab", "awiles", secret)));
     }
 
     [Theory]

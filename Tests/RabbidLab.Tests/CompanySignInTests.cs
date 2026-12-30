@@ -258,7 +258,8 @@ public sealed class CompanySignInTests : IDisposable
         // Someone who never signed in here, a local account, and nonsense are all refused, and nothing changes.
         (await admin.PostAsJsonAsync("/api/accounts", new { username = "helpdesk", password = "local pass 1" })).EnsureSuccessStatusCode();
         foreach (var body in new object[] { new { usernames = new[] { "awiles", "nobody" }, with = "password" }, new { usernames = new[] { "helpdesk" }, with = "company" },
-            new { usernames = new[] { "awiles" }, with = "either" }, new { usernames = Array.Empty<string>(), with = "company" }, new { with = "company" } })
+            new { usernames = new[] { "awiles" }, with = "either" }, new { usernames = Array.Empty<string>(), with = "company" }, new { with = "company" },
+            new { usernames = new[] { "jreyes", null }, with = "company" } })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/settings/signin/company/people", body)).StatusCode);
         }
@@ -372,18 +373,18 @@ public sealed class CompanySignInTests : IDisposable
     {
         var now = DateTimeOffset.UtcNow;
         var body = new JsonObject { ["iss"] = "https://accounts.google.com", ["aud"] = GClient, ["exp"] = now.AddHours(1).ToUnixTimeSeconds(), ["nonce"] = "n1" };
-        string[] iss = ["https://accounts.google.com"];
-        Assert.NotNull(CompanySignIn.Check(co.Mint(body), co.Keys(), iss, GClient, "n1", now).Claims);
+        var expected = new ExpectedToken(["https://accounts.google.com"], GClient, "n1", now);
+        Assert.NotNull(IdToken.Check(co.Mint(body), JsonElement.Parse(co.Keys().ToJsonString()), expected).Claims);
         // alg none, no signature.
         var none = FakeCompany.B64(Encoding.UTF8.GetBytes("{\"alg\":\"none\",\"kid\":\"k1\"}")) + "." + FakeCompany.B64(Encoding.UTF8.GetBytes(body.ToJsonString())) + ".";
-        Assert.Null(CompanySignIn.Check(none, co.Keys(), iss, GClient, "n1", now).Claims);
+        Assert.Null(IdToken.Check(none, JsonElement.Parse(co.Keys().ToJsonString()), expected).Claims);
         // Signed by a key nobody listed, under a listed key's id.
         using var stranger = RSA.Create(2048);
-        Assert.Null(CompanySignIn.Check(co.Mint(body, stranger), co.Keys(), iss, GClient, "n1", now).Claims);
+        Assert.Null(IdToken.Check(co.Mint(body, stranger), JsonElement.Parse(co.Keys().ToJsonString()), expected).Claims);
         // A changed body under the old signature.
         var parts = co.Mint(body).Split('.');
         body["aud"] = "someone-else";
-        Assert.Null(CompanySignIn.Check($"{parts[0]}.{FakeCompany.B64(Encoding.UTF8.GetBytes(body.ToJsonString()))}.{parts[2]}", co.Keys(), iss, GClient, "n1", now).Claims);
+        Assert.Null(IdToken.Check($"{parts[0]}.{FakeCompany.B64(Encoding.UTF8.GetBytes(body.ToJsonString()))}.{parts[2]}", JsonElement.Parse(co.Keys().ToJsonString()), expected).Claims);
     }
 
     [Fact]
@@ -432,7 +433,7 @@ public sealed class CompanySignInTests : IDisposable
         var key = SignInLocks.Key(SignIn.Directory, "jreyes");
         for (var i = 0; i < 10; i++)
         {
-            locks.Wrong(key, "10.0.0.9", default, true, 3);
+            locks.Wrong(new WrongTry(key, "10.0.0.9") { IsKnown = true, Most = 3 });
         }
         var browser = Browser(new CookieContainer());
         await Round(browser, "/api/signin/company/start", "jreyes");

@@ -100,10 +100,37 @@ public sealed class SessionsTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await page.GetAsync("/api/status")).StatusCode);
     }
 
+    [Fact]
+    public async Task People_get_in_and_out_while_the_file_cannot_be_written()
+    {
+        await app.SignedIn();
+        using var held = File.Open(Path.Combine(data, "sessions.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        var page = app.Page();
+        (await page.PostAsJsonAsync("/api/signin", new { username = "admin", password = "correct horse" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await page.GetAsync("/api/status")).StatusCode);
+
+        (await page.PostAsync("/api/signout", null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await page.GetAsync("/api/status")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Nothing_is_kept_of_a_session_that_ran_out()
+    {
+        var page = await app.SignedIn();
+        var sessions = app.Services.GetRequiredService<Sessions>();
+        var id = sessions.All().Single().Id;
+        (await page.PostAsJsonAsync("/api/sessions/tab", new { id = "one", gone = true })).EnsureSuccessStatusCode();
+        app.Clock.Advance(TimeSpan.FromMinutes(10));
+
+        Assert.Empty(sessions.All());
+        Assert.False(sessions.IsClosed(id));
+    }
+
     [Theory]
     [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0", "Edge on Windows")]
     [InlineData("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", "Safari on iOS")]
     [InlineData("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36", "Chrome on Android")]
     [InlineData("", "Unknown")]
-    public void Sessions_say_the_browser_in_a_few_words(string agent, string device) => Assert.Equal(device, Sessions.Device(agent));
+    public void Sessions_say_the_browser_in_a_few_words(string agent, string device) => Assert.Equal(device, BrowserName.From(agent));
 }

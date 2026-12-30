@@ -1,75 +1,103 @@
 namespace RabbidLab.Server;
 
-/// <summary>Flood guard for sign-in: 120 requests a minute per address (an IPv6 /64 counts as one). Beyond that they are rejected before anything is read, looked up or written. An address at 10x the limit in a minute is blocked for 15 minutes. The server itself isn't counted.</summary>
+/// <summary>too many sign-in requests from one address in a minute and they're turned away unread</summary>
 public sealed class SignInFlood(TimeProvider clock)
 {
     public const int PerMinute = 120;
-    private const int Stubborn = PerMinute * 10;
-    private const int MostAddresses = 20000; // past this many at once a new address goes uncounted, rather than kept out
-    private static readonly TimeSpan Out = TimeSpan.FromMinutes(15);
+
+    /// <summary>somebody who gets here isn't mistyping, their address is out for 15 minutes</summary>
+    public const int Stubborn = PerMinute * 10;
+
+    private const int MostAddresses = 20000;
+    private static readonly TimeSpan OutFor = TimeSpan.FromMinutes(15);
+
     private readonly Lock gate = new();
     private readonly Dictionary<string, Entry> seen = [];
     private long swept;
 
-    private sealed class Entry
+    /// <summary>isJustOut is true for the one request that got its address turned away</summary>
+    public bool Let(string? address, out bool isJustOut)
     {
-        public long Minute;
-        public int Count;
-        public DateTimeOffset Until; // turned away until then
-    }
-
-    /// <summary>Whether this request may go on. justOut: this is the one that got its address turned away for fifteen minutes.</summary>
-    public bool Let(string? address, out bool justOut)
-    {
-        justOut = false;
+        isJustOut = false;
         var now = clock.GetUtcNow();
         var minute = now.ToUnixTimeSeconds() / 60;
         lock (gate)
         {
-            var key = Addresses.Network(address);
-            if (!seen.TryGetValue(key, out var e))
-            {
-                Sweep(now, minute);
-                if (seen.Count >= MostAddresses)
-                {
-                    return true;
-                }
-                seen[key] = e = new Entry();
-            }
-            if (now < e.Until)
-            {
-                return false;
-            }
-            if (e.Minute != minute)
-            {
-                e.Minute = minute;
-                e.Count = 0;
-            }
-            e.Count++;
-            if (e.Count <= PerMinute)
+            if (Find(Addresses.Network(address), now, minute) is not { } entry)
             {
                 return true;
             }
-            if (e.Count == Stubborn)
+
+            if (now < entry.Until)
             {
-                e.Until = now + Out;
-                justOut = true;
+                return false;
             }
+
+            if (entry.Minute != minute)
+            {
+                entry.Minute = minute;
+                entry.Count = 0;
+            }
+
+            entry.Count++;
+            if (entry.Count <= PerMinute)
+            {
+                return true;
+            }
+
+            if (entry.Count == Stubborn)
+            {
+                entry.Until = now + OutFor;
+                isJustOut = true;
+            }
+
             return false;
         }
     }
 
-    /// <summary>Once a minute, forgets the addresses whose minute is over and that aren't turned away.</summary>
+    // null when we're keeping too many already, better not counted than locked out
+    private Entry? Find(string address, DateTimeOffset now, long minute)
+    {
+        if (seen.TryGetValue(address, out var known))
+        {
+            return known;
+        }
+
+        Sweep(now, minute);
+        if (seen.Count >= MostAddresses)
+        {
+            return null;
+        }
+
+        var entry = new Entry();
+        seen[address] = entry;
+        return entry;
+    }
+
     private void Sweep(DateTimeOffset now, long minute)
     {
         if (swept == minute)
         {
             return;
         }
+
         swept = minute;
-        foreach (var gone in seen.Where(s => s.Value.Minute < minute && now >= s.Value.Until).Select(s => s.Key).ToList())
+        foreach (var (address, entry) in seen)
         {
-            seen.Remove(gone);
+            if (entry.Minute < minute && now >= entry.Until)
+            {
+                seen.Remove(address);
+            }
         }
+    }
+
+    private sealed class Entry
+    {
+        public long Minute { get; set; }
+
+        public int Count { get; set; }
+
+        /// <summary>out until then</summary>
+        public DateTimeOffset Until { get; set; }
     }
 }

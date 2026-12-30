@@ -9,9 +9,6 @@ public sealed partial class Roles
     public static IEnumerable<object> Brief(IEnumerable<Role> roles) =>
         roles.Select(role => new { id = role.Id, name = role.Name, color = role.Color });
 
-    /// <summary>MFA is for everyone</summary>
-    public bool NeedsMfa(Who who) => true;
-
     /// <summary>an AD account has to be in a role, User counts. Local accounts and Windows administrators always may</summary>
     public bool CanSignIn(Who who) => who.Source != SignIn.Directory
         || Read(file => file.Roles.SelectMany(role => role.Members).Any(member => IsActive(member) && Matches(member, who)));

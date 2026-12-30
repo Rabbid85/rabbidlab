@@ -34,6 +34,18 @@ public sealed class PageFilesTests : IDisposable
         Assert.All(links, link => Assert.Matches("\\?v=[0-9A-F]{16}$", link));
     }
 
+    [Fact]
+    public async Task The_sign_in_page_loads_all_its_pieces_and_starts_after_them()
+    {
+        var html = await app.RawPage().GetStringAsync("/signin.html");
+        var assets = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets");
+        var start = html.IndexOf("Assets/signin.js?v=", StringComparison.Ordinal);
+
+        Assert.All(Directory.GetFiles(assets, "signin*.css"), file => Assert.Contains($"Assets/{Path.GetFileName(file)}?v=", html));
+        Assert.All(Directory.GetFiles(assets, "signin-*.js"), file =>
+            Assert.InRange(html.IndexOf($"Assets/{Path.GetFileName(file)}?v=", StringComparison.Ordinal), 1, start));
+    }
+
     [Theory]
     [InlineData("signin.js")]
     [InlineData("themes.css")]

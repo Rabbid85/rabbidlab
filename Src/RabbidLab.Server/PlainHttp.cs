@@ -3,47 +3,52 @@ using Microsoft.AspNetCore.HttpOverrides;
 
 namespace RabbidLab.Server;
 
-/// <summary>HTTPS, or nothing secret over the network. X-Forwarded-Proto is trusted only from this computer and Proxy:Trusted. Over plain HTTP from another computer nobody can sign in, unless AllowPlainHttp is true.</summary>
+/// <summary>no password or session goes over plain http from another computer, unless AllowPlainHttp says so</summary>
 public static class PlainHttp
 {
-    public const string Refused = "This console uses plain HTTP, so your password and session would be sent unencrypted. Open the console with its https:// address.";
+    private const string Refused =
+        "This console uses plain HTTP, so your password and session would be sent unencrypted. Open the console with its https:// address.";
 
-    /// <summary>X-Forwarded-Proto and X-Forwarded-For, from this computer and the proxies in Proxy:Trusted only.</summary>
+    /// <summary>X-Forwarded-For and -Proto only count from this computer and from Proxy:Trusted</summary>
     public static void AddProxies(this IServiceCollection services) =>
         services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, config) =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-            foreach (var item in (config["Proxy:Trusted"] ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (var trusted in Split(config["Proxy:Trusted"]))
             {
-                if (IPAddress.TryParse(item, out var one))
+                if (IPAddress.TryParse(trusted, out var address))
                 {
-                    options.KnownProxies.Add(one);
+                    options.KnownProxies.Add(address);
                 }
-                else if (System.Net.IPNetwork.TryParse(item, out var network))
+                else if (System.Net.IPNetwork.TryParse(trusted, out var network))
                 {
                     options.KnownIPNetworks.Add(network);
                 }
             }
         });
 
-    /// <summary>Whether this request is plain HTTP from another computer, where no password or session may go.</summary>
-    public static bool Exposed(HttpContext context) => Over(context) && !context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("AllowPlainHttp");
+    public static bool Exposed(HttpContext context) =>
+        IsPlain(context) && !context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("AllowPlainHttp");
 
-    /// <summary>What the sign-in page is told: "refused" over plain HTTP from another computer, "allowed" if AllowPlainHttp permits it, else null.</summary>
-    public static string? Said(HttpContext context) => !Over(context) ? null : Exposed(context) ? "refused" : "allowed";
-
-    // Plain HTTP, from another computer.
-    private static bool Over(HttpContext context)
+    /// <summary>refused or allowed for the sign-in page, null when there's nothing to say</summary>
+    public static string? Said(HttpContext context)
     {
-        if (context.Request.IsHttps)
+        if (!IsPlain(context))
         {
-            return false;
+            return null;
         }
-        var from = context.Connection.RemoteIpAddress;
-        if (from is null)
-        {
-            return false; // in the same process (tests), or a local socket
-        }
-        return !IPAddress.IsLoopback(from.IsIPv4MappedToIPv6 ? from.MapToIPv4() : from);
+
+        return Exposed(context) ? "refused" : "allowed";
     }
+
+    public static IResult Refuse() => Results.Json(new { error = Refused, plain = true }, statusCode: StatusCodes.Status403Forbidden);
+
+    private static string[] Split(string? list) =>
+        (list ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    // no address means it never left this process
+    private static bool IsPlain(HttpContext context) =>
+        !context.Request.IsHttps
+        && context.Connection.RemoteIpAddress is { } from
+        && !IPAddress.IsLoopback(Addresses.Normal(from));
 }

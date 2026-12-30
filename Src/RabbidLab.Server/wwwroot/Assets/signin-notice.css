@@ -1,0 +1,219 @@
+/* the risk notice, it takes the sign-in card's place and size (--rn-x, -y, -w and -h from signin-notice.js) */
+dialog.rn {
+  position: fixed;
+  left: var(--rn-x, 16px);
+  top: var(--rn-y, 24px);
+  width: var(--rn-w, calc(100vw - 32px));
+  height: var(--rn-h, calc(100dvh - 48px));
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--win-edge);
+  border-radius: 16px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text);
+}
+dialog.rn[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 340fr) minmax(0, 660fr);
+  animation: rn-in .3s ease both;
+}
+dialog.rn::backdrop { background: transparent; }
+dialog.rn:focus-visible { outline: none; }
+@keyframes rn-in {
+  from { opacity: 0; }
+}
+body:has(dialog.rn[open]) .signin-card { opacity: 0; pointer-events: none; }
+body.leaving dialog.rn { opacity: 0; transition: opacity .3s ease; }
+
+/* the sections at the left, each gets its tick once it's read */
+.rn-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 30px 22px 22px 30px;
+  border-right: 1px solid var(--win-edge);
+}
+.rn-side h2 {
+  margin: 0;
+  color: var(--title);
+  font: 800 25px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.rn-side > p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
+.rn-side > .rn-count { margin-top: auto; padding-top: 14px; font-variant-numeric: tabular-nums; }
+.rn-list {
+  display: grid;
+  gap: 1px;
+  margin: 22px 0 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+.rn-list button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+}
+.rn-list button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.rn-list i {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  transition: border-color .2s, background .2s;
+}
+.rn-list i svg {
+  width: 10px;
+  height: 10px;
+  color: var(--ok);
+  opacity: 0;
+  transition: opacity .2s;
+}
+.rn-list li.read i { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.rn-list li.read i svg { opacity: 1; }
+.rn-list li.at button { color: var(--title); font-weight: 600; }
+
+/* the notice itself */
+.rn-main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-width: 0;
+  min-height: 0;
+}
+.rn-doc {
+  min-height: 0;
+  padding: 16px 30px 18px;
+  overflow: auto;
+  outline: none;
+}
+.rn-sec { max-width: 62ch; padding-top: 14px; }
+.rn-sec h3 {
+  margin: 0 0 4px;
+  color: var(--title);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.rn-sec p {
+  margin: 0;
+  color: color-mix(in srgb, var(--text) 84%, transparent);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.rn-sec.changed { margin-left: -12px; padding-left: 12px; border-left: 2px solid var(--accent); }
+.rn-tag {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent-soft);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 650;
+  vertical-align: 1px;
+}
+.rn-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 62ch;
+  margin: 2px 0;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.rn-note svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--accent-soft);
+}
+.rn-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 0;
+  color: var(--ok);
+  font-size: 13px;
+}
+.rn-end svg { width: 15px; height: 15px; }
+.rn-error {
+  margin: 0;
+  padding: 10px 30px;
+  border-top: 1px solid var(--win-edge);
+  color: var(--red);
+  font-size: 13px;
+}
+
+/* the tick and the two buttons */
+.rn-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 30px 18px;
+  border-top: 1px solid var(--win-edge);
+}
+.rn-foot .grow { flex: 1; }
+.rn-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rn-tick input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.rn-tick.off { color: var(--muted); cursor: default; }
+.rn-foot button {
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.rn-quiet { background: none; color: var(--muted); }
+.rn-quiet:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+.rn-foot .rn-go { padding: 0 22px; }
+/* the shared faded orange looks like it can be clicked */
+.rn-go:disabled, .rn-go:disabled:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  dialog.rn[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rn-side { padding: 22px 26px 14px; border-right: 0; border-bottom: 1px solid var(--win-edge); }
+  .rn-side h2 { font-size: 21px; }
+  .rn-list, .rn-side > .rn-count { display: none; }
+}
+@media (max-width: 560px) {
+  .rn-foot { flex-wrap: wrap; }
+  .rn-tick { flex-basis: 100%; margin-bottom: 6px; }
+}

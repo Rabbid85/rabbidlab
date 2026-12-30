@@ -2,43 +2,69 @@ using System.Net;
 
 namespace RabbidLab.Server;
 
-/// <summary>True if the request comes from a browser on the server itself (never locked out, no setup code needed). A local proxy or tunnel has the same address, so the address alone isn't enough.</summary>
+/// <summary>a browser on the server itself, that one is never locked out and needs no setup code</summary>
 public static class AtServer
 {
-    // Headers a proxy or tunnel adds (X-Original-* = forwarded headers this server already consumed).
-    private static readonly string[] Passed =
+    // a proxy or a tunnel on this computer comes from the same address as we do, but it adds one of these
+    private static readonly string[] ProxyHeaders =
     [
-        "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Server", "X-Original-For", "X-Original-Host", "X-Original-Proto",
-        "Forwarded", "Via", "X-Real-IP", "True-Client-IP", "CF-Connecting-IP", "CF-Ray", "X-ARR-LOG-ID",
+        "X-Forwarded-For",
+        "X-Forwarded-Host",
+        "X-Forwarded-Proto",
+        "X-Forwarded-Server",
+        "X-Original-For",
+        "X-Original-Host",
+        "X-Original-Proto",
+        "Forwarded",
+        "Via",
+        "X-Real-IP",
+        "True-Client-IP",
+        "CF-Connecting-IP",
+        "CF-Ray",
+        "X-ARR-LOG-ID",
     ];
 
-    /// <summary>From a browser on the server itself, opened at its localhost address.</summary>
+    /// <summary>opened at its localhost address, with no proxy in between</summary>
     public static bool Here(HttpContext context)
     {
-        var request = context.Request;
         if (context.Connection.RemoteIpAddress is not { } from || !IPAddress.IsLoopback(Addresses.Normal(from)))
         {
             return false;
         }
-        // Proxy:SameComputer: a proxy on this computer sends people here, so nobody counts as the server itself.
-        if (context.RequestServices.GetService<IConfiguration>()?.GetValue<bool>("Proxy:SameComputer") == true)
-        {
-            return false;
-        }
-        // Passed on by a proxy: it says so, or speaks HTTP/1.0 as nginx does unless told otherwise.
-        if (Passed.Any(request.Headers.ContainsKey) || request.Protocol == "HTTP/1.0")
-        {
-            return false;
-        }
-        // Must be asked for by a localhost name. A proxy that keeps the typed address, or another site's page, has a different host.
-        var host = request.Host.Host.Trim('[', ']');
-        var named = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
-            || (IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(Addresses.Normal(ip)));
-        // Must arrive on the console's own port: a forwarder listens on another. 0 when there is no socket (tests).
-        var port = context.Connection.LocalPort;
-        return named && (port <= 0 || (request.Host.Port ?? (request.IsHttps ? 443 : 80)) == port);
+
+        return !IsProxied(context) && IsLoopback(context.Request.Host.Host) && IsOnOwnPort(context);
     }
 
-    /// <summary>Whether Rabbid Lab may be set up from here without the setup code: the server itself, or no network at all.</summary>
+    /// <summary>may set us up without the setup code: the server itself, or no network at all</summary>
     public static bool Setup(HttpContext context) => context.Connection.RemoteIpAddress is null || Here(context);
+
+    public static bool IsLocalhost(string host) =>
+        host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsProxied(HttpContext context)
+    {
+        // Proxy:SameComputer is for a proxy here that doesn't say it's one
+        if (context.RequestServices.GetService<IConfiguration>()?.GetValue<bool>("Proxy:SameComputer") == true)
+        {
+            return true;
+        }
+
+        // nginx speaks HTTP/1.0 until somebody tells it not to, no browser does
+        return ProxyHeaders.Any(context.Request.Headers.ContainsKey) || context.Request.Protocol == "HTTP/1.0";
+    }
+
+    // a proxy that keeps what was typed, or another site's page, comes with some other name
+    private static bool IsLoopback(string host)
+    {
+        var name = host.Trim('[', ']');
+        return IsLocalhost(name) || (IPAddress.TryParse(name, out var address) && IPAddress.IsLoopback(Addresses.Normal(address)));
+    }
+
+    // a forwarder listens on some other port. It's 0 in the tests, there's no socket
+    private static bool IsOnOwnPort(HttpContext context)
+    {
+        var port = context.Connection.LocalPort;
+        var asked = context.Request.Host.Port ?? (context.Request.IsHttps ? 443 : 80);
+        return port <= 0 || asked == port;
+    }
 }

@@ -50,6 +50,18 @@ public sealed class SignInTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await page.GetAsync("/signin.html")).StatusCode);
     }
 
+    // a script's output is up to 64 KB, and with everything around it that's more than a form may be
+    [Theory]
+    [InlineData("/api/clients/jobs/done", 200 * 1024, false)]
+    [InlineData("/api/clients/jobs/done", 3 * 1024 * 1024, true)]
+    [InlineData("/api/clients/checkin", 200 * 1024, true)]
+    public async Task A_client_may_send_a_long_job_result_and_other_requests_stay_small(string path, int bytes, bool isRefused)
+    {
+        var response = await app.CreateClient().PostAsync(path, new StringContent(new string(' ', bytes)));
+
+        Assert.Equal(isRefused, response.StatusCode == HttpStatusCode.RequestEntityTooLarge);
+    }
+
     [Fact]
     public async Task The_sign_in_page_sees_where_updating_stands_and_nothing_more()
     {
@@ -328,8 +340,7 @@ public sealed class SignInTests : IDisposable
         // What the server holds for the draft isn't the secret.
         var mfa = app.Services.GetRequiredService<Mfa>();
         var drafts = (System.Collections.IDictionary) typeof(Mfa).GetField("drafts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(mfa)!;
-        var held = drafts.Values.Cast<(string Secret, DateTimeOffset Until)>().Single().Secret;
-        Assert.NotEqual(secret, held);
+        var held = drafts.Values.Cast<object>().Single().ToString()!;
         Assert.DoesNotContain(secret, held);
 
         // And it still turns on with a code from it.
@@ -833,6 +844,17 @@ public sealed class SignInTests : IDisposable
         Assert.False(File.Exists(Path.Combine(data, SetupCode.FileName)));
         Assert.Null(app.Services.GetRequiredService<SetupCode>().Current());
         Assert.Equal(409, (await From("127.0.0.1", "POST", "/api/setup/local", new { username = "other", password = "a long password" }, Https(code))).Status);
+    }
+
+    [Fact]
+    public void The_setup_code_is_there_even_when_its_file_cannot_be_read()
+    {
+        var services = app.Services;
+        using var held = File.Open(Path.Combine(data, SetupCode.FileName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var setup = new SetupCode(services.GetRequiredService<DataFolder>(), services.GetRequiredService<Accounts>(), app.Clock);
+
+        Assert.NotNull(setup.Current());
+        Assert.Equal(setup.Current(), setup.Current());
     }
 
     [Theory]

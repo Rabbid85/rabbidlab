@@ -53,8 +53,8 @@ public sealed class SharedPartsTests
         var index = page.Matches(File.ReadAllText(Path.Combine(Web, "index.html"))).Select(Id).ToList();
         Assert.True(index.Count > 1000);
         Assert.Empty(index.GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key));
-        // The sign-in page is a page of its own, and dw-title is the title of whatever the side panel shows.
-        var scripts = Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js").Where(f => Path.GetFileName(f) != "signin.js")
+        // dw-title is the title of whatever the side panel shows.
+        var scripts = Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js")
             .SelectMany(f => page.Matches(File.ReadAllText(f)).Select(Id).Distinct().Select(id => (Id: id, File: Path.GetFileName(f))));
         var twice = scripts.Concat(index.Select(id => (Id: id, File: "index.html"))).Where(x => x.Id != "dw-title")
             .GroupBy(x => x.Id).Where(g => g.Count() > 1).Select(g => $"{g.Key} in {string.Join(", ", g.Select(x => x.File))}");
@@ -64,7 +64,8 @@ public sealed class SharedPartsTests
     [Fact]
     public void Only_the_sign_in_card_blurs_what_is_behind_it()
     {
-        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css").Where(f => Path.GetFileName(f) != "signin.css"))
+        string[] glass = ["signin.css", "signin-where.css", "signin-notice.css"];
+        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css").Where(f => !glass.Contains(Path.GetFileName(f))))
         {
             Assert.DoesNotContain("backdrop-filter", File.ReadAllText(file));
         }
@@ -96,8 +97,7 @@ public sealed class SharedPartsTests
     [Fact]
     public void Ids_are_made_in_one_place()
     {
-        // this one is a stamp and not an id
-        string[] owners = ["Ids.cs", "CompanySignIn.cs"];
+        string[] owners = ["Ids.cs"];
         var server = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server");
         foreach (var file in Directory.GetFiles(server, "*.cs").Where(f => !owners.Contains(Path.GetFileName(f))))
         {

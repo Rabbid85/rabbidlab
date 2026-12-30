@@ -1,359 +1,346 @@
-/* Setup and sign-in: a background (backdrop.js) behind one wide card, with the time and the lab's name on the left, the form on the right, and update status at the form's foot. */
+/* the sign-in page: the background, the card, its left side and its foot */
 body.auth { overflow-x: hidden; }
-.backdrop { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
-/* Until the page knows whether it is setup or sign-in, the form stays hidden, so it is drawn once in its final layout. */
-body.loading .card-body > *, body.loading .card-foot > * { visibility: hidden; }
-/* The card is vertically centred at any height: the space above and below (two pseudo-elements) grows equally. If the window is too short, the space below stays 72px (for the Background pill) and the space above shrinks to 28px; then the page scrolls. */
-.auth-shell { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 0 16px; }
-.auth-shell::before, .auth-shell::after { content: ""; flex: 1 1 0; min-height: 28px; }
+/* most of what hides here is a flex box, those show anyway */
+body.auth [hidden] { display: none; }
+/* drawn once, when the page knows what goes on it */
+body.loading :is(.card-body, .card-foot) > *, body.loading .look { visibility: hidden; }
+
+.backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+/* the same room above and below the card, in a low window it keeps 72px for the pill and the page scrolls */
+.auth-shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 0 16px;
+}
+.auth-shell::before, .auth-shell::after {
+  content: "";
+  flex: 1 1 0;
+  min-height: 28px;
+}
 .auth-shell::after { min-height: 72px; }
-/* Where the card has room either side, the left padding also absorbs the scroll bar width (100vw - 100%), so the card and the Background pill don't shift sideways when the page starts to scroll. */
 @media (min-width: 901px) {
+  /* a scroll bar takes its room from the left too, so nothing moves sideways when it comes */
   .auth-shell { padding-left: calc(16px + 100vw - 100%); }
   .auth-shell > .look { left: calc(50% + (100vw - 100%) / 2); }
 }
-/* The sign-in card and the risk notice are the only glass in the console: they show the moving background through, blurred. */
-html { --glass-base: #000; --glass: color-mix(in srgb, var(--glass-base) 52%, transparent); --glass-blur: blur(22px) saturate(148%); }
-.signin-card, dialog.rn { --win-edge: color-mix(in srgb, var(--text) 5%, transparent); }
-.signin-card { flex: none; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; width: 100%; max-width: 840px;
-  min-height: 480px; background: var(--glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--win-edge); border-radius: 16px; overflow: hidden; }
-
-/* Left side: this computer's time at the top (with a bar for the day) and the lab's name at the foot. */
-.side { position: relative; grid-row: 1 / 3; overflow: hidden; border-right: 1px solid var(--win-edge); }
-/* The time and the name share a left edge, and the time's ink sits as far from the top as the name's from the foot. */
-.side-clock { position: absolute; left: 34px; right: 34px; top: 24px; z-index: 1; color: #fff; }
-/* The time in the same type as the tagline and the name over it: Segoe UI Variable, a little lighter than bold. */
-.side-time { display: block; font: 500 84px/.95 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; letter-spacing: -.045em; white-space: nowrap; }
-.side-date { display: block; margin-top: 8px; color: #D7DAE8; font-size: 16px; font-weight: 500; }
-.side-day { height: 5px; margin-top: 20px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
-.side-day i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--accent); }
-.side-day-text { display: block; margin-top: 8px; color: #8E92A8; font-size: 12.5px; }
-/* The lab's name at the foot: the tagline over it when there is one, and what it's the console for under it. */
-.side-name { position: absolute; left: 34px; right: 34px; bottom: 34px; z-index: 1; }
-.side-tag { margin: 0 0 1px; font-size: 11px; line-height: 1.2; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.side-title { margin: 0; font: 800 31px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.045em; color: #fff; overflow-wrap: anywhere; }
-.side-title .dev-tag { margin-top: 4px; vertical-align: top; font-family: "Segoe UI", system-ui, sans-serif; font-size: 12px; letter-spacing: .08em; }
-
-/* The form: the person icon on an accent disc above the heading, then the inputs with floating labels and Sign in. Vertically centred in its side of the card; the top padding is 8px more to match the last link's box. */
-.card-body { padding: 28px 36px 20px; display: flex; flex-direction: column; justify-content: center; }
-.hello-av { display: grid; place-items: center; align-self: center; width: 66px; height: 66px; margin: 0 0 16px; border-radius: 50%; background: var(--accent); color: #fff; }
-.hello-av svg { width: 30px; height: 30px; }
-.card-body h2 { margin: 0 0 22px; text-align: center; font: 800 30px/1.1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; color: var(--title); }
-.card-lead { margin: -18px 0 24px; text-align: center; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
-
-/* AD sign-in: where it signs in, as a line under the button. Change opens the Where you sign in window. */
-.context { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 18px 0 0; color: #8E92A8; font-size: 13px; }
-.context[hidden] { display: none; }
-.context .dc.off { color: var(--red); }
-.context b { color: var(--title); font-weight: 600; }
-.context .sep { color: #3A3E55; }
-.context .change { padding: 0; border: 0; background: transparent; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 13px; font-weight: 600; }
-.context .change:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
-
-/* An input with a floating label: the label starts inside and moves up into a gap in the top border once the input has focus or a value. The border is a fieldset over the input (.in-line, added by signin.js) whose legend opens the gap. */
-.input { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
-.input[hidden] { display: none; }
-.input input { width: 100%; height: 44px; padding: 0 42px 0 14px; border: 1px solid transparent; border-radius: 10px; background: rgb(0 0 0 / .28);
-  color: var(--title); font: inherit; font-size: 14px; }
-.input input:focus { outline: none; }
-.input input::placeholder { color: transparent; }
-.input input:focus::placeholder { color: #565B76; }
-.in-line { position: absolute; inset: -6px 0 0; min-width: 0; margin: 0; padding: 0 9px; border: 1px solid var(--box-edge); border-radius: 10px; pointer-events: none; transition: border-color .15s; }
-.in-line legend { display: block; width: auto; max-width: .01px; height: 12px; padding: 0; overflow: hidden; font-size: 11px; font-weight: 600; line-height: 12px; white-space: nowrap; visibility: hidden;
-  transition: max-width .12s; }
-.in-line legend span { display: inline-block; padding: 0 5px; }
-.input input:focus ~ .in-line { border-color: var(--accent); }
-.input input:focus ~ .in-line legend, .input input:not(:placeholder-shown) ~ .in-line legend { max-width: 100%; }
-.fld { position: absolute; left: 14px; top: 12px; max-width: calc(100% - 64px); overflow: hidden; color: #6D7290; font-size: 14px; line-height: 20px;
-  white-space: nowrap; text-overflow: ellipsis; pointer-events: none; transition: top .15s, left .15s, font-size .15s, color .15s; }
-.input input:focus + .fld, .input input:not(:placeholder-shown) + .fld { top: -7px; left: 10px; padding: 0 5px; color: #8E92A8; font-size: 11px; font-weight: 600; line-height: 14px; }
-.input input:focus + .fld { color: var(--accent-soft); }
-/* Browser autofill paints the box: the box's own colour instead. */
-.input input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px #08090E inset !important; -webkit-text-fill-color: var(--title) !important; }
-.input .end { position: absolute; right: 6px; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: #6D7290; border-radius: 7px; }
-.input .end:hover { background: none; color: var(--title); }
-.input .end svg { width: 16px; height: 16px; }
-.input .end.on .eye-open, .input .end:not(.on) .eye-shut { display: none; }
-/* Caps Lock on while typing a password. */
-/* Caps Lock, inside the password box beside the eye: showing or hiding it never moves the page. */
-.input .caps { position: absolute; right: 44px; margin: 0; color: var(--amber); font-size: 12px; font-weight: 650; pointer-events: none; }
-.input:has(.caps:not([hidden])) input { padding-right: 150px; }
-
-/* The domain controller box: picked from the list only, with which one Automatic uses now on the right. */
-.input.server input { padding-right: 140px; cursor: pointer; caret-color: transparent; }
-.input .now { position: absolute; right: 44px; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; color: var(--ok); pointer-events: none; }
-.input .now.off { color: var(--red); }
-
-/* The lists under Domain and Domain controller: a separate dark panel under the input. One line per row: the name, how it answers, and a tick on the one in use. */
-.signin-card { --box-edge: color-mix(in srgb, var(--win-edge), rgb(255 255 255 / .18)); }
-.combo { position: relative; }
-.combo-list { position: absolute; z-index: 5; left: 0; right: 0; top: 50px; max-height: 210px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
-  background: color-mix(in srgb, var(--glass-base), #1A1D2B 30%); border: 1px solid var(--accent); border-radius: 10px; transform-origin: 50% 0; animation: list-in .12s ease-out; }
-.combo-list li { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
-.combo-list.fresh li { animation: list-row .11s ease-out backwards; animation-delay: calc(var(--i, 0) * 14ms); }
-@keyframes list-in { from { opacity: 0; transform: scale(.98) translateY(-3px); } }
-@keyframes list-row { from { opacity: 0; transform: translateY(-3px); } }
-.combo-list li b { flex: 1; min-width: 0; overflow: hidden; color: var(--title); font-weight: 600; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
-.combo-list li small { flex: none; color: #8E92A8; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.combo-list li small.ok { color: var(--ok); }
-.combo-list li small.bad { color: var(--red); }
-.combo-list li svg { flex: none; width: 15px; height: 15px; color: var(--accent-soft); visibility: hidden; }
-.combo-list li[aria-selected="true"] svg { visibility: visible; }
-.combo-list li.active, .combo-list li:not(.empty):hover { background: rgb(255 255 255 / .07); }
-/* One row lit at a time: the one the keys are on steps aside for the one pointed at. */
-.combo-list:hover li.active:not(:hover) { background: none; }
-.combo-list li.empty { height: auto; padding: 8px 10px; cursor: default; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
-@media (prefers-reduced-motion: reduce) { .combo-list, .combo-list.fresh li { animation: none; } }
-
-/* Sign in (and Create account, Verify): the width of the form, with an arrow after the words. */
-button.go { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 44px; margin-top: 4px; border: 0; border-radius: 10px;
-  color: #fff; font-size: 14.5px; font-weight: 700; background: var(--ember); transition: filter .15s, transform .15s; }
-button.go::after { content: ""; width: 18px; height: 18px; background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
-button.go:hover { filter: brightness(1.08); background: var(--ember); }
-button.go:active { transform: translateY(1px); }
-button.go:disabled { filter: grayscale(.4); opacity: .6; }
-/* After a wrong password the next try has to wait, longer each time (SignInLocks.cs): the button fills as the wait counts down. A locked name's button says so. */
-button.go.wait, button.go.wait:hover { filter: none; opacity: 1; background: #23263A; color: #C9CCDA; font-variant-numeric: tabular-nums; }
-button.go.wait::after { display: none; }
-button.go.fill, button.go.fill:hover { background: linear-gradient(var(--accent), var(--accent)) left / 0% 100% no-repeat #23263A; color: #fff; }
-button.go.locked, button.go.locked:hover { background: rgba(255, 107, 125, .14); color: var(--red); }
-.input input:disabled { opacity: .45; }
-.auth-error { margin: 14px 0 0; padding: 10px 13px; border-radius: 9px; background: rgba(255, 107, 125, .07); border: 1px solid rgba(255, 107, 125, .35); color: #FF8D9B; font-size: 13.5px; line-height: 1.45; }
-/* Plain HTTP from another computer: red when sign-in is refused, amber when AllowPlainHttp lets it through. */
-.plain-note { margin: 0 0 16px; }
-.plain-note.warn { background: rgba(242, 190, 107, .07); border-color: rgba(242, 190, 107, .3); color: #F2CE8F; }
-/* Signed out for being idle: a grey box and light words, the amber only on its clock. */
-.auth-note { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 13px; border-radius: 9px; background: #161926; border: 1px solid var(--line-strong);
-  color: #E6E8F2; font-size: 13.5px; line-height: 1.45; }
-.auth-note[hidden] { display: none; }
-.auth-note svg { flex: none; width: 17px; height: 17px; color: #F2BE6B; }
-/* No domain controller answers: the same box, with an amber edge, the icon at the top and a bold title. */
-.auth-note.net-note { align-items: flex-start; border-color: rgba(242, 190, 107, .35); }
-.auth-note.net-note svg { margin-top: 1px; }
-.auth-note.net-note b { color: #fff; font-weight: 650; }
-/* The company's sign-in (CompanySignIn.cs): one button with the company's own mark, the size of the Sign in button. Under the AD form on the server itself, on its own elsewhere. */
-.co-ways { display: grid; }
-.co-ways[hidden] { display: none; }
-form:not([hidden]) ~ .co-ways { margin-top: 12px; }
-.co-go { display: flex; align-items: center; justify-content: center; gap: 10px; height: 44px; border: 1px solid rgb(255 255 255 / .16); border-radius: 10px;
-  background: rgb(255 255 255 / .04); color: var(--title, #fff); font-size: 14.5px; font-weight: 600; text-decoration: none; transition: background .15s; }
-.co-go:hover { background: rgb(255 255 255 / .08); }
-.co-go:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
-.co-go.going { pointer-events: none; opacity: .6; }
-.co-mark { display: inline-flex; }
-.co-mark svg { width: 18px; height: 18px; }
-.co-mark.ms .g, .co-mark.g .ms { display: none; }
-/* Local account or Active Directory: a link under the button (just under the domain line when shown), with an icon of what it switches to. */
-.other-kind { align-self: center; margin-top: 10px; padding: 4px 8px; border: 0; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 600; }
-.other-kind:hover { background: transparent; color: var(--accent-soft); text-decoration: underline; text-underline-offset: 3px; }
-.other-kind[hidden] { display: none; }
-form:not([hidden]):has(.context:not([hidden])) ~ .other-kind { margin-top: 2px; }
-#other-kind { color: #C9CCDA; }
-#other-kind:hover { color: var(--accent-soft); }
-#other-kind:not([hidden]) { display: inline-flex; align-items: center; gap: 7px; }
-#other-kind::before { content: ""; flex: none; width: 15px; height: 15px; background: var(--accent-soft);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5'/%3E%3C/svg%3E") center / contain no-repeat; }
-#other-kind.to-ad::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='5' rx='1'/%3E%3Crect x='3' y='16' width='6' height='5' rx='1'/%3E%3Crect x='15' y='16' width='6' height='5' rx='1'/%3E%3Cpath d='M12 8v4M6 16v-2h12v2'/%3E%3C/svg%3E"); }
-
-/* The foot, centred: this computer and the version, faint. Above them, only while an update is available, downloading, installing or failed, a small pill saying so. */
-.card-foot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 36px 14px; border-top: 1px solid var(--win-edge); }
-.foot-pill { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 3px 12px; border: 1px solid var(--box-edge); border-radius: 6px; background: rgb(0 0 0 / .28); }
-.foot-pill:not(:has(.update:not([hidden]))) { display: none; }
-.card-foot .where { margin: 0; color: #5E6380; font-size: 12px; white-space: nowrap; }
-.update { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 3px 4px 3px 0; color: var(--muted); font-size: 13px; }
-.update.ok { color: var(--ok); }
-.update.busy { color: var(--text); }
-.update.bad { color: var(--red); }
-.update button { padding: 0; border: 0; background: transparent; color: var(--accent-soft); font-size: 13.5px; font-weight: 600; }
-.update button:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
-/* While an update downloads or installs, its bar is the foot's top edge. */
-.update-bar { position: absolute; left: 0; right: 0; top: -1px; height: 2px; margin: 0; background: transparent; overflow: hidden; }
-.update-bar[hidden] { display: none; }
-.update-bar i { display: block; height: 100%; width: 0; background: var(--ember); transition: width .3s; }
-
-/* The page's foot: a two-part button (the background's name and an arrow) that opens a panel above it with the backgrounds as animated tiles and the themes as chips. */
-.look { position: absolute; left: 50%; bottom: 20px; z-index: 6; transform: translateX(-50%); }
-body.loading .look { visibility: hidden; }
-.look-pill { display: inline-flex; align-items: stretch; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--win);
-  color: #A9ADC2; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; transition: color .15s, background .15s; }
-.look-pill:hover, .look-pill[aria-expanded="true"] { background: var(--win-on); border-color: var(--line-strong); color: var(--title); }
-.look-pill > span { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; }
-.look-pill > span + span { padding: 0 9px; border-left: 1px solid var(--line-strong); }
-.look-ic { width: 16px; height: 16px; color: var(--accent-soft); }
-.look-chev { width: 13px; height: 13px; opacity: .7; transform: rotate(180deg); transition: transform .2s; }
-.look-pill[aria-expanded="true"] .look-chev { transform: none; }
-.look-pop { position: absolute; left: 50%; bottom: calc(100% + 10px); width: min(600px, calc(100vw - 32px)); padding: 14px 16px 16px; transform: translateX(-50%);
-  background: var(--win); border: 1px solid var(--win-edge); border-radius: 16px; animation: look-in .16s ease-out; }
-.look-pop[hidden] { display: none; }
-@keyframes look-in { from { opacity: 0; transform: translate(-50%, 6px); } }
-.look-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 10px; }
-.look-head b { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
-.look-head span { color: #5E6380; font-size: 12px; }
-.look-bgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 10px; margin-bottom: 16px; }
-.look-bg { display: grid; gap: 6px; padding: 0; border: 0; background: transparent; color: #8E92A8; font-size: 12px; font-weight: 600; cursor: pointer; }
-.look-bg:hover { background: transparent; color: var(--title); }
-.look-bg canvas { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--night); transition: border-color .15s; }
-.look-bg:hover canvas { border-color: #3A3E55; }
-.look-bg[aria-checked="true"] { color: var(--title); }
-.look-bg[aria-checked="true"] canvas { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
-.look-themes { display: flex; flex-wrap: wrap; gap: 8px; }
-.look-th { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 6px; border: 1px solid var(--line-strong); border-radius: 6px;
-  background: transparent; color: #A9ADC2; font-size: 12.5px; font-weight: 600; }
-.look-th:hover { background: transparent; border-color: #3A3E55; color: var(--title); }
-.look-th[aria-checked="true"] { border-color: var(--accent); color: var(--title); }
-.look-th i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); }
-
-/* Narrow windows: one column, the name on top as a band and no clock. */
-@media (max-width: 900px) {
-  .signin-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; max-width: 460px; min-height: 0; }
-  .side { grid-row: auto; border-right: 0; border-bottom: 1px solid var(--win-edge); }
-  .side-clock { display: none; }
-  .card-body h2 { font-size: 32px; }
-  .hello-av { width: 70px; height: 70px; margin-bottom: 20px; }
-  .hello-av svg { width: 32px; height: 32px; }
-  .side-name { position: relative; left: auto; right: auto; bottom: auto; padding: 24px 34px 22px; }
-  .side-title { font-size: 28px; }
-  .card-body { padding: 26px 34px 18px; }
-  .card-foot { padding: 15px 34px; }
-}
 @media (max-width: 480px) {
   .auth-shell::before { min-height: 16px; }
-  .side-name { padding: 16px 20px 14px; }
-  .card-body, .card-foot { padding-left: 20px; padding-right: 20px; }
 }
-/* Skip MFA this time: Rabbid Lab Dev, while Settings, Developer allows it. */
-.mfa-skip { display: flex; align-items: center; gap: 10px; margin: 2px 0 14px; color: var(--text); font-size: 14px; cursor: pointer; }
-.mfa-skip[hidden] { display: none; }
-.mfa-skip small { display: block; color: var(--muted); font-size: 12px; }
 
-/* The card, as the lab set it in Settings > Appearance > Sign-in page. brand.js sets data-si-card (whole or open) and data-si-size on <html> before first paint. */
-/* Open left side: the clock, the quote and the name straight on the background; only the form is a card. */
-html[data-si-card="open"] .signin-card { overflow: visible; border-color: transparent; background: none; backdrop-filter: none; }
-html[data-si-card="open"] .side { border: 0; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); }
-html[data-si-card="open"] :is(.card-body, .card-foot) { background: var(--glass); backdrop-filter: var(--glass-blur); }
-html[data-si-card="open"] .card-body { border: 1px solid var(--win-edge); border-bottom: 0; border-radius: 16px 16px 0 0; }
-html[data-si-card="open"] .card-foot { border: 1px solid var(--win-edge); border-radius: 0 0 16px 16px; }
-/* The arrow turns over while its list is open. */
-.combo .end svg { transition: transform .15s; }
-.combo:has(.combo-list:not([hidden])) .end { color: var(--title); }
-.combo:has(.combo-list:not([hidden])) .end svg { transform: rotate(180deg); }
-/* Size: the left side grows most; the words and boxes stay the same size. */
+/* the card and the risk notice are the only glass in the app */
+html {
+  --glass-base: #000;
+  --glass: color-mix(in srgb, var(--glass-base) 52%, transparent);
+  --glass-blur: blur(22px) saturate(148%);
+}
+.signin-card, dialog.rn { --win-edge: color-mix(in srgb, var(--text) 5%, transparent); }
+.signin-card {
+  --box-edge: color-mix(in srgb, var(--win-edge), rgb(255 255 255 / .18));
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  width: 100%;
+  max-width: 840px;
+  min-height: 480px;
+  overflow: hidden;
+  border: 1px solid var(--win-edge);
+  border-radius: 16px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  transition: opacity .3s ease;
+}
+
+/* the size from Settings, Appearance, only the left side grows with it */
 @media (min-width: 901px) {
-  html[data-si-size="larger"] .signin-card { grid-template-columns: minmax(0, 560fr) minmax(0, 440fr); max-width: 1000px; min-height: 540px; }
-  html[data-si-size="largest"] .signin-card { grid-template-columns: minmax(0, 640fr) minmax(0, 480fr); max-width: 1120px; min-height: 600px; }
+  html[data-si-size="larger"] .signin-card {
+    grid-template-columns: minmax(0, 560fr) minmax(0, 440fr);
+    max-width: 1000px;
+    min-height: 540px;
+  }
+  html[data-si-size="largest"] .signin-card {
+    grid-template-columns: minmax(0, 640fr) minmax(0, 480fr);
+    max-width: 1120px;
+    min-height: 600px;
+  }
+}
+@media (max-width: 900px) {
+  .signin-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    max-width: 460px;
+    min-height: 0;
+  }
 }
 
-/* Where you sign in (signin.js): Change opens it over the sign-in side of the card and Back to sign in closes it. It pops in place and the form under it fades out, so it sits on the card. When signing in it holds the Domain and Domain controller inputs. */
-.signin-card { position: relative; }
-.where-slot { position: absolute; inset: 0; grid-column: 2; grid-row: 1 / 3; z-index: 4; overflow: hidden; }
-.where-slot[hidden] { display: none; }
-.where-win { position: relative; display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 28px 36px; opacity: 0; transform: scale(.96);
-  transition: transform .12s cubic-bezier(.4, 0, 1, 1), opacity .1s ease; }
-.where-win:focus { outline: none; }
-.where-slot.open .where-win { opacity: 1; transform: none; transition: transform .22s cubic-bezier(.16, 1, .3, 1), opacity .16s ease; }
-.card-body, .card-foot { transition: opacity .12s ease; }
-.signin-card:has(.where-slot.open) > .card-body, .signin-card:has(.where-slot.open) > .card-foot { opacity: 0; }
-/* With the left side open, the sign-in side has its own fill and it fades with the form, so the window has the same one. */
-html[data-si-card="open"] .where-slot { border-radius: 16px; }
-html[data-si-card="open"] .where-win { border: 1px solid var(--win-edge); border-radius: 16px; background: var(--glass); backdrop-filter: var(--glass-blur); }
-.where-win h2 { margin: 0 0 6px; text-align: center; color: var(--title); font: 700 19px/1.25 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
-.where-lead { margin: 0 0 22px; text-align: center; color: #8E92A8; font-size: 13.5px; line-height: 1.45; }
-.where-win .auth-error { margin: 0 0 10px; }
-.where-hint { margin: 4px 0 16px; text-align: center; color: #8E92A8; font-size: 13px; line-height: 1.5; }
-.where-x { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: #8E92A8; }
-.where-x:hover { background: none; color: var(--title); }
-.where-x svg { width: 16px; height: 16px; }
-/* Its lists stay inside it: four rows at a time, one fewer than in the form. */
-.where-win .combo-list { max-height: 170px; }
-@media (max-width: 900px) { .where-slot { grid-column: 1; grid-row: 2 / 4; } }
-@media (prefers-reduced-motion: reduce) { .where-win, .where-slot.open .where-win, .card-body, .card-foot { transition: none; } }
+/* signed in: the card goes, then the console opens on the same background */
+body.leaving .signin-card {
+  opacity: 0;
+  transform: scale(.96);
+  transition: transform .2s cubic-bezier(.4, 0, 1, 1), opacity .18s ease;
+  pointer-events: none;
+}
+body.leaving .auth-shell > .look {
+  opacity: 0;
+  transition: opacity .35s ease;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.leaving .signin-card { transform: none; }
+}
 
-/* The quote, centred on the left side between the time and the name. The button next to it shows another. */
-.side-quote { position: absolute; left: 34px; right: 34px; top: 54%; z-index: 1; margin: 0; transform: translateY(-50%); transition: opacity .2s ease; }
-.side-quote[hidden] { display: none; }
+/* the left side */
+.side {
+  position: relative;
+  grid-row: 1 / 3;
+  overflow: hidden;
+  border-right: 1px solid var(--win-edge);
+}
+.side-clock {
+  position: absolute;
+  left: 34px;
+  right: 34px;
+  top: 24px;
+  z-index: 1;
+  color: #fff;
+}
+.side-time {
+  display: block;
+  font: 500 84px/.95 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.045em;
+  white-space: nowrap;
+}
+.side-date {
+  display: block;
+  margin-top: 8px;
+  color: #D7DAE8;
+  font-size: 16px;
+  font-weight: 500;
+}
+.side-day {
+  height: 5px;
+  margin-top: 20px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .1);
+}
+.side-day i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.side-day-text {
+  display: block;
+  margin-top: 8px;
+  color: #8E92A8;
+  font-size: 12.5px;
+}
+.side-name {
+  position: absolute;
+  left: 34px;
+  right: 34px;
+  bottom: 34px;
+  z-index: 1;
+}
+.side-tag {
+  margin: 0 0 1px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.side-title {
+  margin: 0;
+  color: #fff;
+  font: 800 31px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+.side-title .dev-tag {
+  margin-top: 4px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+  letter-spacing: .08em;
+  vertical-align: top;
+}
+
+.side-quote {
+  position: absolute;
+  left: 34px;
+  right: 34px;
+  top: 54%;
+  z-index: 1;
+  margin: 0;
+  transform: translateY(-50%);
+  transition: opacity .2s ease;
+}
 .side-quote.swap { opacity: 0; }
-.side-quote blockquote { margin: 0; color: #E6E8F2; font: 600 19px/1.4 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
-.side-quote blockquote::before { content: "\201C"; display: block; height: 22px; margin-bottom: 2px; color: var(--accent-soft); font: 800 44px/1 Georgia, serif; }
+.side-quote blockquote {
+  margin: 0;
+  color: var(--text);
+  font: 600 19px/1.4 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.01em;
+}
+.side-quote blockquote::before {
+  content: "\201C";
+  display: block;
+  height: 22px;
+  margin-bottom: 2px;
+  color: var(--accent-soft);
+  font: 800 44px/1 Georgia, serif;
+}
 .side-quote figcaption { margin-top: 10px; color: #8E92A8; font-size: 13px; }
 .side-quote figcaption:not(:empty)::before { content: "\2014  "; }
-.quote-next { position: absolute; right: -10px; bottom: -6px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: #6D7290; opacity: 0; transition: opacity .2s; cursor: pointer; }
+.quote-next {
+  position: absolute;
+  right: -10px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #6D7290;
+  opacity: 0;
+  transition: opacity .2s;
+  cursor: pointer;
+}
 .side-quote:hover .quote-next, .quote-next:focus-visible { opacity: 1; }
 .quote-next:hover { background: rgba(255, 255, 255, .07); color: #fff; }
 .quote-next svg { width: 15px; height: 15px; }
-@media (max-width: 900px) { .side-quote { display: none; } }
 
-/* Signed in: the card pops away in place (slight shrink and fade), like the Where you sign in window closing, and the look pill fades. Then the console's opening window pops in on the same background (signin.js enter, console.js boot). */
-body.leaving .signin-card { opacity: 0; transform: scale(.96); transition: transform .2s cubic-bezier(.4, 0, 1, 1), opacity .18s ease; pointer-events: none; }
-body.leaving .auth-shell > .look { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { body.leaving .signin-card { transform: none; } }
-/* The step after the password (authenticator code, or enrolment) pops in where the form was, like the Where you sign in window (signin.js adds step-in). */
-.card-body.step-in { animation: step-in .22s cubic-bezier(.16, 1, .3, 1); }
-@keyframes step-in { from { opacity: 0; transform: scale(.96); } }
-@media (prefers-reduced-motion: reduce) { .card-body.step-in { animation: none; } }
-
-/* The risk notice (signin.js): the sign-in card turns into it, at the card's exact position and size (--rn-x, -y, -w, -h from signin.js). Sections are listed at the left and tick off as read; the notice scrolls at the right. */
-dialog.rn { position: fixed; left: var(--rn-x, 16px); top: var(--rn-y, 24px); width: var(--rn-w, calc(100vw - 32px)); height: var(--rn-h, calc(100dvh - 48px)); max-width: none; max-height: none; margin: 0; padding: 0;
-  overflow: hidden; border: 1px solid var(--win-edge); border-radius: 16px; background: var(--glass); backdrop-filter: var(--glass-blur); color: var(--text); }
-dialog.rn[open] { display: grid; grid-template-columns: minmax(0, 340fr) minmax(0, 660fr); animation: rn-in .3s ease both; }
-dialog.rn::backdrop { background: transparent; }
-dialog.rn:focus-visible { outline: none; }
-@keyframes rn-in { from { opacity: 0; } }
-.signin-card { transition: opacity .3s ease; }
-body:has(dialog.rn[open]) .signin-card { opacity: 0; pointer-events: none; }
-.rn-side { display: flex; flex-direction: column; min-height: 0; padding: 30px 22px 22px 30px; border-right: 1px solid var(--win-edge); }
-.rn-side h2 { margin: 0; color: var(--title); font: 800 25px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
-.rn-side > p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
-/* The sections: a ring that becomes a tick once the section has been read, and the one being read in white. */
-.rn-list { display: grid; gap: 1px; margin: 22px 0 0 -8px; padding: 0; list-style: none; }
-.rn-list button { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--muted);
-  font-size: 13.5px; font-weight: 500; text-align: left; }
-.rn-list button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
-.rn-list i { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--line-strong); border-radius: 50%; transition: border-color .2s, background .2s; }
-.rn-list i svg { width: 10px; height: 10px; color: var(--ok); opacity: 0; transition: opacity .2s; }
-.rn-list li.read i { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); }
-.rn-list li.read i svg { opacity: 1; }
-.rn-list li.at button { color: var(--title); font-weight: 600; }
-.rn-side > .rn-count { margin-top: auto; padding-top: 14px; font-variant-numeric: tabular-nums; }
-.rn-main { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-width: 0; min-height: 0; }
-.rn-doc { min-height: 0; overflow: auto; padding: 16px 30px 18px; outline: none; }
+/* one column, only the name is left of the side */
 @media (max-width: 900px) {
-  dialog.rn[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .rn-side { padding: 22px 26px 14px; border-right: 0; border-bottom: 1px solid var(--win-edge); }
-  .rn-side h2 { font-size: 21px; }
-  .rn-list, .rn-side > .rn-count { display: none; }
+  .side {
+    grid-row: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--win-edge);
+  }
+  .side-clock, .side-quote { display: none; }
+  .side-name {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    padding: 24px 34px 22px;
+  }
+  .side-title { font-size: 28px; }
 }
-.rn-sec { max-width: 62ch; padding-top: 14px; }
-.rn-sec h3 { margin: 0 0 4px; color: var(--title); font-size: 14.5px; font-weight: 650; }
-.rn-sec p { margin: 0; color: color-mix(in srgb, var(--text) 84%, transparent); font-size: 14px; line-height: 1.6; }
-/* Why it opened (signin.js whyNotice): new wording, or an account that hasn't accepted it; plus the sections a new wording changed. */
-.rn-note { display: flex; gap: 10px; align-items: flex-start; max-width: 62ch; margin: 2px 0 2px; padding: 11px 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-size: 13.5px; line-height: 1.5; }
-.rn-note svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--accent-soft); }
-.rn-sec.changed { margin-left: -12px; padding-left: 12px; border-left: 2px solid var(--accent); }
-.rn-tag { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-soft);
-  font-size: 11.5px; font-style: normal; font-weight: 650; vertical-align: 1px; }
-.rn-end { display: flex; align-items: center; gap: 8px; margin: 20px 0 0; color: var(--ok); font-size: 13px; }
-.rn-end svg { width: 15px; height: 15px; }
-.rn-error { margin: 0; padding: 10px 30px; border-top: 1px solid var(--win-edge); color: var(--red); font-size: 13px; }
-.rn-error[hidden] { display: none; }
-.rn-foot { display: flex; align-items: center; gap: 8px; padding: 14px 30px 18px; border-top: 1px solid var(--win-edge); }
-.rn-foot .grow { flex: 1; }
-.rn-tick { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
-.rn-tick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
-.rn-tick.off { color: var(--muted); cursor: default; }
-.rn-foot button { height: 38px; padding: 0 16px; border: 0; border-radius: 9px; font-weight: 600; }
-.rn-quiet { background: none; color: var(--muted); }
-.rn-quiet:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
-.rn-foot .rn-go { padding: 0 22px; }
-/* Off until accepted: grey, not a faded orange. */
-.rn-go:disabled, .rn-go:disabled:hover { opacity: 1; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--muted); }
-@media (max-width: 560px) { .rn-foot { flex-wrap: wrap; } .rn-tick { flex-basis: 100%; margin-bottom: 6px; } }
-body.leaving dialog.rn { opacity: 0; transition: opacity .3s ease; }
-/* Declined: the forms step aside, and the line says why, with the notice a click away. */
-body.declined #lead, body.declined #setup-form, body.declined #setup-note, body.declined #local-form, body.declined #ad-form, body.declined #other-kind, body.declined #admin-unlock { display: none; }
-.auth-note .note-link { display: inline; padding: 0; border: 0; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font: inherit; font-weight: 600; white-space: nowrap; }
-.auth-note .note-link:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
-/* A link that goes somewhere ends in a chevron, which nudges on hover. */
-.auth-note .note-link svg { width: 14px; height: 14px; margin-left: 3px; vertical-align: -2px; color: inherit; transition: translate .15s ease; }
-.auth-note .note-link:hover svg, .auth-note .note-link:focus-visible svg { translate: 3px 0; }
+@media (max-width: 480px) {
+  .side-name { padding: 16px 20px 14px; }
+}
+
+/* the foot: this computer and the version, and over them an update while there is one */
+.card-foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 36px 14px;
+  border-top: 1px solid var(--win-edge);
+  transition: opacity .12s ease;
+}
+.card-foot .where {
+  margin: 0;
+  color: #5E6380;
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .card-foot { padding: 15px 34px; }
+}
+@media (max-width: 480px) {
+  .card-foot { padding-left: 20px; padding-right: 20px; }
+}
+.foot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px 12px;
+  border: 1px solid var(--box-edge);
+  border-radius: 6px;
+  background: rgb(0 0 0 / .28);
+}
+.foot-pill:not(:has(.update:not([hidden]))) { display: none; }
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 3px 4px 3px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.update.ok { color: var(--ok); }
+.update.busy { color: var(--text); }
+.update.bad { color: var(--red); }
+.update button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.update button:hover {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.update-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+.update-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--ember);
+  transition: width .3s;
+}
+
+/* the open card from Settings, Appearance: the left side lies on the background, only the form is glass */
+html[data-si-card="open"] .signin-card {
+  overflow: visible;
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+}
+html[data-si-card="open"] .side { border: 0; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); }
+html[data-si-card="open"] :is(.card-body, .card-foot) {
+  border: 1px solid var(--win-edge);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+}
+html[data-si-card="open"] .card-body { border-bottom: 0; border-radius: 16px 16px 0 0; }
+html[data-si-card="open"] .card-foot { border-radius: 0 0 16px 16px; }

@@ -73,8 +73,7 @@ public static class ServerServices
     public static void AddFeatures(this IServiceCollection services)
     {
         services.AddSignIn();
-        services.AddSingleton(_ => new CompanyHttp());
-        services.AddSingleton<CompanySignIn>();
+        services.AddCompanySignIn();
 
         AddClients(services);
         AddCloud(services);
