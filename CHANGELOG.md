@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.673 (2026-12-30)
+
+- The script that removes the client without its server also unblocks the programs the client had blocked, and removes the rollback task and the kept copy of the client from before the last update.
+- Your picture: the see-through parts of a PNG stay see-through. Before, they turned black.
+- A computer that was off for the whole day a job waited for it shows as Was off in Run history, as it does in Queue. It showed as Expired.
+- Links and Sensors: without the right to add, the bar at the top has no purple button.
+
 ## 1.1.672 (2026-12-30)
 
 - Actions menus: the arrow keys work as soon as a menu opens.

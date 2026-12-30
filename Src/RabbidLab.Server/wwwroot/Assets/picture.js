@@ -6,6 +6,7 @@
   const SIDE = 256;
   const MOST_BYTES = 96 * 1024; // what the server takes
   const QUALITIES = [0.86, 0.72, 0.58, 0.44];
+  const PNG_SIDES = [SIDE, 192, 128];
 
   const ABOUT = {
     cloud: 'The picture you have in Teams and Outlook. It follows changes there.',
@@ -66,19 +67,34 @@
     }
   }
 
-  // the middle of it, small enough for the server
+  // the middle of it
+  function squareOf(image, side) {
+    const cut = Math.min(image.width, image.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = side;
+    canvas.height = side;
+    canvas.getContext('2d').drawImage(image, (image.width - cut) / 2, (image.height - cut) / 2, cut, cut, 0, 0, side, side);
+    return canvas;
+  }
+
+  function isSeeThrough(canvas) {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    return data.some((value, at) => at % 4 === 3 && value < 255);
+  }
+
+  // base64 is a third longer than what's in it
+  const fits = (picture) => picture.length * 0.75 < MOST_BYTES;
+
   async function toSquare(file) {
     const image = await readImage(file);
-    const side = Math.min(image.width, image.height);
-    const canvas = document.createElement('canvas');
-    canvas.width = SIDE;
-    canvas.height = SIDE;
-    canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, SIDE, SIDE);
-
-    for (const quality of QUALITIES) {
-      const picture = canvas.toDataURL('image/jpeg', quality);
-      // base64 is a third longer than what's in it
-      if (picture.length * 0.75 < MOST_BYTES) {
+    const canvas = squareOf(image, SIDE);
+    // a JPEG turns what's see-through black. A PNG only gets smaller with fewer pixels
+    const tries = isSeeThrough(canvas)
+      ? PNG_SIDES.map((side) => () => squareOf(image, side).toDataURL('image/png'))
+      : QUALITIES.map((quality) => () => canvas.toDataURL('image/jpeg', quality));
+    for (const make of tries) {
+      const picture = make();
+      if (fits(picture)) {
         return picture;
       }
     }

@@ -169,7 +169,7 @@
   <ul>
     <li>For several computers, tick them, then select <b>Actions</b>. Shift-click selects a range.</li>
     <li>For one computer, select it. <b>Actions</b> at the top of its panel has the same menu, and its <b>Run history</b> tab lists what ran on it.</li>
-    <li>An offline computer receives a job when it is back online, for up to one day. After that, the job status is Expired.</li>
+    <li>An offline computer receives a job when it is back online, for up to one day. After that, its result is <b>Was off</b>.</li>
   </ul>
   <h3>Actions</h3>
   <ul>
@@ -311,7 +311,7 @@
   <h3>Before you remove the server</h3>
   <p>First uninstall the client from the other computers with <b>Uninstall now</b>. After the server and its data are removed, uninstalling cannot be allowed and the uninstall codes are lost, so those computers stay locked for 30 days. The Remove page in Setup shows how many computers still have the client. The client on the server itself is uninstalled with the server.</p>
   <h3>When the server has been removed</h3>
-  <p><code>Remove-RabbidLabClient.ps1</code>, in the Tools folder of the Rabbid Lab GitHub repository, removes the lock and uninstalls the client. It requires administrator rights on the computer and writes an entry to the Application event log.</p>
+  <p><code>Remove-RabbidLabClient.ps1</code>, in the Tools folder of the Rabbid Lab GitHub repository, removes the lock and uninstalls the client. If the client had blocked the network or programs, they are unblocked. It requires administrator rights on the computer and writes an entry to the Application event log.</p>
   <ul>
     <li><b>One computer.</b> Run it on that computer in PowerShell as administrator.</li>
     <li><b>Several computers that are on.</b> Run it from one computer with <code>-ComputerName</code> and the computer names. PowerShell remoting must be enabled on the target computers. Computers that do not respond are listed.</li>

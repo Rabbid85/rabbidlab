@@ -33,7 +33,8 @@
     return `
       <div class="dock-pair">
         ${mainButton(button)}
-        <button type="button" class="primary dock-arrow" aria-haspopup="menu" aria-expanded="false" aria-label="More options" data-tip="More options">
+        <button type="button" class="primary dock-arrow" aria-haspopup="menu" aria-expanded="false" aria-label="More options"
+          data-tip="More options">
           <svg class="chev"><use href="#i-chevron-down"/></svg>
         </button>
       </div>`;
@@ -43,11 +44,11 @@
     return `<button type="button" class="am-link" role="menuitem" data-for="${button.id}">${iconOf(button)}${labelOf(button)}</button>`;
   }
 
-  // data-dock="ln-view ln-refresh ln-add+ln-newgroup": the last one is the main button, what follows its + is in the menu beside it
+  // data-dock="ln-view ln-refresh ln-add+ln-newgroup": the last one is the main button, what follows its + is in the menu beside it.
+  // Without the right to add there is no main button
   function createDock(bar) {
     const ids = bar.dataset.dock.split(' ');
     const [mainId, ...moreIds] = ids.pop().split('+');
-    ids.push(mainId);
 
     const dock = document.createElement('div');
     dock.className = 'dock';
@@ -65,11 +66,11 @@
 
     function draw() {
       const buttons = ids.map(usable).filter(Boolean);
-      const last = buttons.pop();
+      const add = usable(mainId);
       const more = moreIds.map(usable).filter(Boolean);
       const html = [
         buttons.map(iconButton).join(''),
-        more.length ? pairHtml(last) : mainButton(last),
+        add && (more.length ? pairHtml(add) : mainButton(add)),
       ].filter(Boolean).join('<i class="dock-sep"></i>');
 
       // the page redraws its bar now and then, an open menu hangs on the arrow

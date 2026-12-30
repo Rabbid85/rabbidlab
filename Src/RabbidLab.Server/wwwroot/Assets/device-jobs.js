@@ -34,7 +34,7 @@
     refused: ['bad', 'Rejected'],
     noanswer: ['bad', 'No response'],
     cancelled: ['offline', 'Cancelled'],
-    expired: ['offline', 'Expired'],
+    expired: ['offline', 'Was off'],
   };
 
   const isOld = (computer) => below(computer.version, FIRST_CLIENT);

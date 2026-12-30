@@ -5,9 +5,9 @@ Takes the Rabbid Lab client off a computer when its server is gone.
 .DESCRIPTION
 The client can only be uninstalled when its Rabbid Lab server allows it (Devices, Uninstall now) or with the
 computer's uninstall code. If the server was removed first, nothing can allow it any more. This script clears the
-lock and uninstalls the client. If the client had blocked the computer's network (Devices, Block network), the block is
-taken away too, also on a computer whose client is already gone. It needs administrator rights on the computer, and it
-leaves a line in the computer's Application event log.
+lock and uninstalls the client. If the client had blocked the computer's network (Devices, Block network) or programs
+(watched programs), those are unblocked too, also on a computer whose client is already gone. It needs administrator
+rights on the computer, and it leaves a line in the computer's Application event log.
 
 If the server still exists, use Uninstall now in Devices instead.
 
@@ -52,6 +52,7 @@ $work = {
     $ErrorActionPreference = 'Stop'
     $keyPath = 'SOFTWARE\Rabbid Lab\Client'
     $data = Join-Path $env:ProgramData 'Rabbid Lab Client'
+    $blockedList = Join-Path $data 'Service\watch-blocked.json'
     $out = [pscustomobject] @{ Computer = $env:COMPUTERNAME; Result = ''; Server = ''; Detail = '' }
 
     # the client writes to the 64-bit registry, this can be a 32-bit PowerShell
@@ -93,6 +94,8 @@ $work = {
 using System;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
+using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 
 public static class RabbidLabNet
 {
@@ -244,6 +247,93 @@ public static class RabbidLabNet
         }
     }
 }
+
+public static class RabbidLabFile
+{
+    private const uint ReadPermissions = 0x00020000;
+    private const uint ChangePermissions = 0x00040000;
+    private const uint ShareEverything = 7;
+    private const uint OpenExisting = 3;
+    private const uint DontFollowLinks = 0x00200000;
+    private const int FileObject = 1;
+    private const uint PermissionsPart = 4;
+    private const int StartProgram = 0x20;
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern SafeFileHandle CreateFile(
+        string path, uint access, uint share, IntPtr security, uint mode, uint flags, IntPtr template);
+
+    [DllImport("advapi32.dll")]
+    private static extern int GetSecurityInfo(
+        SafeFileHandle file, int kind, uint parts, IntPtr owner, IntPtr group, out IntPtr rules, IntPtr audit, out IntPtr descriptor);
+
+    [DllImport("advapi32.dll")]
+    private static extern int SetSecurityInfo(
+        SafeFileHandle file, int kind, uint parts, IntPtr owner, IntPtr group, byte[] rules, IntPtr audit);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr memory);
+
+    // takes away the one rule in the client's FileBlock.cs. One handle for all of it, so the file can't be swapped in between
+    public static bool Unblock(string path)
+    {
+        using (var file = CreateFile(
+            path, ReadPermissions | ChangePermissions, ShareEverything, IntPtr.Zero, OpenExisting, DontFollowLinks, IntPtr.Zero))
+        {
+            if (file.IsInvalid)
+            {
+                return false;
+            }
+            IntPtr rules;
+            IntPtr descriptor;
+            if (GetSecurityInfo(file, FileObject, PermissionsPart, IntPtr.Zero, IntPtr.Zero, out rules, IntPtr.Zero, out descriptor) != 0)
+            {
+                return false;
+            }
+            try
+            {
+                return rules == IntPtr.Zero || Clear(file, rules);
+            }
+            finally
+            {
+                LocalFree(descriptor);
+            }
+        }
+    }
+
+    private static bool Clear(SafeFileHandle file, IntPtr rules)
+    {
+        const int sizeAt = 2;
+        var bytes = new byte[(ushort) Marshal.ReadInt16(rules, sizeAt)];
+        Marshal.Copy(rules, bytes, 0, bytes.Length);
+        var list = new RawAcl(bytes, 0);
+        var before = list.Count;
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (IsOurs(list[i] as CommonAce))
+            {
+                list.RemoveAce(i);
+            }
+        }
+        if (list.Count == before)
+        {
+            return true;
+        }
+
+        bytes = new byte[list.BinaryLength];
+        list.GetBinaryForm(bytes, 0);
+        return SetSecurityInfo(file, FileObject, PermissionsPart, IntPtr.Zero, IntPtr.Zero, bytes, IntPtr.Zero) == 0;
+    }
+
+    private static bool IsOurs(CommonAce rule)
+    {
+        return rule != null
+            && rule.AceQualifier == AceQualifier.AccessDenied
+            && rule.AceFlags == AceFlags.None
+            && rule.AccessMask == StartProgram
+            && rule.SecurityIdentifier.IsWellKnown(WellKnownSidType.WorldSid);
+    }
+}
 '@
     }
 
@@ -255,6 +345,58 @@ public static class RabbidLabNet
         catch {
             $false
         }
+    }
+
+    # the client wrote down which programs it blocked. Gives back how many can start again and the ones that still can't
+    function Clear-ProgramBlocks {
+        $done = @{ Unblocked = 0; Left = @() }
+        if (-not (Test-Path -LiteralPath $blockedList)) {
+            return $done
+        }
+        try {
+            $files = Get-Content -LiteralPath $blockedList -Raw -Encoding UTF8 | ConvertFrom-Json
+        }
+        catch {
+            $done.Left = @('the list of them could not be read')
+            return $done
+        }
+        foreach ($path in $files | ForEach-Object { $_.path } | Sort-Object -Unique) {
+            if (-not (Test-Path -LiteralPath $path)) {
+                continue
+            }
+            $isOpen = $false
+            try {
+                $isOpen = [RabbidLabFile]::Unblock($path)
+            }
+            catch { }
+            if ($isOpen) {
+                $done.Unblocked++
+            }
+            else {
+                $done.Left += $path
+            }
+        }
+        $done
+    }
+
+    function Get-BlockWords($blocks) {
+        if ($blocks.Unblocked -eq 1) {
+            '1 program was blocked and can start again'
+        }
+        elseif ($blocks.Unblocked) {
+            "$($blocks.Unblocked) programs were blocked and can start again"
+        }
+        if ($blocks.Left) {
+            "Still blocked: $($blocks.Left -join ', '). The list stays in $blockedList, run this again"
+        }
+    }
+
+    # an update that isn't confirmed yet leaves a task that puts the client from before it back
+    function Remove-RollbackTask {
+        try {
+            Unregister-ScheduledTask -TaskName 'Rabbid Lab Client Rollback' -TaskPath '\' -Confirm:$false -ErrorAction Stop
+        }
+        catch { }
     }
 
     # the main service locks the uninstall again every minute, and the guard starts it again
@@ -326,8 +468,23 @@ public static class RabbidLabNet
         catch { }
     }
 
+    # the client from before the last update, Windows Installer doesn't know about it
+    function Remove-PreviousClient {
+        $programs = $env:ProgramW6432
+        if (-not $programs) {
+            $programs = $env:ProgramFiles
+        }
+        $folder = Join-Path $programs 'Rabbid Lab Client'
+        foreach ($name in 'Previous', 'Previous.new') {
+            Remove-Item (Join-Path $folder $name) -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        if ((Test-Path $folder) -and -not (Get-ChildItem $folder -Force)) {
+            Remove-Item $folder -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     # the installer keeps these for the next time, and they name the server that's gone
-    function Remove-Leftovers($hklm) {
+    function Remove-Leftovers($hklm, [bool] $keepsList) {
         $hklm.DeleteSubKeyTree($keyPath, $false)
         $vendor = $hklm.OpenSubKey('SOFTWARE\Rabbid Lab')
         if ($vendor) {
@@ -337,7 +494,9 @@ public static class RabbidLabNet
                 $hklm.DeleteSubKey('SOFTWARE\Rabbid Lab', $false)
             }
         }
-        Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not $keepsList) {
+            Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 
     # a computer that never had the client must not write over what an earlier run said
@@ -382,9 +541,11 @@ public static class RabbidLabNet
         }
         catch { }
 
+        Remove-RollbackTask
         if ($product) {
             Stop-Client
             $wasBlocked = Clear-NetworkBlock
+            $blocks = Clear-ProgramBlocks
             Clear-Lock $hklm
             $details = @()
             if (Uninstall-Client $product) {
@@ -393,6 +554,8 @@ public static class RabbidLabNet
             if ($wasBlocked) {
                 $details += 'Its network was blocked and is unblocked'
             }
+            $details += @(Get-BlockWords $blocks)
+            Remove-PreviousClient
             $out.Result = 'Removed'
             $out.Detail = $details -join '. '
             Write-Event ("The Rabbid Lab client was removed from this computer with Remove-RabbidLabClient.ps1 by $($me.Name). " +
@@ -400,12 +563,17 @@ public static class RabbidLabNet
         }
         else {
             $wasBlocked = Clear-NetworkBlock
-            $out.Result = 'Not installed'
+            $blocks = Clear-ProgramBlocks
+            $details = @()
             if ($wasBlocked) {
-                $out.Detail = 'Its network was still blocked by the client that was here, and is unblocked'
+                $details += 'Its network was still blocked by the client that was here, and is unblocked'
             }
+            $details += @(Get-BlockWords $blocks)
+            Remove-PreviousClient
+            $out.Result = 'Not installed'
+            $out.Detail = $details -join '. '
         }
-        Remove-Leftovers $hklm
+        Remove-Leftovers $hklm ($blocks.Left.Count -gt 0)
     }
     catch {
         $out.Result = 'Failed'
