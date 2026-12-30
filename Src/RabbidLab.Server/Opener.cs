@@ -3,23 +3,25 @@ using System.Diagnostics;
 
 namespace RabbidLab.Server;
 
-/// <summary>--open &lt;address&gt;: what the Start menu and desktop shortcuts run. Checks Rabbid Lab answers there; if not, starts the service (through Setup, which elevates), then opens the console in the browser.</summary>
+/// <summary>what the Start menu and desktop shortcuts run, --open and an address. Starts the service when nobody answers there</summary>
 public static class Opener
 {
+    /// <summary>the exit code</summary>
     public static async Task<int> Open(string address)
     {
-        if (!Uri.TryCreate(address, UriKind.Absolute, out var site) || (site.Scheme != Uri.UriSchemeHttps && site.Scheme != Uri.UriSchemeHttp))
+        var isAddress = Uri.TryCreate(address, UriKind.Absolute, out var site);
+        if (!isAddress || (site!.Scheme != Uri.UriSchemeHttps && site.Scheme != Uri.UriSchemeHttp))
         {
             return 1;
         }
-        // Twice, a moment apart: a service that's just starting gets the chance to answer before anything is asked.
-        if (!await Answers(site) && !await After(2, site))
+
+        // twice, a service that's just starting needs a moment
+        if (!await Answers(site) && !await AnswersAfter(TimeSpan.FromSeconds(2), site))
         {
             StartService();
-            for (var second = 0; second < 30 && !await After(1, site); second++)
-            {
-            }
+            await WaitForAnswer(site);
         }
+
         try
         {
             Process.Start(new ProcessStartInfo(site.ToString()) { UseShellExecute = true })?.Dispose();
@@ -27,11 +29,12 @@ public static class Opener
         }
         catch (Win32Exception)
         {
-            return 1; // no browser to open it with
+            // no browser here
+            return 1;
         }
     }
 
-    /// <summary>True if Rabbid Lab answers its health check there. Its self-signed cert is fine: only the question is sent.</summary>
+    /// <summary>whether our health check answers there. Any certificate will do, nothing secret is sent</summary>
     public static async Task<bool> Answers(Uri site)
     {
         using var handler = new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
@@ -47,13 +50,24 @@ public static class Opener
         }
     }
 
-    private static async Task<bool> After(int seconds, Uri site)
+    private static async Task WaitForAnswer(Uri site)
     {
-        await Task.Delay(TimeSpan.FromSeconds(seconds));
+        for (var second = 0; second < 30; second++)
+        {
+            if (await AnswersAfter(TimeSpan.FromSeconds(1), site))
+            {
+                return;
+            }
+        }
+    }
+
+    private static async Task<bool> AnswersAfter(TimeSpan wait, Uri site)
+    {
+        await Task.Delay(wait);
         return await Answers(site);
     }
 
-    // Setup's own "start the service": it shows what it's doing, and Windows asks for permission first.
+    // through Setup, it asks for permission and shows what it's doing
     private static void StartService()
     {
         var setup = Path.Combine(AppContext.BaseDirectory, "Setup", "RabbidLab-Setup.exe");
@@ -61,14 +75,15 @@ public static class Opener
         {
             return;
         }
+
         try
         {
-            // Don't wait for it. Its window can stay open, and this process runs from the program folder, so waiting would keep the files locked and block updates. The caller checks whether the service answers.
+            // never wait for it, we run from the program folder and would keep an update from replacing the files
             Process.Start(new ProcessStartInfo(setup, "/service start") { UseShellExecute = true })?.Dispose();
         }
         catch (Win32Exception)
         {
-            // They said no to Windows' prompt: the browser opens anyway and says it can't connect.
+            // they said no, the browser opens anyway and says it can't connect
         }
     }
 }

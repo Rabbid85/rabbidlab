@@ -12,7 +12,7 @@ public sealed partial class Clients
     public void AddProblems(string id, IEnumerable<ProblemForm> sent) => Change(id, client =>
     {
         var problems = client.Problems ?? [];
-        foreach (var form in sent.Take(MostProblemsAtOnce))
+        foreach (var form in sent.OfType<ProblemForm>().Take(MostProblemsAtOnce))
         {
             AddProblem(problems, form);
         }

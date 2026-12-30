@@ -2,6 +2,20 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.663 (2026-12-29)
+
+- The code that starts the server is rewritten to our code rules, with the certificates, console addresses, updates, inventories and installs of new computers. It works as before, except for the fixes below.
+- A certificate for added console addresses is no longer trusted on the server after it is replaced.
+- Removing an address from the console list without choosing one is refused and no longer logged.
+- A computer whose inventory or check-in has an empty entry is saved, and no longer gets a server error.
+- Jobs, setups, sensors, alerts, watched programs, bots and Active Directory groups no longer give a server error when a list has an empty entry.
+- A job result with an empty step is taken, and the job shows as failed.
+- When the imaging tool stops without a readable reason, the console says that it stopped.
+- Two people can no longer approve the same new computer, or add the same console address, at the same moment.
+- The console address page works when the registry cannot be read.
+- A crash while old activity of a computer is removed no longer leaves half a file.
+- Help requests on Overview no longer read the whole activity log every 30 seconds for each person.
+
 ## 1.1.662 (2026-12-29)
 
 - The code of Overview, its dashboards and the built-in scripts is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.

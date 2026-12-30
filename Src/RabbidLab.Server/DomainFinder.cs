@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
@@ -6,107 +7,87 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace RabbidLab.Server;
 
-/// <summary>A DC from DNS for a domain, whether it answered on the LDAP port, and in how many ms.</summary>
-public sealed record FoundController(string Name, bool Online, int? Ms);
-
-/// <summary>Why no domain controller answers, as the sign-in page's warning says it: a bold title, then what to do.</summary>
-public sealed record NoController(string Title, string Text)
-{
-    /// <summary>The warning for what was found: a VPN on the server, names DNS can't resolve, no DCs in DNS, or no answer.</summary>
-    public static NoController Say(string domain, string server, string? vpn, int found, string? lost)
-    {
-        var who = $"The {Product.Title} server ({server})";
-        if (vpn is not null)
-        {
-            return new("VPN detected.", $"{who} is connected to a VPN ({vpn}) and can't reach a domain controller for {domain}. Disconnect from the VPN, or use a local account.");
-        }
-        if (found == 0)
-        {
-            return new("Domain controllers not found.", $"{who} finds no domain controllers for {domain} in DNS. Check that it is on the {domain} network and uses its DNS servers, or use a local account.");
-        }
-        return lost is not null
-            ? new("Domain controllers not found.", $"{who} can't look up {lost} in DNS. Check that it is on the {domain} network and uses its DNS servers, or use a local account.")
-            : new("Domain controllers not reachable.", $"{who} can't reach a domain controller for {domain}. Check its network connection and any firewall in between, or use a local account.");
-    }
-}
-
-/// <summary>The Active Directory domains this machine can find, and their domain controllers.</summary>
-public interface IDomainFinder
-{
-    Task<IReadOnlyList<string>> Domains(CancellationToken stop);
-
-    Task<IReadOnlyList<FoundController>> Controllers(string domain, CancellationToken stop);
-
-    /// <summary>Why none of a domain's controllers answer, for the sign-in page; null when one does.</summary>
-    Task<NoController?> WhyNone(string domain, IReadOnlyList<FoundController> found, CancellationToken stop) => Task.FromResult<NoController?>(null);
-
-    /// <summary>Where to connect for a domain: the chosen DC, else the fastest one answering, else the domain name.</summary>
-    async Task<string> Host(string domain, string? server, CancellationToken stop) =>
-        !string.IsNullOrWhiteSpace(server) ? server.Trim().ToLowerInvariant()
-        : (await Controllers(domain, stop)).FirstOrDefault(c => c.Online)?.Name ?? domain;
-}
-
-/// <summary>What setup offers for Domain and Domain controller, found through DNS. Domains: this machine's own, its NICs' DNS suffixes and their parents. Each DC is probed on the LDAP port, 1.5 s max, fastest first.</summary>
+/// <summary>looks in DNS for the domains this server's own name and network cards point at</summary>
 public sealed partial class DomainFinder(IMemoryCache cache) : IDomainFinder
 {
+    private const int LdapPort = 389;
+    private const int MostControllers = 50;
+    private const int MostDomains = 12;
+    private const string ResolverFile = "/etc/resolv.conf";
+
     private static readonly LookupClient Dns = new(new LookupClientOptions { Timeout = TimeSpan.FromSeconds(2), Retries = 1, UseCache = true });
 
     public async Task<IReadOnlyList<string>> Domains(CancellationToken stop) =>
-        await cache.GetOrCreateAsync("domains", async entry =>
+        await cache.GetOrCreateAsync<IReadOnlyList<string>>("domains", async entry =>
         {
-            var found = await Task.WhenAll(Candidates().Select(async d => (Domain: d, Dcs: await Srv(d, stop))));
-            var domains = found.Where(f => f.Dcs.Count > 0).Select(f => f.Domain).ToList();
-            entry.AbsoluteExpirationRelativeToNow = Keep(domains.Count);
-            return (IReadOnlyList<string>) domains;
+            var candidates = Candidates();
+            var controllers = await Task.WhenAll(candidates.Select(domain => ControllersInDns(domain, stop)));
+            List<string> domains = [.. candidates.Where((_, index) => controllers[index].Count > 0)];
+            entry.AbsoluteExpirationRelativeToNow = KeepFor(domains.Count);
+            return domains;
         }) ?? [];
 
     public async Task<IReadOnlyList<FoundController>> Controllers(string domain, CancellationToken stop) =>
-        await cache.GetOrCreateAsync("controllers:" + domain.ToLowerInvariant(), async entry =>
+        await cache.GetOrCreateAsync<IReadOnlyList<FoundController>>("controllers:" + domain.ToLowerInvariant(), async entry =>
         {
-            var tried = await Task.WhenAll((await Srv(domain, stop)).Take(50).Select(async host =>
-            {
-                var ms = await Answers(host);
-                return new FoundController(host, ms is not null, ms);
-            }));
-            entry.AbsoluteExpirationRelativeToNow = Keep(tried.Count(c => c.Online));
-            return (IReadOnlyList<FoundController>) tried.OrderByDescending(c => c.Online).ThenBy(c => c.Ms ?? int.MaxValue).ThenBy(c => c.Name).ToList();
+            var hosts = await ControllersInDns(domain, stop);
+            var tried = await Task.WhenAll(hosts.Take(MostControllers).Select(Try));
+            entry.AbsoluteExpirationRelativeToNow = KeepFor(tried.Count(controller => controller.Online));
+            return tried
+                .OrderByDescending(controller => controller.Online)
+                .ThenBy(controller => controller.Ms ?? int.MaxValue)
+                .ThenBy(controller => controller.Name)
+                .ToList();
         }) ?? [];
 
     public async Task<NoController?> WhyNone(string domain, IReadOnlyList<FoundController> found, CancellationToken stop)
     {
-        if (found.Any(c => c.Online))
+        if (found.Any(controller => controller.Online))
         {
             return null;
         }
-        var looked = await Task.WhenAll(found.Take(5).Select(async c => (c.Name, Found: await Resolves(c.Name, stop))));
-        return NoController.Say(domain, Environment.MachineName, Vpn(), found.Count, looked.FirstOrDefault(x => !x.Found).Name);
+
+        var hosts = found.Take(5).Select(controller => controller.Name).ToList();
+        var resolved = await Task.WhenAll(hosts.Select(host => Resolves(host, stop)));
+        var unresolved = hosts.Where((_, index) => !resolved[index]).FirstOrDefault();
+        return NoController.For(new ControllerSearch(domain, Environment.MachineName, ConnectedVpn(), found.Count, unresolved));
     }
 
-    /// <summary>A VPN connected on this machine, by its name: a dial-up style (PPP) connection or a known VPN adapter.</summary>
-    private static string? Vpn()
+    // nothing found can be DNS hanging for a moment, so that's asked again soon
+    private static TimeSpan KeepFor(int found) => found > 0 ? TimeSpan.FromMinutes(1) : TimeSpan.FromSeconds(5);
+
+    // a dial-up style connection or an adapter we know
+    private static string? ConnectedVpn()
     {
-        try
-        {
-            return NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.OperationalStatus == OperationalStatus.Up
-                && (n.NetworkInterfaceType == NetworkInterfaceType.Ppp || VpnName().IsMatch($"{n.Name} {n.Description}")))?.Name;
-        }
-        catch (NetworkInformationException)
-        {
-            return null;
-        }
+        var vpn = Cards().FirstOrDefault(card =>
+            card.NetworkInterfaceType == NetworkInterfaceType.Ppp || VpnName().IsMatch($"{card.Name} {card.Description}"));
+        return vpn?.Name;
     }
 
     [GeneratedRegex(@"\bvpn\b|wireguard|wintun|openvpn|tap-windows|anyconnect|globalprotect|fortinet|forticlient|zscaler|pulse secure|nordlynx", RegexOptions.IgnoreCase)]
     private static partial Regex VpnName();
 
-    /// <summary>Whether this machine's own resolver finds an address for a name, as a connection to it would.</summary>
-    private static async Task<bool> Resolves(string host, CancellationToken stop)
+    private static List<NetworkInterface> Cards()
     {
-        using var time = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        time.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
-            return (await System.Net.Dns.GetHostAddressesAsync(host, time.Token)).Length > 0;
+            return [.. NetworkInterface.GetAllNetworkInterfaces().Where(card => card.OperationalStatus == OperationalStatus.Up)];
+        }
+        catch (NetworkInformationException)
+        {
+            return [];
+        }
+    }
+
+    // Windows' own lookup, so it's the answer a connection would get
+    private static async Task<bool> Resolves(string host, CancellationToken stop)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            var addresses = await System.Net.Dns.GetHostAddressesAsync(host, limit.Token);
+            return addresses.Length > 0;
         }
         catch (Exception e) when (e is SocketException or OperationCanceledException)
         {
@@ -114,68 +95,73 @@ public sealed partial class DomainFinder(IMemoryCache cache) : IDomainFinder
         }
     }
 
-    // Nothing found may just be DNS failing for a moment, so that's asked again soon.
-    private static TimeSpan Keep(int found) => found > 0 ? TimeSpan.FromMinutes(1) : TimeSpan.FromSeconds(5);
-
-    /// <summary>Domain names this machine knows: its own domain, NIC DNS suffixes, the resolver search list, and their parents.</summary>
-    private static IEnumerable<string> Candidates()
+    private static List<string> Candidates()
     {
-        var names = new List<string> { IPGlobalProperties.GetIPGlobalProperties().DomainName };
-        try
+        List<string> names = [Addresses.ComputerDomain()];
+        names.AddRange(Cards().Select(card => card.GetIPProperties().DnsSuffix));
+        if (File.Exists(ResolverFile))
         {
-            names.AddRange(NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up)
-                .Select(n => n.GetIPProperties().DnsSuffix));
+            names.AddRange(File.ReadLines(ResolverFile).SelectMany(SearchDomains));
         }
-        catch (NetworkInformationException)
-        {
-            // No network cards to read: the machine's own domain still counts.
-        }
-        if (File.Exists("/etc/resolv.conf"))
-        {
-            names.AddRange(File.ReadLines("/etc/resolv.conf").Select(l => l.Trim().Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries))
-                .Where(p => p.Length > 1 && p[0] is "search" or "domain").SelectMany(p => p.Skip(1)));
-        }
-        var all = new List<string>();
-        foreach (var name in names.Select(n => (n ?? "").Trim().TrimEnd('.').ToLowerInvariant()).Where(n => n.Contains('.') && Uri.CheckHostName(n) == UriHostNameType.Dns))
-        {
-            for (var d = name; d.Contains('.'); d = d[(d.IndexOf('.') + 1)..])
-            {
-                all.Add(d);
-            }
-        }
-        return all.Distinct().Take(12);
+
+        return names
+            .Select(name => (name ?? "").Trim().TrimEnd('.').ToLowerInvariant())
+            .Where(name => name.Contains('.') && Uri.CheckHostName(name) == UriHostNameType.Dns)
+            .SelectMany(WithParents)
+            .Distinct()
+            .Take(MostDomains)
+            .ToList();
     }
 
-    /// <summary>The domain controllers DNS gives for a domain (its _ldap._tcp.dc._msdcs record), or none.</summary>
-    private static async Task<IReadOnlyList<string>> Srv(string domain, CancellationToken stop)
+    // "search contoso.com lab.contoso.com" or "domain contoso.com"
+    private static IEnumerable<string> SearchDomains(string line)
+    {
+        var words = line.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries);
+        return words is ["search" or "domain", ..] ? words.Skip(1) : [];
+    }
+
+    private static IEnumerable<string> WithParents(string domain)
+    {
+        for (var name = domain; name.Contains('.'); name = name[(name.IndexOf('.') + 1)..])
+        {
+            yield return name;
+        }
+    }
+
+    private static async Task<IReadOnlyList<string>> ControllersInDns(string domain, CancellationToken stop)
     {
         try
         {
             var answer = await Dns.QueryAsync($"_ldap._tcp.dc._msdcs.{domain}", QueryType.SRV, cancellationToken: stop);
-            return answer.Answers.SrvRecords().OrderBy(r => r.Priority).ThenByDescending(r => r.Weight).Select(r => r.Target.Value.TrimEnd('.').ToLowerInvariant())
-                .Where(h => h.Length > 0).Distinct().ToList();
+            return answer.Answers.SrvRecords()
+                .OrderBy(record => record.Priority)
+                .ThenByDescending(record => record.Weight)
+                .Select(record => record.Target.Value.TrimEnd('.').ToLowerInvariant())
+                .Where(host => host.Length > 0)
+                .Distinct()
+                .ToList();
         }
-        // A cancelled request rethrows and caches nothing. A DNS timeout is just no answer.
+
+        // a timeout is no answer, but a cancelled request must not end up in the cache
         catch (Exception e) when (e is DnsResponseException or SocketException || (e is OperationCanceledException && !stop.IsCancellationRequested))
         {
             return [];
         }
     }
 
-    /// <summary>Milliseconds a DC took to accept a TCP connection on the LDAP port, or null.</summary>
-    private static async Task<int?> Answers(string host)
+    private static async Task<FoundController> Try(string host)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
-        var watch = System.Diagnostics.Stopwatch.StartNew();
+        using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
+        var watch = Stopwatch.StartNew();
         try
         {
             using var tcp = new TcpClient();
-            await tcp.ConnectAsync(host, 389, stop.Token);
-            return (int) Math.Max(1, watch.ElapsedMilliseconds);
+            await tcp.ConnectAsync(host, LdapPort, limit.Token);
+            return new FoundController(host, true, (int) Math.Max(1, watch.ElapsedMilliseconds));
         }
         catch (Exception e) when (e is SocketException or OperationCanceledException)
         {
-            return null;
+            return new FoundController(host, false, null);
         }
     }
 }

@@ -56,7 +56,7 @@ public sealed partial class JobRunner
         }));
 
         var name = NameOf(run);
-        var install = Installs.Step(setup!.Name, image!.Size, boot!.Servers, ticket, boot.WimHash, part.Set);
+        var install = ReimageStep.Make(new ReimageOrder(setup!.Name, image!.Size, boot!.Servers, ticket, boot.WimHash, part.Set));
         var order = new NewDeviceJob(by, DeviceJobs.ByJob, name, [install], TimeToTake(run)) { Secrets = tokens };
         var sent = devices.Add(order, computers);
 
@@ -185,7 +185,7 @@ public sealed partial class JobRunner
             case DeviceJobs.Cancelled:
                 installs.Leave(install.Id, "It was cancelled.");
                 break;
-            case DeviceJobs.Failed when answer.Steps.FirstOrDefault()?.Exit == Installs.WasSignedIn:
+            case DeviceJobs.Failed when answer.Steps.FirstOrDefault()?.Exit == ReimageStep.WasSignedIn:
                 installs.Leave(install.Id, LastLine(device, answer.Client) ?? "Someone is signed in.");
                 break;
             case DeviceJobs.Failed or DeviceJobs.Refused or DeviceJobs.NoAnswer:

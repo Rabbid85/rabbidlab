@@ -1,228 +1,295 @@
-using System.Text.Json;
-
 namespace RabbidLab.Server;
 
-/// <summary>One computer's update to the newest client: when it was offered, when it first checked in with it, and how it went.</summary>
-public sealed class RolloutTake
-{
-    public string Client { get; set; } = "";
-    public DateTime Offered { get; set; }
-    public DateTime? On { get; set; }
-
-    /// <summary>It still checked in with the new client half an hour after getting it.</summary>
-    public bool Steady { get; set; }
-
-    /// <summary>It went back to the client it had.</summary>
-    public bool Back { get; set; }
-
-    /// <summary>Someone used Update the client for it.</summary>
-    public bool Asked { get; set; }
-}
-
-public sealed class RolloutFile
-{
-    /// <summary>The client version these takes are for. A newer one starts from the beginning.</summary>
-    public string? Version { get; set; }
-
-    /// <summary>When the rest of the workstations may update; null while the first ones are still trying it.</summary>
-    public DateTime? RestAt { get; set; }
-
-    public List<RolloutTake> Takes { get; set; } = [];
-
-    /// <summary>Computers went missing with this version, and that was logged.</summary>
-    public bool Told { get; set; }
-}
-
-/// <summary>
-/// Decides which computers get a new client, and when. Three workstations first, the other workstations a day later, servers a day after that, domain controllers last and one at a time.
-/// It stops when a computer goes back to its old client, or when several don't return after the update. A client installs whatever newer version its check-in reply names, so a computer that must wait is told its own.
-/// </summary>
+/// <summary>who gets a new client and when: three workstations, the rest a day later, then servers, domain controllers last</summary>
 public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients clients)
 {
-    /// <summary>What a computer's update is doing, for the Computers list: installing it, waiting its turn, kept from it, gone back to its old client, or not back since.</summary>
-    public const string Updating = "updating", Turn = "turn", Stopped = "stopped", Back = "back", Missing = "missing";
+    public const string Updating = "updating";
+    public const string Turn = "turn";
+    public const string Stopped = "stopped";
+    public const string Back = "back";
+    public const string Missing = "missing";
 
-    /// <summary>How many workstations get a new client first.</summary>
+    /// <summary>how many workstations get it first</summary>
     public const int First = 3;
 
     public static readonly TimeSpan Rest = TimeSpan.FromDays(1);
     public static readonly TimeSpan SteadyAfter = TimeSpan.FromMinutes(30);
 
-    /// <summary>A computer that hasn't checked in with the new client this long after it was offered counts as missing.</summary>
+    /// <summary>offered this long ago and never seen with it counts as missing</summary>
     public static readonly TimeSpan Late = TimeSpan.FromHours(1);
 
-    // A computer not seen for this long isn't waited for.
+    // nobody waits for a computer that's been off this long
     private static readonly TimeSpan Around = TimeSpan.FromDays(3);
+
+    private const int Workstation = 0;
+    private const int Server = 1;
+    private const int Controller = 2;
 
     private readonly JsonFile<RolloutFile> file = folder.Json<RolloutFile>("client-rollout.json", JsonStyle.Indented);
     private readonly DateTime started = clock.GetUtcNow().UtcDateTime;
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    /// <summary>The client version to name in this computer's check-in reply. failed: the version it went back from, as its client says. missing: set once, to how many computers didn't return, when that stops the update.</summary>
-    public string? VersionFor(Client c, string? failed, out int? missing)
+    /// <summary>the version to name in a check-in reply, its own when it has to wait. missing is set once, when lost computers stop the update</summary>
+    public string? VersionFor(Client client, string? failed, out int? missing)
     {
         missing = null;
         lock (file.Gate)
         {
-            var f = Current();
-            var take = f.Takes.Find(t => t.Client == c.Id);
-            var (changed, latest, behind) = (false, Product.ClientVersion, IsBehind(c.Version));
-            if (!behind)
+            var rollout = Current();
+            var take = rollout.Takes.Find(t => t.Client == client.Id);
+            var isBehind = IsBehind(client.Version);
+            if (!isBehind && rollout.Takes.TrueForAll(t => t.Steady))
             {
-                if (f.Takes.TrueForAll(t => t.Steady))
+                return Product.ClientVersion;
+            }
+
+            var hasChanged = isBehind ? NoteWentBack(rollout, take, client, failed) : NoteUpdated(take);
+            var working = WorkingComputers();
+            if (rollout.RestAt is null && FirstOnesWork(rollout, working))
+            {
+                rollout.RestAt = Now + Rest;
+                hasChanged = true;
+            }
+
+            var gone = MissingIds(rollout, working);
+            var hasLost = gone.Count >= TooManyMissing(rollout, working.Count);
+            if (hasLost != rollout.Told)
+            {
+                rollout.Told = hasLost;
+                hasChanged = true;
+                missing = hasLost ? gone.Count : null;
+            }
+
+            var getsNewest = !isBehind || take is { Asked: true };
+            if (!getsNewest && !hasLost && !rollout.Takes.Exists(t => t.Back))
+            {
+                if (take is null && working.ContainsKey(client.Id) && IsItsTurn(client, rollout, working, gone))
                 {
-                    return latest;
+                    take = new RolloutTake { Client = client.Id, Offered = Now };
+                    rollout.Takes.Add(take);
+                    hasChanged = true;
                 }
-                if (take is { Steady: false })
-                {
-                    changed = take.On is null;
-                    take.On ??= Now;
-                    if (Now - take.On >= SteadyAfter)
-                    {
-                        (take.Steady, take.Back, changed) = (true, false, true);
-                    }
-                }
+
+                getsNewest = take is not null;
             }
-            else if (failed == latest || take is { On: not null })
+
+            if (hasChanged)
             {
-                if (take is null)
-                {
-                    f.Takes.Add(take = new RolloutTake { Client = c.Id, Offered = Now });
-                }
-                changed = !take.Back || take.On is not null;
-                (take.Back, take.On, take.Steady) = (true, null, false);
+                file.Save(rollout);
             }
-            var all = Working();
-            if (f.RestAt is null && Proven(f, all))
-            {
-                f.RestAt = Now + Rest;
-                changed = true;
-            }
-            var gone = MissingIds(f, all);
-            var lost = gone.Count >= MostMissing(f, all.Count);
-            if (lost != f.Told)
-            {
-                (f.Told, changed) = (lost, true);
-                missing = lost ? gone.Count : null;
-            }
-            var gets = !behind || take is { Asked: true };
-            if (!gets && !lost && !f.Takes.Exists(t => t.Back))
-            {
-                gets = take is not null;
-                if (take is null && all.ContainsKey(c.Id) && Its(c, f, all, gone))
-                {
-                    f.Takes.Add(new RolloutTake { Client = c.Id, Offered = Now });
-                    gets = changed = true;
-                }
-            }
-            if (changed)
-            {
-                file.Save(f);
-            }
-            return gets ? latest : c.Version;
+
+            return getsNewest ? Product.ClientVersion : client.Version;
         }
     }
 
-    /// <summary>Update the client was used for these computers: they get the newest client now, wherever the update is.</summary>
-    public void Ask(IEnumerable<Client> on)
+    /// <summary>Update the client was used on these, they get it now whatever the rollout is doing</summary>
+    public void Ask(IEnumerable<Client> computers)
     {
         lock (file.Gate)
         {
-            var f = Current();
-            foreach (var c in on.Where(c => IsBehind(c.Version)))
+            var rollout = Current();
+            foreach (var client in computers.Where(c => IsBehind(c.Version)))
             {
-                var take = f.Takes.Find(t => t.Client == c.Id);
+                var take = rollout.Takes.Find(t => t.Client == client.Id);
                 if (take is null)
                 {
-                    f.Takes.Add(take = new RolloutTake { Client = c.Id });
+                    take = new RolloutTake { Client = client.Id };
+                    rollout.Takes.Add(take);
                 }
-                (take.Offered, take.Asked) = (Now, true);
+
+                take.Offered = Now;
+                take.Asked = true;
             }
-            file.Save(f);
+
+            file.Save(rollout);
         }
     }
 
-    /// <summary>What each computer's update is doing: Updating, Turn (it waits), Stopped, Back, Missing, or null.</summary>
+    /// <summary>what each computer's update is doing, null when there's nothing to say</summary>
     public Func<Client, string?> View()
     {
         lock (file.Gate)
         {
-            var f = Current();
-            var all = Working();
-            var gone = MissingIds(f, all);
-            var takes = f.Takes.ToDictionary(t => t.Client, t => (t.Back, t.Asked));
-            var stopped = f.Takes.Exists(t => t.Back) || gone.Count >= MostMissing(f, all.Count);
-            return c => c.Approved is null || !IsBehind(c.Version) ? null
-                : !takes.TryGetValue(c.Id, out var take) ? stopped ? Stopped : Turn
-                : take.Back ? Back
-                : gone.Contains(c.Id) ? Missing
-                : stopped && !take.Asked ? Stopped : Updating;
+            var rollout = Current();
+            var working = WorkingComputers();
+            var gone = MissingIds(rollout, working);
+            var takes = rollout.Takes.ToDictionary(t => t.Client, t => (t.Back, t.Asked));
+            var isStopped = rollout.Takes.Exists(t => t.Back) || gone.Count >= TooManyMissing(rollout, working.Count);
+
+            return client =>
+            {
+                if (client.Approved is null || !IsBehind(client.Version))
+                {
+                    return null;
+                }
+
+                if (!takes.TryGetValue(client.Id, out var take))
+                {
+                    return isStopped ? Stopped : Turn;
+                }
+
+                if (take.Back)
+                {
+                    return Back;
+                }
+
+                if (gone.Contains(client.Id))
+                {
+                    return Missing;
+                }
+
+                return isStopped && !take.Asked ? Stopped : Updating;
+            };
         }
-    }
-
-    // The file, begun again when this server has a new client.
-    private RolloutFile Current()
-    {
-        var f = file.Read();
-        if (f.Version != Product.ClientVersion)
-        {
-            (f.Version, f.RestAt, f.Takes, f.Told) = (Product.ClientVersion, null, [], false);
-        }
-        return f;
-    }
-
-    // The approved computers that have checked in at least once.
-    private Dictionary<string, Client> Working() => clients.All().Where(c => c.Approved is not null && !c.Fresh).ToDictionary(c => c.Id);
-
-    // The ones that try it first: workstations, or where there are none, servers.
-    private List<Client> Tryers(RolloutFile f, Dictionary<string, Client> all)
-    {
-        var takes = f.Takes.Select(t => t.Client).ToHashSet();
-        return [.. all.Values.Where(c => Now - c.LastSeen < Around && (takes.Contains(c.Id) || IsBehind(c.Version))).GroupBy(Stage).OrderBy(g => g.Key).FirstOrDefault() ?? Enumerable.Empty<Client>()];
-    }
-
-    private static int Needed(List<Client> tryers) => tryers.Count == 0 ? 0 : Stage(tryers[0]) == 0 ? Math.Min(First, tryers.Count) : 1;
-
-    private bool Proven(RolloutFile f, Dictionary<string, Client> all)
-    {
-        var tryers = Tryers(f, all);
-        return tryers.Count > 0 && tryers.Count(c => f.Takes.Exists(t => t.Client == c.Id && t.Steady)) >= Needed(tryers);
-    }
-
-    // Whether it's this computer's turn.
-    private bool Its(Client c, RolloutFile f, Dictionary<string, Client> all, HashSet<string> gone)
-    {
-        if (f.RestAt is not { } rest)
-        {
-            var tryers = Tryers(f, all);
-            // One that doesn't return, or is switched off before it has proved anything, makes room for another.
-            var trying = tryers.Count(x => f.Takes.Exists(t => t.Client == x.Id && (t.Steady || (!gone.Contains(t.Client) && Now - (t.On ?? t.Offered) < 2 * SteadyAfter + Late))));
-            // But never more than twice as many: a client that checks in once and then dies must not work its way through everyone.
-            return tryers.Exists(x => x.Id == c.Id) && trying < Needed(tryers) && f.Takes.Count(t => !t.Steady) < 2 * Needed(tryers);
-        }
-        var stage = Stage(c);
-        if (Now < (stage == 0 ? rest : rest + Rest))
-        {
-            return false;
-        }
-        // Domain controllers one at a time, each only after the one before it works.
-        return stage == 2 ? !f.Takes.Exists(t => !t.Steady && all.TryGetValue(t.Client, out var other) && Stage(other) == 2)
-            : f.Takes.Count(t => !t.Steady && !gone.Contains(t.Client)) < Math.Max(10, all.Count / 10);
     }
 
     /// <summary>older than the client this server has</summary>
     public static bool IsBehind(string? version) =>
         Version.TryParse(version, out var theirs) && Version.TryParse(Product.ClientVersion, out var ours) && theirs < ours;
 
-    private static int Stage(Client c) => DeviceGroups.Auto(c) switch { DeviceGroups.Controllers => 2, DeviceGroups.Servers => 1, _ => 0 };
+    private RolloutFile Current()
+    {
+        var rollout = file.Read();
+        if (rollout.Version != Product.ClientVersion)
+        {
+            rollout.Version = Product.ClientVersion;
+            rollout.RestAt = null;
+            rollout.Takes = [];
+            rollout.Told = false;
+        }
 
-    // Offered the new client a while ago and not seen with it since, or seen once and then not for days. Time this server itself was off doesn't count.
-    private HashSet<string> MissingIds(RolloutFile f, Dictionary<string, Client> all) =>
-        [.. f.Takes.Where(t => !t.Steady && !t.Back && all.ContainsKey(t.Client) && Now - Max(t.On ?? t.Offered, started) >= (t.On is null ? Late : Around)).Select(t => t.Client)];
+        return rollout;
+    }
 
-    private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
+    private bool NoteUpdated(RolloutTake? take)
+    {
+        if (take is null or { Steady: true })
+        {
+            return false;
+        }
 
-    // A few computers are always switched off at the wrong moment, so one missing is not enough.
-    private static int MostMissing(RolloutFile f, int computers) => f.RestAt is null ? 2 : 3 + computers / 50;
+        var isFirstTime = take.On is null;
+        take.On ??= Now;
+        if (Now - take.On < SteadyAfter)
+        {
+            return isFirstTime;
+        }
+
+        take.Steady = true;
+        take.Back = false;
+        return true;
+    }
+
+    // failed is the version its client says it went back from
+    private bool NoteWentBack(RolloutFile rollout, RolloutTake? take, Client client, string? failed)
+    {
+        if (failed != Product.ClientVersion && take is null or { On: null })
+        {
+            return false;
+        }
+
+        if (take is null)
+        {
+            take = new RolloutTake { Client = client.Id, Offered = Now };
+            rollout.Takes.Add(take);
+        }
+
+        var isNews = !take.Back || take.On is not null;
+        take.Back = true;
+        take.On = null;
+        take.Steady = false;
+        return isNews;
+    }
+
+    private Dictionary<string, Client> WorkingComputers() =>
+        clients.All().Where(c => c.Approved is not null && !c.Fresh).ToDictionary(c => c.Id);
+
+    // workstations, or servers where there are none
+    private List<Client> FirstComputers(RolloutFile rollout, Dictionary<string, Client> working)
+    {
+        var tookIt = rollout.Takes.Select(t => t.Client).ToHashSet();
+        var stages = working.Values
+            .Where(c => Now - c.LastSeen < Around && (tookIt.Contains(c.Id) || IsBehind(c.Version)))
+            .GroupBy(Stage);
+        return stages.MinBy(s => s.Key)?.ToList() ?? [];
+    }
+
+    private static int Needed(List<Client> firstComputers)
+    {
+        if (firstComputers.Count == 0)
+        {
+            return 0;
+        }
+
+        return Stage(firstComputers[0]) == Workstation ? Math.Min(First, firstComputers.Count) : 1;
+    }
+
+    private bool FirstOnesWork(RolloutFile rollout, Dictionary<string, Client> working)
+    {
+        var firstComputers = FirstComputers(rollout, working);
+        var steady = firstComputers.Count(c => rollout.Takes.Exists(t => t.Client == c.Id && t.Steady));
+        return firstComputers.Count > 0 && steady >= Needed(firstComputers);
+    }
+
+    private bool IsItsTurn(Client client, RolloutFile rollout, Dictionary<string, Client> working, HashSet<string> gone)
+    {
+        if (rollout.RestAt is not { } restAt)
+        {
+            return IsOneOfTheFirst(client, rollout, working, gone);
+        }
+
+        var stage = Stage(client);
+        if (Now < (stage == Workstation ? restAt : restAt + Rest))
+        {
+            return false;
+        }
+
+        if (stage == Controller)
+        {
+            // one at a time, the next one waits until this one works
+            return !rollout.Takes.Exists(t => !t.Steady && working.TryGetValue(t.Client, out var other) && Stage(other) == Controller);
+        }
+
+        return rollout.Takes.Count(t => !t.Steady && !gone.Contains(t.Client)) < Math.Max(10, working.Count / 10);
+    }
+
+    private bool IsOneOfTheFirst(Client client, RolloutFile rollout, Dictionary<string, Client> working, HashSet<string> gone)
+    {
+        var firstComputers = FirstComputers(rollout, working);
+        var needed = Needed(firstComputers);
+
+        // one that's switched off before it proved anything makes room for another
+        bool IsTrying(RolloutTake take) =>
+            take.Steady || (!gone.Contains(take.Client) && Now - (take.On ?? take.Offered) < 2 * SteadyAfter + Late);
+
+        var trying = firstComputers.Count(c => rollout.Takes.Exists(t => t.Client == c.Id && IsTrying(t)));
+
+        // twice as many at most, a client that dies after one check-in can't work its way through everybody
+        var hasRoom = rollout.Takes.Count(t => !t.Steady) < 2 * needed;
+        return hasRoom && trying < needed && firstComputers.Exists(c => c.Id == client.Id);
+    }
+
+    private static int Stage(Client client) => DeviceGroups.Auto(client) switch
+    {
+        DeviceGroups.Controllers => Controller,
+        DeviceGroups.Servers => Server,
+        _ => Workstation,
+    };
+
+    // the time this server was off itself doesn't count
+    private HashSet<string> MissingIds(RolloutFile rollout, Dictionary<string, Client> working)
+    {
+        bool IsMissing(RolloutTake take)
+        {
+            var since = take.On ?? take.Offered;
+            var quiet = Now - (since > started ? since : started);
+            return quiet >= (take.On is null ? Late : Around);
+        }
+
+        return [.. rollout.Takes.Where(t => !t.Steady && !t.Back && working.ContainsKey(t.Client) && IsMissing(t)).Select(t => t.Client)];
+    }
+
+    // a few computers are always off at the wrong moment, one missing isn't enough
+    private static int TooManyMissing(RolloutFile rollout, int computers) => rollout.RestAt is null ? 2 : 3 + computers / 50;
 }

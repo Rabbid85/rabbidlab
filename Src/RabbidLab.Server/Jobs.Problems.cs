@@ -127,7 +127,7 @@ public sealed partial class Jobs
             return $"The setup {setup.Name} has no image to install. Select one on its page under Imaging.";
         }
 
-        return Installs.SetProblem(step.Set);
+        return ReimageStep.SettingsProblem(step.Set);
     }
 
     private string? WhenProblem(JobForm form)

@@ -5,7 +5,14 @@ public static class NetBlocksApi
 {
     public static void MapNetBlocksApi(this WebApplication app)
     {
-        app.MapPost("/api/clients/{id}/block", async (string id, BlockForm form, HttpContext context, Clients clients, Confirmations confirm, BlockRequests requests, CancellationToken stop) =>
+        app.MapPost("/api/clients/{id}/block", async (
+            string id,
+            BlockForm form,
+            HttpContext context,
+            Clients clients,
+            Confirmations confirm,
+            BlockRequests requests,
+            CancellationToken stop) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsBlock) ?? confirm.Refuse(context)) is { } refused)
             {
@@ -24,7 +31,13 @@ public static class NetBlocksApi
             return await requests.Block(context, client, why, stop);
         });
 
-        app.MapPost("/api/clients/{id}/unblock", async (string id, HttpContext context, Clients clients, Confirmations confirm, BlockRequests requests, CancellationToken stop) =>
+        app.MapPost("/api/clients/{id}/unblock", async (
+            string id,
+            HttpContext context,
+            Clients clients,
+            Confirmations confirm,
+            BlockRequests requests,
+            CancellationToken stop) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsBlock) ?? confirm.Refuse(context)) is { } refused)
             {

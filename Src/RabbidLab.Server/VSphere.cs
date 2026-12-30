@@ -25,10 +25,11 @@ public sealed class VSphereItem(string id, Dictionary<string, XElement> values)
         double.TryParse(Text(property), CultureInfo.InvariantCulture, out var number) ? number : null;
 
     /// <summary>every value with this name anywhere in a property that is a list</summary>
-    public List<string> All(string property, string name) =>
-    [
-        .. values.GetValueOrDefault(property)?.Descendants().Where(value => value.Name.LocalName == name).Select(value => value.Value) ?? [],
-    ];
+    public List<string> All(string property, string name)
+    {
+        var found = values.GetValueOrDefault(property)?.Descendants().Where(value => value.Name.LocalName == name);
+        return found?.Select(value => value.Value).ToList() ?? [];
+    }
 }
 
 /// <summary>the few vsphere calls we need, still SOAP in this day and age</summary>

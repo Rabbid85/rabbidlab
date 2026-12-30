@@ -225,7 +225,15 @@ public sealed class WindowsPrintQueueProbe : IPrintQueueProbe
 
     [DllImport("winspool.drv", EntryPoint = "EnumJobsW", SetLastError = true, CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumJobs(IntPtr handle, uint first, uint count, uint level, IntPtr buffer, uint size, out uint needed, out uint returned);
+    private static extern bool EnumJobs(
+        IntPtr handle,
+        uint first,
+        uint count,
+        uint level,
+        IntPtr buffer,
+        uint size,
+        out uint needed,
+        out uint returned);
 
     [DllImport("winspool.drv", EntryPoint = "SetJobW", SetLastError = true, CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]

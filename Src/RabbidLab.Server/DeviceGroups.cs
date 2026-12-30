@@ -37,7 +37,14 @@ public sealed class DeviceGroups(DataFolder folder, TimeProvider clock)
     public const int MostName = 40;
     public const int MostReason = 120;
 
-    public static readonly IReadOnlyList<string> LevelNames = ["No access", "View", "View and run", "View, run and change", "View, run, change and remove"];
+    public static readonly IReadOnlyList<string> LevelNames =
+    [
+        "No access",
+        "View",
+        "View and run",
+        "View, run and change",
+        "View, run, change and remove",
+    ];
 
     // sorted once, not again for every computer in a list
     private sealed record Sorted(GroupsFile File, IReadOnlyList<DeviceGroup> Groups, Dictionary<string, IReadOnlyList<string>> Chains);
@@ -84,7 +91,8 @@ public sealed class DeviceGroups(DataFolder folder, TimeProvider clock)
     {
         Permissions.SeatsRemove or Permissions.SeatsDecommission => Remove,
         Permissions.SeatsGroups or Permissions.SeatsFields or Permissions.SeatsFieldsSecret => Change,
-        Permissions.SeatsView or Permissions.SeatsNew or Permissions.SeatsApprove or Permissions.SeatsReject or Permissions.WindowsView => View,
+        Permissions.SeatsView or Permissions.WindowsView => View,
+        Permissions.SeatsNew or Permissions.SeatsApprove or Permissions.SeatsReject => View,
         _ => Run,
     };
 

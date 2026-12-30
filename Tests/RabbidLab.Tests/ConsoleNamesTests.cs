@@ -117,7 +117,7 @@ public sealed class ConsoleNamesTests : IDisposable
     {
         var admin = await app.SignedIn();
         app.Install.Saved = "homelab";
-        app.Install.SavedAlias = ("homelab.amw.com", "amw.com", "dc01.amw.com", "server1.amw.com");
+        app.Install.SavedAlias = new DnsAlias("homelab.amw.com", "amw.com", "dc01.amw.com", "server1.amw.com");
         var before = await admin.GetFromJsonAsync<JsonElement>("/api/console");
         var hosts = before.GetProperty("addresses").EnumerateArray().Select(a => new Uri(a.GetProperty("url").GetString()!).Host).ToList();
 
@@ -138,6 +138,20 @@ public sealed class ConsoleNamesTests : IDisposable
         Assert.DoesNotContain(Environment.MachineName.ToLowerInvariant(), left);
         Assert.Single(after.GetProperty("hidden").EnumerateArray());
         Assert.Contains(back.GetProperty("addresses").EnumerateArray(), a => new Uri(a.GetProperty("url").GetString()!).Host == Environment.MachineName.ToLowerInvariant());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public async Task Removing_no_address_from_the_list_is_refused_and_not_logged(string? name)
+    {
+        var admin = await app.SignedIn();
+
+        var refused = await admin.PostAsJsonAsync("/api/console/names/hide", new { name });
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var log = await admin.GetStringAsync("/api/activity");
+        Assert.DoesNotContain("console.name.hide", log);
     }
 
     [Theory]

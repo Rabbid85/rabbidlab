@@ -18,6 +18,9 @@ public static class PlainText
     /// <summary>null when there's nothing in it</summary>
     public static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    /// <summary>a list from a form without its empty entries</summary>
+    public static List<string> Filled(List<string>? texts) => [.. (texts ?? []).Where(text => !string.IsNullOrWhiteSpace(text))];
+
     public static string LowerFirst(string text) =>
         text.Length == 0 ? "" : char.ToLowerInvariant(text[0]) + text[1..];
 

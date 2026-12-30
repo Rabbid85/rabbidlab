@@ -192,7 +192,8 @@ public static class WatchActionsApi
             return Results.NotFound(new { error = "It is no longer allowed." });
         }
 
-        log.Record(context, "clients", "watch.allow", $"No longer allowed {program.Name} on {allowed.Computer ?? "all computers"}", "ok", allowed.Path);
+        var what = $"No longer allowed {program.Name} on {allowed.Computer ?? "all computers"}";
+        log.Record(context, "clients", "watch.allow", what, "ok", allowed.Path);
         return Results.Ok();
     }
 

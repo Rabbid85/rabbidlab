@@ -21,7 +21,8 @@ public sealed class ServiceAccountWatch(IServiceAccount account, ActivityLog log
             {
                 if (before != now.State)
                 {
-                    Record("ad.service.failed", "The Active Directory service account sign-in failed", "failed", $"{now.Text} Active Directory pages are read-only until it is fixed in Settings, Active Directory.");
+                    var detail = $"{now.Text} Active Directory pages are read-only until it is fixed in Settings, Active Directory.";
+                    Record("ad.service.failed", "The Active Directory service account sign-in failed", "failed", detail);
                 }
 
                 return;
@@ -35,7 +36,8 @@ public sealed class ServiceAccountWatch(IServiceAccount account, ActivityLog log
             if (account.PasswordDue(clock.GetUtcNow().UtcDateTime))
             {
                 var next = await account.ChangePassword(stop);
-                Record("ad.service.password", "Changed the Active Directory service account password", "ok", $"Changed every 30 days. Next change {next:yyyy-MM-dd}.");
+                var detail = $"Changed every 30 days. Next change {next:yyyy-MM-dd}.";
+                Record("ad.service.password", "Changed the Active Directory service account password", "ok", detail);
             }
         }
         catch (Exception e) when (e is ToolProblem or DirectoryProblem or LdapRefused)

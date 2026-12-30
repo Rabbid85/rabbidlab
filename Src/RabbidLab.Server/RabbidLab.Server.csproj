@@ -6,7 +6,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.1.662</Version>
+    <Version>1.1.663</Version>
     <!-- The client's own version: the release it last changed in. Raise it to Version only when the client changes, so computers don't reinstall it for nothing. Installer\build.ps1 checks. -->
     <ClientVersion>1.1.649</ClientVersion>
     <Product>Rabbid Lab</Product>
@@ -79,7 +79,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Updating itself: the update engine, on its own (Update.cs is Rabbid Lab's side of it). -->
+    <!-- Updating itself: the update engine, on its own (ConsoleUpdateHost.cs is our side of it). -->
     <ProjectReference Include="..\Utilities\RabbidLab.Updater\RabbidLab.Updater.csproj" />
   </ItemGroup>
 

@@ -109,8 +109,13 @@ public sealed partial class QueueView
             return (Skipped, Join(AllOff(run.Of), often));
         }
 
-        var someOff = off > 0 ? $"on {done} of {run.Of}, {off} {(off == 1 ? "was" : "were")} off" : "";
-        return (Done, Join(someOff, often));
+        if (off == 0)
+        {
+            return (Done, Join("", often));
+        }
+
+        var someOff = off == 1 ? "1 was off" : $"{off} were off";
+        return (Done, Join($"on {done} of {run.Of}, {someOff}", often));
     }
 
     private static string AllOff(int computers) => computers == 1 ? "the computer was off" : "every computer was off";

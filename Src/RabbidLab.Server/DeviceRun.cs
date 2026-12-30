@@ -151,8 +151,8 @@ public sealed class DeviceRun(HttpContext context, RunForm form)
 
     private (Work?, IResult?) Printer()
     {
-        var (step, title, problem) = PrinterActions.Make(form.Printer);
-        return step is null ? Refuse(problem) : Action(title, step, names => $"{title} on {names}");
+        var (step, problem) = PrinterActions.Make(form.Printer);
+        return step is null ? Refuse(problem) : Action(step.Title, step, names => $"{step.Title} on {names}");
     }
 
     private (Work?, IResult?) Message() => DeviceActions.MessageProblem(form.Text) is { } problem

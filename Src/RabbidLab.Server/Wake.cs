@@ -1,15 +1,17 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>Sends Wake-on-LAN from this server and reports which networks it is on. Tests swap in a fake that records what was sent.</summary>
+/// <summary>sends Wake-on-LAN packets from this server</summary>
 public interface IWakeSender
 {
+    /// <summary>the networks this server is on</summary>
     IReadOnlyList<(IPAddress Address, int Prefix)> Networks();
 
-    /// <summary>How many packets went out.</summary>
+    /// <summary>how many packets went out</summary>
     int Send(IPAddress from, int prefix, IReadOnlyList<byte[]> macs);
 }
 
@@ -20,83 +22,135 @@ public sealed class WakeSender : IWakeSender
     public int Send(IPAddress from, int prefix, IReadOnlyList<byte[]> macs) => WakeOnLan.Send(from, prefix, macs);
 }
 
-/// <summary>How one computer's wake-up went: who sent it, or why nobody could.</summary>
+/// <summary>Via is who sent it</summary>
 public sealed record WakeResult(string Client, string Computer, List<string> Via, string? Problem);
 
 public sealed record WakeForm(List<string>? Clients);
 
-/// <summary>Wakes Devices computers with Wake-on-LAN, using the NICs their clients last reported. The server sends it on its own networks; an online client sends it on others, because routers don't forward broadcasts.</summary>
+/// <summary>wakes computers. Routers don't pass broadcasts on, so on other networks a client that's online there sends it</summary>
 public sealed class Waker(Clients clients, Inventories inventories, ClientCommands commands, IWakeSender sender)
 {
-    /// <summary>The first client that reports its network cards and passes wake-ups on.</summary>
-    public static readonly Version From = new(1, 1, 195);
+    public const string Server = "this server";
 
-    /// <summary>At most this many computers in one go.</summary>
+    /// <summary>most computers in one go</summary>
     public const int Most = 50;
+
+    /// <summary>the first client that reports its network cards and passes packets on</summary>
+    public static readonly Version From = new(1, 1, 195);
 
     private const int Relays = 2;
     private static readonly TimeSpan RelayWait = TimeSpan.FromSeconds(10);
-    public const string Server = "this server";
+
+    private sealed record Network(IPAddress Address, int Prefix)
+    {
+        public bool Has(IPAddress other) => WakeOnLan.SameNetwork(Address, other, Prefix);
+    }
 
     public async Task<List<WakeResult>> Wake(IReadOnlyList<Client> targets, CancellationToken stop)
     {
-        IReadOnlyList<(IPAddress Address, int Prefix)> mine;
-        try
-        {
-            mine = sender.Networks();
-        }
-        catch (System.Net.NetworkInformation.NetworkInformationException)
-        {
-            mine = [];
-        }
-        return [.. await Task.WhenAll(targets.Select(c => One(c, mine, stop)))];
+        var ours = ServerNetworks();
+        return [.. await Task.WhenAll(targets.Select(c => WakeOne(c, ours, stop)))];
     }
 
-    private async Task<WakeResult> One(Client c, IReadOnlyList<(IPAddress Address, int Prefix)> mine, CancellationToken stop)
+    private List<Network> ServerNetworks()
     {
-        var nics = inventories.Get(c.Id)?.Nics ?? [];
-        List<byte[]> macs = [.. nics.Select(n => WakeOnLan.Mac(n.Mac)).OfType<byte[]>()];
+        try
+        {
+            return [.. sender.Networks().Select(n => new Network(n.Address, n.Prefix))];
+        }
+        catch (NetworkInformationException)
+        {
+            return [];
+        }
+    }
+
+    private async Task<WakeResult> WakeOne(Client client, List<Network> ours, CancellationToken stop)
+    {
+        var cards = inventories.Get(client.Id)?.Nics ?? [];
+        List<byte[]> macs = [.. cards.Select(n => WakeOnLan.Mac(n.Mac)).OfType<byte[]>()];
         if (macs.Count == 0)
         {
-            return new(c.Id, c.Computer, [], $"The network card of {c.Computer} is not known yet. Client {From} or later reports it a few minutes after it starts.");
+            return Failed(client, $"The network card of {client.Computer} is not known yet. Client {From} or later reports it a few minutes after it starts.");
         }
-        // The networks it was on: its cards' addresses, and the address it last came to this server from.
-        List<(IPAddress Address, int Prefix)> theirs = [.. nics.Where(n => n.Prefix > 0 && IPAddress.TryParse(n.Ip, out _)).Select(n => (IPAddress.Parse(n.Ip!), n.Prefix))];
-        var seen = IPAddress.TryParse(c.Address, out var a) ? (a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a) : null;
+
+        List<Network> theirs = [];
+        foreach (var card in cards)
+        {
+            if (card.Prefix > 0 && IPAddress.TryParse(card.Ip, out var ip))
+            {
+                theirs.Add(new Network(ip, card.Prefix));
+            }
+        }
+
+        var lastSeen = IPAddress.TryParse(client.Address, out var address) ? Addresses.Normal(address) : null;
+        var shared = ours.Where(o => theirs.Exists(t => o.Has(t.Address)) || (lastSeen is not null && o.Has(lastSeen))).ToList();
+        var away = theirs.Where(t => !ours.Exists(o => o.Has(t.Address))).ToList();
         List<string> via = [];
-        foreach (var (address, prefix) in mine.Where(m => theirs.Any(t => WakeOnLan.SameNetwork(m.Address, t.Address, m.Prefix)) || (seen is not null && WakeOnLan.SameNetwork(m.Address, seen, m.Prefix))))
+        if (SendFromHere(shared, macs))
+        {
+            via.Add(Server);
+        }
+
+        if (away.Count > 0)
+        {
+            via.AddRange(await SendThroughClients(client, away, macs, stop));
+        }
+
+        if (via.Count > 0)
+        {
+            return new WakeResult(client.Id, client.Computer, via, null);
+        }
+
+        if (away.Count > 0)
+        {
+            var network = WakeOnLan.Network(away[0].Address, away[0].Prefix);
+            return Failed(client, $"{client.Computer} was last seen on {network}. This server is not on that network, and no online computer there has client {From} or later to relay the wake-up packet.");
+        }
+
+        var isUnknown = theirs.Count == 0 && lastSeen is null;
+        return Failed(client, isUnknown ? $"The network of {client.Computer} is unknown." : "Could not send the wake-up packet on that network.");
+    }
+
+    private static WakeResult Failed(Client client, string problem) => new(client.Id, client.Computer, [], problem);
+
+    private bool SendFromHere(List<Network> networks, List<byte[]> macs)
+    {
+        var hasSent = false;
+        foreach (var network in networks)
         {
             try
             {
-                if (sender.Send(address, prefix, macs) > 0 && !via.Contains(Server))
-                {
-                    via.Add(Server);
-                }
+                hasSent |= sender.Send(network.Address, network.Prefix, macs) > 0;
             }
             catch (SocketException)
             {
-                // Its other networks, and the clients, are still tried.
+                // the other networks still get a try
             }
         }
-        // Its networks this server isn't on: up to two online clients there pass it on.
-        var away = theirs.Where(t => !mine.Any(m => WakeOnLan.SameNetwork(m.Address, t.Address, m.Prefix))).ToList();
-        if (away.Count > 0)
-        {
-            var relays = clients.All().Where(r => r.Id != c.Id && r.Approved is not null && clients.IsOnline(r) && commands.Listening(r.Id)
-                    && Version.TryParse(r.Version, out var v) && v >= From
-                    && (inventories.Get(r.Id)?.Nics ?? []).Any(n => IPAddress.TryParse(n.Ip, out var ip) && away.Any(t => WakeOnLan.SameNetwork(t.Address, ip, t.Prefix))))
-                .Take(Relays).ToList();
-            using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            wait.CancelAfter(RelayWait);
-            var answers = await Task.WhenAll(relays.Select(r => commands.Send(r.Id, new AccountOrder { Action = AccountOrder.Wake, Macs = [.. macs.Select(WakeOnLan.Text)] }, wait.Token)));
-            via.AddRange(relays.Zip(answers).Where(x => x.Second?.Ok == true).Select(x => x.First.Computer));
-        }
-        if (via.Count > 0)
-        {
-            return new(c.Id, c.Computer, via, null);
-        }
-        return new(c.Id, c.Computer, [], away.Count > 0
-            ? $"{c.Computer} was last seen on {WakeOnLan.Network(away[0].Address, away[0].Prefix)}. This server is not on that network, and no online computer there has client {From} or later to relay the wake-up packet."
-            : theirs.Count == 0 && seen is null ? $"The network of {c.Computer} is unknown." : "Could not send the wake-up packet on that network.");
+
+        return hasSent;
+    }
+
+    /// <summary>the names of the computers that passed it on</summary>
+    private async Task<IEnumerable<string>> SendThroughClients(Client target, List<Network> away, List<byte[]> macs, CancellationToken stop)
+    {
+        bool IsThere(DeviceNic card) => IPAddress.TryParse(card.Ip, out var ip) && away.Exists(n => n.Has(ip));
+
+        bool CanRelay(Client client) =>
+            client.Id != target.Id
+            && client.Approved is not null
+            && clients.IsOnline(client)
+            && commands.Listening(client.Id)
+            && Version.TryParse(client.Version, out var version)
+            && version >= From
+            && (inventories.Get(client.Id)?.Nics ?? []).Exists(IsThere);
+
+        var relays = clients.All().Where(CanRelay).Take(Relays).ToList();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(RelayWait);
+        List<string> addresses = [.. macs.Select(WakeOnLan.Text)];
+        var answers = await Task.WhenAll(relays.Select(r =>
+            commands.Send(r.Id, new AccountOrder { Action = AccountOrder.Wake, Macs = addresses }, limit.Token)));
+        return relays.Where((_, i) => answers[i]?.Ok == true).Select(r => r.Computer);
     }
 }

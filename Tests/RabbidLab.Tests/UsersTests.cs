@@ -522,8 +522,8 @@ public sealed class UsersTests : IDisposable
     {
         byte[] admins = [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0];
         byte[] svc = [1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0x51, 4, 0, 0];
-        var mine = Dacl.Ace(0, 0x20094, null, null, admins);
-        var inherited = Dacl.Ace(0x10 | 0x02, 0x000F01FF, null, null, admins);
+        var mine = new AccessEntry(0, 0x20094, admins).ToBytes();
+        var inherited = new AccessEntry(0x10 | 0x02, 0x000F01FF, admins).ToBytes();
         var descriptor = Descriptor(admins, mine, inherited);
 
         var once = Dacl.Grant(descriptor, Dacl.Delegation(svc));
@@ -545,9 +545,9 @@ public sealed class UsersTests : IDisposable
     {
         byte[] admins = [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0];
         var right = new Guid("ab721a53-1e2f-11d0-9819-00aa0040529b");
-        var mine = Dacl.Ace(0, 0x20094, null, null, admins);
-        var inherited = Dacl.Ace(0x10 | 0x02, 0x000F01FF, null, null, admins);
-        var descriptor = Descriptor(admins, mine, Dacl.Ace(0, 0x100, right, null, [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]), inherited);
+        var mine = new AccessEntry(0, 0x20094, admins).ToBytes();
+        var inherited = new AccessEntry(0x10 | 0x02, 0x000F01FF, admins).ToBytes();
+        var descriptor = Descriptor(admins, mine, new AccessEntry(0, 0x100, [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], right).ToBytes(), inherited);
 
         var on = Dacl.SetCannotChangePassword(descriptor, true);
         var off = Dacl.SetCannotChangePassword(on, false);

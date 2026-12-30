@@ -275,6 +275,7 @@ public static partial class SensorForms
     private static List<string>? CleanTags(List<string>? tags)
     {
         var clean = (tags ?? [])
+            .OfType<string>()
             .Select(tag => tag.Trim().ToLowerInvariant())
             .Where(tag => tag.Length is > 0 and <= 24 && !tag.Any(char.IsControl))
             .Distinct()

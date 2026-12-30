@@ -1,20 +1,31 @@
 namespace RabbidLab.Server;
 
-/// <summary>Changes must come from Rabbid Lab's own page: they carry the X-Rabbid-Lab header, which another site can't add. Permissions come from roles (Roles.cs). Sign-in is SignIn.cs.</summary>
+/// <summary>what an endpoint asks before it does anything</summary>
 public static class Access
 {
+    /// <summary>every change from our own page has it, another site can't add it</summary>
     public const string Header = "X-Rabbid-Lab";
 
-    /// <summary>Why a change isn't allowed (the answer to send), or null when it is.</summary>
+    /// <summary>for a change anybody signed in may make, null when it's fine</summary>
     public static IResult? Refuse(HttpContext context) =>
-        context.Request.Headers.ContainsKey(Header) ? null
-            : Access.Forbidden($"This change must be made from the {Product.Title} console (the {Header} header is missing).");
+        context.Request.Headers.ContainsKey(Header)
+            ? null
+            : Forbidden($"This change must be made from the {Product.Title} console (the {Header} header is missing).");
 
-    /// <summary>Whether the person asking has a role that allows this.</summary>
-    public static bool Can(HttpContext context, string permission) => context.RequestServices.GetRequiredService<Roles>().Can(context.User, permission);
+    /// <summary>one of their roles allows it</summary>
+    public static bool Can(HttpContext context, string permission) =>
+        context.RequestServices.GetRequiredService<Roles>().Can(context.User, permission);
 
-    /// <summary>Like Refuse, and also refused when no role of theirs allows it.</summary>
-    public static IResult? RefuseUnless(HttpContext context, string permission) => Refuse(context) ?? (Can(context, permission) ? null : NotAllowed());
+    /// <summary>for a change that takes a permission, null when it's fine</summary>
+    public static IResult? RefuseUnless(HttpContext context, string permission)
+    {
+        if (Refuse(context) is { } refused)
+        {
+            return refused;
+        }
+
+        return Can(context, permission) ? null : NotAllowed();
+    }
 
     public static IResult NotAllowed() => Forbidden("Access denied. Your roles do not allow this action.");
 

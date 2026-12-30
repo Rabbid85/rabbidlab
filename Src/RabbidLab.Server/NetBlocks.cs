@@ -68,7 +68,8 @@ public static class NetBlocks
                 break;
 
             case BlockChange.Blocked:
-                activity.Note(client.Id, DeviceActivity.Task, "Network blocked", "The block that was waiting is in place.", client.BlockedBy, bad: true);
+                const string InPlace = "The block that was waiting is in place.";
+                activity.Note(client.Id, DeviceActivity.Task, "Network blocked", InPlace, client.BlockedBy, bad: true);
                 break;
 
             case BlockChange.Unblocked:

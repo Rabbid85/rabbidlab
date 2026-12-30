@@ -277,7 +277,12 @@ public static class RecoveryApi
             });
         });
 
-        app.MapPost("/api/recovery/make", (RecoveryMakeForm form, HttpContext context, Recovery recovery, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/recovery/make", (
+            RecoveryMakeForm form,
+            HttpContext context,
+            Recovery recovery,
+            Confirmations confirm,
+            ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsRecovery) ?? confirm.Refuse(context)) is { } refused)
             {
@@ -314,7 +319,12 @@ public static class RecoveryApi
                 : Results.Ok(new { made = file.Made, server = file.Server, version = file.Version, computers = file.Computers });
         });
 
-        app.MapPost("/api/recovery/restore", (RecoveryRestoreForm form, HttpContext context, Recovery recovery, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/recovery/restore", (
+            RecoveryRestoreForm form,
+            HttpContext context,
+            Recovery recovery,
+            Confirmations confirm,
+            ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsRecovery) ?? confirm.Refuse(context)) is { } refused)
             {

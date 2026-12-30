@@ -36,7 +36,7 @@ public static partial class BotsApi
         return Task.CompletedTask;
     });
 
-    private static bool IsMemberOrRole(BotSpared one) => ulong.TryParse(one.Id, out _) && one.Name is { Length: > 0 and <= 100 };
+    private static bool IsMemberOrRole(BotSpared? one) => ulong.TryParse(one?.Id, out _) && one?.Name is { Length: > 0 and <= 100 };
 
     private static Task<IResult> SetTrapWords(string id, BotTurnForm form, HttpContext context, Bots bots) => Change(context, async by =>
     {

@@ -22,7 +22,15 @@ public static class GroupsApi
         app.MapPost("/api/devices/groups", (DeviceGroupForm form, HttpContext context, DeviceGroups groups, ActivityLog log) =>
             Access.RefuseUnless(context, Permissions.SeatsSettings) ?? Save(context, form, groups, log));
 
-        app.MapPost("/api/devices/groups/{id}/delete", (string id, HttpContext context, DeviceGroups groups, Clients clients, Roles roles, Workflows workflows, DevicePolicies policies, ActivityLog log) =>
+        app.MapPost("/api/devices/groups/{id}/delete", (
+            string id,
+            HttpContext context,
+            DeviceGroups groups,
+            Clients clients,
+            Roles roles,
+            Workflows workflows,
+            DevicePolicies policies,
+            ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsSettings) is { } refused)
             {

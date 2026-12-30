@@ -302,7 +302,8 @@ public sealed partial class JobRunner(
         {
             var where = usesComputers ? Workflows.Computers(computers) : "this server";
             var outcome = run.State == Failed ? "failed" : "ok";
-            log.Record(wanted.By, null, "clients", "job.run", $"Ran the job {job.Name} on {where}", outcome, run.Problem ?? $"Run {run.Id}");
+            var detail = run.Problem ?? $"Run {run.Id}";
+            log.Record(wanted.By, null, "clients", "job.run", $"Ran the job {job.Name} on {where}", outcome, detail);
         }
 
         if (run.State == Failed)

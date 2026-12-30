@@ -315,7 +315,9 @@ public sealed partial class Watching
                 At = Now,
             };
             program.Allowed.RemoveAll(one =>
-                (isEverywhere || one.Client == seen.Client) && one.Command == allowed.Command && one.Covers(seen.Path, seen.Hash, seen.Command));
+                (isEverywhere || one.Client == seen.Client)
+                && one.Command == allowed.Command
+                && one.Covers(seen.Path, seen.Hash, seen.Command));
             if (program.Allowed.Count >= MaxAllowed)
             {
                 return $"Up to {MaxAllowed} files and commands of one program can be allowed. Remove one first.";
@@ -462,7 +464,12 @@ public sealed partial class Watching
         // the window always sends both, and no group there is every computer
         if (form.Matches is not null)
         {
-            next.Matches = [.. form.Matches.Select(match => new WatchMatch { By = match.By ?? "", Value = match.Value?.Trim() ?? "" })];
+            next.Matches =
+            [
+                .. form.Matches
+                    .OfType<WatchMatch>()
+                    .Select(match => new WatchMatch { By = match.By ?? "", Value = match.Value?.Trim() ?? "" }),
+            ];
             next.Group = string.IsNullOrEmpty(form.Group) ? null : form.Group;
         }
         return next;

@@ -79,7 +79,7 @@ public static partial class PersonSteps
     /// <summary>trimmed, and without what a field of that kind doesn't use</summary>
     public static List<PersonField> Clean(List<PersonField>? fields) =>
     [
-        .. (fields ?? []).Select(field => new PersonField
+        .. (fields ?? []).OfType<PersonField>().Select(field => new PersonField
         {
             Label = Words.Blank(field.Label) ?? "",
             Kind = field.Kind,
@@ -90,7 +90,7 @@ public static partial class PersonSteps
 
     public static List<PersonStep> Clean(List<PersonStep>? steps) =>
     [
-        .. (steps ?? []).Select(step => new PersonStep
+        .. (steps ?? []).OfType<PersonStep>().Select(step => new PersonStep
         {
             Kind = step.Kind,
             Values = Exists(step.Kind) ? CleanValues(Of(step.Kind), step.Values ?? []) : [],

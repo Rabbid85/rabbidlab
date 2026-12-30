@@ -14,7 +14,6 @@ public static class DashboardApi
 {
     private const int MostCertificates = 12;
     private const int MostRequests = 50;
-    private const int RequestDays = 30;
     private static readonly TimeSpan LoadsWait = TimeSpan.FromSeconds(3);
 
     public static void MapDashboardApi(this WebApplication app)
@@ -134,12 +133,11 @@ public static class DashboardApi
     private static IEnumerable<Client> SeenClients(HttpContext context, Clients clients) =>
         clients.All().Where(client => client.Approved is not null && DeviceGroups.Sees(context, client));
 
-    // the activity log says which computers have any, or every computer's own file would have to be read
     private static IResult ReadRequests(
         HttpContext context,
         Clients clients,
         DeviceActivity activity,
-        ActivityLog log,
+        HelpAsked asked,
         TimeProvider clock)
     {
         if (!Access.Can(context, Permissions.SeatsView))
@@ -148,11 +146,7 @@ public static class DashboardApi
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var since = now.AddDays(-RequestDays);
-        var asked = log.FindAll(new ActivityFilter(Find: "Help request from", Since: since))
-            .Where(entry => entry.Action == "client.help")
-            .Select(entry => entry.By)
-            .ToHashSet();
+        var since = now.AddDays(-HelpAsked.Days);
 
         IEnumerable<HelpRow> RequestsOf(Client client) => activity.Read(client.Id, since, now)
             .Where(entry => entry.Kind == DeviceActivity.Help)
@@ -164,9 +158,8 @@ public static class DashboardApi
                 entry.Tone != "bad",
                 entry.At));
 
-        return Results.Ok(clients.All()
-            .Where(client => asked.Contains($"The client on {client.Computer}"))
-            .Where(client => client.Approved is not null && DeviceGroups.Sees(context, client))
+        return Results.Ok(SeenClients(context, clients)
+            .Where(asked.Has)
             .SelectMany(RequestsOf)
             .OrderByDescending(request => request.At)
             .Take(MostRequests));

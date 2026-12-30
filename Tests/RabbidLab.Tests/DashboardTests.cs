@@ -274,7 +274,7 @@ public sealed class DashboardTests : IDisposable
     {
         var admin = await Admin();
         var (id, shop) = await Computer("SHOP-1", "Windows 11 Pro");
-        await Computer("SHOP-2", "Windows 11 Pro");
+        var (_, other) = await Computer("SHOP-2", "Windows 11 Pro");
         // no mail server here, so it's kept as not sent
         await shop.PostAsJsonAsync("/api/clients/help", new { title = "The printer is stuck" });
 
@@ -283,6 +283,10 @@ public sealed class DashboardTests : IDisposable
         Assert.Equal("SHOP-1", request.GetProperty("computer").GetString());
         Assert.False(request.GetProperty("sent").GetBoolean());
         Assert.StartsWith("The printer is stuck. ", request.GetProperty("text").GetString());
+
+        // one that comes in later is there too
+        await other.PostAsJsonAsync("/api/clients/help", new { title = "The screen is black" });
+        Assert.Equal(2, (await List(admin, "/api/dashboard/requests")).Count);
 
         var servers = await InRole(admin, "server", new
         {

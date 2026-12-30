@@ -43,7 +43,11 @@ public sealed class ConsoleCertificatesTests : IDisposable
 
     // The store as the console uses it, but with a key of this user's and trust that is only noted.
     private StoreNamesCertificate Store(string? domain = "amw.com", TimeProvider? clock = null) =>
-        new(() => own, data, () => domain, machine: false, cert => trusted.Add(cert.Thumbprint), thumbprint => trusted.Remove(thumbprint), clock ?? TimeProvider.System, keyName);
+        new(
+            () => own,
+            () => domain,
+            new NamesCertificatePlaces(data, Machine: false, cert => trusted.Add(cert.Thumbprint), thumbprint => trusted.Remove(thumbprint), keyName),
+            clock ?? TimeProvider.System);
 
     [Fact]
     public void In_a_domain_the_full_names_are_signed_by_an_authority_and_the_short_ones_are_self_signed()
@@ -170,14 +174,28 @@ public sealed class ConsoleCertificatesTests : IDisposable
     }
 
     [Fact]
+    public void An_expired_self_signed_certificate_is_not_trusted_any_more_once_there_is_a_new_one()
+    {
+        var first = Store().Make(["lab"]);
+        var later = new LaterClock(DateTimeOffset.UtcNow.AddYears(6));
+
+        var renewed = Store(clock: later).Make(["lab"]);
+
+        Assert.NotEqual(first.Local!.Thumbprint, renewed.Local!.Thumbprint);
+        Assert.DoesNotContain(first.Local.Thumbprint, trusted);
+        Assert.Contains(renewed.Local.Thumbprint, trusted);
+    }
+
+    [Fact]
     public void The_authority_cant_sign_for_a_name_outside_the_domain_or_for_an_ip_address()
     {
         using var key = RSA.Create(3072);
-        using var authority = NameCerts.Authority("Test authority", key, ["amw.com", "server1"], DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddYears(1));
+        using var authority = NameCerts.Authority("Test authority", key, ["amw.com", "server1"], new CertDates(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddYears(1)));
+        var month = new CertDates(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(30));
 
-        using var inside = NameCerts.Sign(authority, key, own, "Console addresses", ["lab.amw.com", "server1"], DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(30));
-        using var outside = NameCerts.Sign(authority, key, own, "Console addresses", ["lab.amw.com", "login.example.com"], DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(30));
-        using var lookalike = NameCerts.Sign(authority, key, own, "Console addresses", ["notamw.com"], DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(30));
+        using var inside = NameCerts.Sign(authority, key, new ServerCert(own, "Console addresses", ["lab.amw.com", "server1"], month));
+        using var outside = NameCerts.Sign(authority, key, new ServerCert(own, "Console addresses", ["lab.amw.com", "login.example.com"], month));
+        using var lookalike = NameCerts.Sign(authority, key, new ServerCert(own, "Console addresses", ["notamw.com"], month));
         using var address = SignedForAddress(authority, key);
 
         Assert.Equal(["amw.com", "server1"], NameCerts.LimitedTo(authority));

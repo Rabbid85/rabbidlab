@@ -253,7 +253,12 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
             return $"A package named {name} already exists.";
         }
 
-        var same = winget.Length == 0 ? null : others.FirstOrDefault(a => string.Equals(a.Winget, winget, StringComparison.OrdinalIgnoreCase));
+        if (winget.Length == 0)
+        {
+            return null;
+        }
+
+        var same = others.FirstOrDefault(a => string.Equals(a.Winget, winget, StringComparison.OrdinalIgnoreCase));
         return same is null ? null : $"{same.Name} already uses the winget ID {same.Winget}.";
     }
 

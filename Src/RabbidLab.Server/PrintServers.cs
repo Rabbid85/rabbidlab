@@ -1,59 +1,58 @@
-using System.ComponentModel;
-using System.Net.Sockets;
-using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
-
 namespace RabbidLab.Server;
 
-/// <summary>A shared printer as its server lists it. Published: also in AD. Ip: the printer's address when the port name gives it. Status: what is wrong with the queue, null if nothing. Jobs: documents waiting.</summary>
-public sealed record SharedPrinter(string Name, string Server, string Share, string? Driver, string? Location, string? Description, string? Port, bool Published,
-    string? Ip = null, string? Status = null, int? Jobs = null);
+/// <summary>a server that shares printers, or couldn't be asked</summary>
+public sealed record PrintServerSeen(
+    string Server,
+    string Host,
+    int Printers,
+    string? Problem,
+    DateTime At);
 
-/// <summary>One server's answer: the printers it shares (none if it isn't a print server), or why it couldn't be asked.</summary>
-public sealed record PrintServerAnswer(List<SharedPrinter> Printers, string? Problem = null);
+/// <summary>what's known right now. Answered has every server that said something, also the ones without printers</summary>
+public sealed record PrintScan(
+    List<SharedPrinter> Printers,
+    List<PrintServerSeen> Servers,
+    DateTime? At,
+    bool Scanning,
+    HashSet<string> Answered);
 
-/// <summary>A server that shares printers or couldn't be asked: how many printers, or the problem, and when.</summary>
-public sealed record PrintServerSeen(string Server, string Host, int Printers, string? Problem, DateTime At);
-
-/// <summary>Current scan state: printers, servers worth showing, last finish time, whether still running, and every server that answered.</summary>
-public sealed record PrintScan(List<SharedPrinter> Printers, List<PrintServerSeen> Servers, DateTime? At, bool Scanning, HashSet<string> Answered);
-
-/// <summary>One row of Devices &gt; Printers: in AD (Published), listed by its server (Found), or both, plus what looks wrong (Problems).</summary>
-public sealed record ListedPrinter(string Name, string? Server, string? Share, string? Driver, string? Location, string? Description, string? Port, bool Published, bool Found,
-    string? Ip, string? Status, int? Jobs, List<string> Problems);
-
-/// <summary>Asks one server which printers it shares. It only reads, and never throws.</summary>
-public interface IPrintServerProbe
+/// <summary>asks the servers in AD which printers they share. Always as the computer account, never the service account</summary>
+public sealed partial class PrintServers(IPrintServerProbe probe, TimeProvider? clock = null)
 {
-    PrintServerAnswer Ask(AdServer server);
-}
-
-/// <summary>Where there's no Windows to ask with (the container): nothing is found.</summary>
-public sealed class NoPrintServerProbe : IPrintServerProbe
-{
-    public PrintServerAnswer Ask(AdServer server) => new([]);
-}
-
-/// <summary>Finds print servers: asks each AD candidate (DirectoryExtras.cs) for its shared printers, a few at a time, and caches answers for 6 hours. Read-only, as the computer account, never the service account. A read waits a few seconds for a running scan, then returns what there is.</summary>
-public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = null)
-{
-    private static readonly TimeSpan Fresh = TimeSpan.FromHours(6);
-    private static readonly TimeSpan Gap = TimeSpan.FromMinutes(1); // asked again no sooner than this, whoever presses Refresh
-    private static readonly TimeSpan Longest = TimeSpan.FromSeconds(90); // a search is over by then; a late answer still counts
     private const int AtOnce = 6;
+    private static readonly TimeSpan KeepFor = TimeSpan.FromHours(6);
+    private static readonly TimeSpan RefreshGap = TimeSpan.FromMinutes(1);
+
+    // an answer after that still counts, nobody waits for it
+    private static readonly TimeSpan LongestScan = TimeSpan.FromSeconds(90);
 
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly Dictionary<string, (PrintServerSeen Seen, List<SharedPrinter> Printers)> answers = new(StringComparer.OrdinalIgnoreCase);
-    private DateTime? at;
+    private DateTime? finished;
     private Task? running;
 
-    /// <summary>The printers the servers shared when last asked, and the servers that share them, without asking again.</summary>
+    /// <summary>how long a read waits for a running scan</summary>
+    public TimeSpan Wait { get; init; } = TimeSpan.FromSeconds(8);
+
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>what the last scan found, nothing is asked</summary>
     public (List<SharedPrinter> Printers, List<PrintServerSeen> Servers) Known()
     {
         lock (gate)
         {
-            return ([.. answers.Values.SelectMany(a => a.Printers)], [.. answers.Values.Select(a => a.Seen).Where(s => s.Printers > 0)]);
+            var servers = answers.Values.Select(answer => answer.Seen).Where(server => server.Printers > 0);
+            return ([.. AllPrinters()], [.. servers]);
+        }
+    }
+
+    /// <summary>the printers' own addresses in the last scan, nothing is asked</summary>
+    public List<string> Addresses()
+    {
+        lock (gate)
+        {
+            return [.. AllPrinters().Select(printer => printer.Ip).OfType<string>().Distinct()];
         }
     }
 
@@ -73,360 +72,155 @@ public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = 
         }
     }
 
-    /// <summary>How long a read waits for a search that's under way.</summary>
-    public TimeSpan Wait { get; init; } = TimeSpan.FromSeconds(8);
-
+    /// <summary>starts a scan when the last one is too old, then gives what there is</summary>
     public async Task<PrintScan> Read(Func<Task<List<AdServer>>> candidates, bool again, CancellationToken stop)
     {
-        TaskCompletionSource? mine = null;
+        if (StartScan(again) is { } scan)
+        {
+            await Run(scan, candidates);
+        }
+
+        Task? scanning;
         lock (gate)
         {
-            var age = at is { } t ? clock.GetUtcNow().UtcDateTime - t : (TimeSpan?) null;
-            if (running is null && (age is null || age > Fresh || (again && age > Gap)))
-            {
-                mine = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                running = mine.Task;
-            }
+            scanning = running;
         }
-        if (mine is not null)
+
+        if (scanning is not null)
         {
-            List<AdServer> servers;
-            try
-            {
-                servers = await candidates(); // read here, as the person asking
-            }
-            catch
-            {
-                lock (gate)
-                {
-                    running = null;
-                }
-                mine.TrySetResult();
-                throw;
-            }
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await Search(servers);
-                }
-                finally
-                {
-                    lock (gate)
-                    {
-                        at = clock.GetUtcNow().UtcDateTime;
-                        running = null;
-                    }
-                    mine.TrySetResult();
-                }
-            }, CancellationToken.None);
+            await Task.WhenAny(scanning, Task.Delay(Wait, stop));
         }
-        Task? wait;
+
         lock (gate)
         {
-            wait = running;
-        }
-        if (wait is not null)
-        {
-            await Task.WhenAny(wait, Task.Delay(Wait, stop));
-        }
-        lock (gate)
-        {
-            return new PrintScan(
-                [.. answers.Values.SelectMany(a => a.Printers).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)],
-                [.. answers.Values.Select(a => a.Seen).Where(s => s.Printers > 0 || s.Problem is not null)
-                    .OrderByDescending(s => s.Printers).ThenBy(s => s.Server, StringComparer.OrdinalIgnoreCase)],
-                at, running is not null,
-                new HashSet<string>(answers.Values.Where(a => a.Seen.Problem is null).Select(a => a.Seen.Server), StringComparer.OrdinalIgnoreCase));
+            return Current();
         }
     }
 
-    /// <summary>The printers' own addresses among what the servers listed last time. Nothing is asked.</summary>
-    public List<string> Addresses()
+    // null when one is running or the last one is still good
+    private TaskCompletionSource? StartScan(bool again)
     {
         lock (gate)
         {
-            return [.. answers.Values.SelectMany(a => a.Printers).Select(p => p.Ip).OfType<string>().Distinct()];
+            var isDue = finished is not { } last || Now - last > (again ? RefreshGap : KeepFor);
+            if (running is not null || !isDue)
+            {
+                return null;
+            }
+
+            var scan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            running = scan.Task;
+            return scan;
         }
     }
 
-    private async Task Search(List<AdServer> servers)
+    private async Task Run(TaskCompletionSource scan, Func<Task<List<AdServer>>> candidates)
     {
+        List<AdServer> servers;
+        try
+        {
+            // not in the background, it's read as the person asking
+            servers = await candidates();
+        }
+        catch
+        {
+            lock (gate)
+            {
+                running = null;
+            }
+
+            scan.TrySetResult();
+            throw;
+        }
+
+        _ = Task.Run(() => Scan(scan, servers), CancellationToken.None);
+    }
+
+    private async Task Scan(TaskCompletionSource scan, List<AdServer> servers)
+    {
+        try
+        {
+            ForgetOthers(servers);
+            await AskAll(servers);
+        }
+        finally
+        {
+            lock (gate)
+            {
+                finished = Now;
+                running = null;
+            }
+
+            scan.TrySetResult();
+        }
+    }
+
+    // the ones still in AD keep their last answer until the new one is in
+    private void ForgetOthers(List<AdServer> servers)
+    {
+        var names = servers.Select(server => server.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         lock (gate)
         {
-            // Servers Active Directory no longer names go; the rest keep their last answer until the new one is in.
-            foreach (var gone in answers.Keys.Where(k => !servers.Any(s => s.Name.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList())
+            foreach (var gone in answers.Keys.Where(name => !names.Contains(name)).ToList())
             {
                 answers.Remove(gone);
             }
         }
-        var slots = new SemaphoreSlim(AtOnce); // never disposed: a server that answers after the search is over still lets go of its slot
-        var all = Task.WhenAll(servers.Select(async server =>
+    }
+
+    private async Task AskAll(List<AdServer> servers)
+    {
+        // not disposed, a server that answers too late still gives its slot back
+        var slots = new SemaphoreSlim(AtOnce);
+        var asked = servers.Select(async server =>
         {
             await slots.WaitAsync();
             try
             {
-                PrintServerAnswer answer;
-                try
-                {
-                    answer = await Task.Run(() => probe.Ask(server));
-                }
-                catch (Exception e)
-                {
-                    answer = new([], e.Message);
-                }
-                lock (gate)
-                {
-                    answers[server.Name] = (new PrintServerSeen(server.Name, server.Host, answer.Printers.Count, answer.Problem, clock.GetUtcNow().UtcDateTime), answer.Printers);
-                }
+                await Ask(server);
             }
             finally
             {
                 slots.Release();
             }
-        }));
-        await Task.WhenAny(all, Task.Delay(Longest));
+        });
+        await Task.WhenAny(Task.WhenAll(asked), Task.Delay(LongestScan));
     }
 
-    /// <summary>Merges AD's printers and the servers' lists into one. Same printer = same server short name and share name.</summary>
-    public static List<ListedPrinter> Together(IEnumerable<AdPrinter> published, PrintScan scan)
+    private async Task Ask(AdServer server)
     {
-        static string Short(string? server) => (server ?? "").Split('.')[0];
-        static string Key(string? server, string? share, string name)
-        {
-            var last = share is { Length: > 0 } ? share[(share.LastIndexOf('\\') + 1)..] : name;
-            return $"{Short(server)}\\{last}".ToUpperInvariant();
-        }
-        var listed = published.ToList();
-        // A server that publishes some printers in AD means to publish them: flag the ones it left out.
-        var lists = new HashSet<string>(listed.Select(p => Short(p.Server)).Concat(scan.Printers.Where(p => p.Published).Select(p => p.Server)), StringComparer.OrdinalIgnoreCase);
-        var rows = new Dictionary<string, ListedPrinter>();
-        var byIp = new Dictionary<string, SharedPrinter>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in scan.Printers)
-        {
-            var problems = new List<string>();
-            if (p.Status is { Length: > 0 })
-            {
-                problems.Add($"The queue reports: {p.Status}.");
-            }
-            if (p.Ip is { Length: > 0 } && !byIp.TryAdd(p.Ip, p))
-            {
-                problems.Add($"Same IP address as {byIp[p.Ip].Name} on {byIp[p.Ip].Server}. This is likely one printer shared twice.");
-            }
-            rows[Key(p.Server, p.Share, p.Name)] = new ListedPrinter(p.Name, p.Server, p.Share, p.Driver, p.Location, p.Description, p.Port, p.Published, Found: true, p.Ip, p.Status, p.Jobs, problems);
-        }
-        foreach (var p in listed)
-        {
-            var key = Key(p.Server, p.Share, p.Name);
-            static string? Or(string? a, string? b) => a is { Length: > 0 } ? a : b;
-            if (rows.TryGetValue(key, out var f))
-            {
-                rows[key] = f with { Driver = Or(f.Driver, p.Driver), Location = Or(f.Location, p.Location), Description = Or(f.Description, p.Description), Port = Or(f.Port, p.Port), Published = true };
-                continue;
-            }
-            // Its server answered and no longer shares it: AD is stale. A server that didn't answer proves nothing.
-            var stale = scan.Answered.Contains(Short(p.Server));
-            rows[key] = new ListedPrinter(p.Name, p.Server, p.Share, p.Driver, p.Location, p.Description, p.Port, Published: true, Found: false, IpIn(p.Port), null, null,
-                stale ? [$"Published in Active Directory, but {Short(p.Server)} no longer shares it. The directory listing is stale."] : []);
-        }
-        foreach (var (key, row) in rows.Where(r => r.Value is { Found: true, Published: false } && lists.Contains(r.Value.Server ?? "")).ToList())
-        {
-            rows[key] = row with { Problems = [.. row.Problems, "Shared but not published in Active Directory, so it does not appear when users search for printers."] };
-        }
-        return [.. rows.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Server, StringComparer.OrdinalIgnoreCase)];
-    }
-
-    /// <summary>The printer's own address when a port's name carries it, as the standard ones do: IP_10.1.2.30, 10.1.2.30_1.</summary>
-    public static string? IpIn(string? port)
-    {
-        var m = System.Text.RegularExpressions.Regex.Match(port ?? "", @"(?<!\d)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\d)");
-        return m.Success && Enumerable.Range(1, 4).All(i => int.Parse(m.Groups[i].Value, System.Globalization.CultureInfo.InvariantCulture) <= 255)
-            ? string.Join('.', Enumerable.Range(1, 4).Select(i => int.Parse(m.Groups[i].Value, System.Globalization.CultureInfo.InvariantCulture))) : null;
-    }
-
-    /// <summary>What is wrong with a queue, from the Windows status and attribute bits, worst first. Null if fine or just busy.</summary>
-    public static string? QueueStatus(uint status, uint attributes)
-    {
-        if ((attributes & 0x400) != 0)
-        {
-            return "Offline (Use Printer Offline is on)";
-        }
-        (uint Bit, string Text)[] known =
-        [
-            (0x80, "Offline"), (0x2, "Error"), (0x8, "Paper jam"), (0x10, "Out of paper"), (0x40000, "Out of toner"), (0x400000, "Door open"),
-            (0x100000, "User intervention required"), (0x1, "Paused"), (0x1000, "Not available"), (0x40, "Paper problem"), (0x800, "Output bin full"),
-            (0x200000, "Out of memory"), (0x20000, "Toner low"),
-        ];
-        return known.Where(k => (status & k.Bit) != 0).Select(k => k.Text).FirstOrDefault();
-    }
-}
-
-/// <summary>Queries a Windows server: NetShareEnum says whether it shares printers, and EnumPrinters gives driver, port, location and comment. If the spooler won't answer, share names and comments are used. Both run as the service's own account.</summary>
-[SupportedOSPlatform("windows")]
-public sealed class WindowsPrintServerProbe : IPrintServerProbe
-{
-    private const int Port = 445;
-    private static readonly TimeSpan Knock = TimeSpan.FromMilliseconds(1500);
-
-    public PrintServerAnswer Ask(AdServer server)
-    {
+        PrintServerAnswer answer;
         try
         {
-            using (var tcp = new TcpClient())
-            {
-                if (!tcp.ConnectAsync(server.Host, Port).Wait(Knock))
-                {
-                    return new([], $"No response on port {Port} (File and Printer Sharing).");
-                }
-            }
+            answer = await Task.Run(() => probe.Ask(server));
         }
-        catch (Exception e) when (e is AggregateException or SocketException)
+        catch (Exception e)
         {
-            var inner = (e as AggregateException)?.GetBaseException() ?? e;
-            return new([], inner is SocketException { SocketErrorCode: SocketError.HostNotFound or SocketError.NoData }
-                ? "Host name not found in DNS." : $"No response on port {Port} (File and Printer Sharing).");
+            answer = new([], e.Message);
         }
-        List<(string Name, string? Remark)> shares;
-        try
+
+        lock (gate)
         {
-            shares = PrintShares(server.Host);
+            var seen = new PrintServerSeen(server.Name, server.Host, answer.Printers.Count, answer.Problem, Now);
+            answers[server.Name] = (seen, answer.Printers);
         }
-        catch (Win32Exception e)
-        {
-            return new([], e.NativeErrorCode == 5 ? $"Access denied. {Environment.MachineName} cannot list the shares on this server." : $"Could not list shares: {e.Message}");
-        }
-        if (shares.Count == 0)
-        {
-            return new([]);
-        }
-        var printers = new List<SharedPrinter>();
-        try
-        {
-            printers = Printers(server, shared: true);
-        }
-        catch (Win32Exception)
-        {
-            // Spooler didn't answer (stopped, or remote calls blocked): fall back to the shares.
-        }
-        foreach (var (name, remark) in shares.Where(s => !printers.Any(p => p.Share.EndsWith($@"\{s.Name}", StringComparison.OrdinalIgnoreCase))))
-        {
-            printers.Add(new SharedPrinter(name, server.Name, $@"\\{server.Host}\{name}", null, null, remark is { Length: > 0 } ? remark : null, null, false));
-        }
-        return new(printers);
     }
 
-    /// <summary>The printers a server's spooler lists. shared: only the shared ones.</summary>
-    public static List<SharedPrinter> Printers(AdServer server, bool shared)
+    private PrintScan Current()
     {
-        var flags = EnumName | (shared ? EnumShared : 0);
-        var target = $@"\\{server.Host}";
-        // Asked once with no room, to hear how much room the list takes.
-        if (!EnumPrinters(flags, target, 2, IntPtr.Zero, 0, out var needed, out _) && Marshal.GetLastWin32Error() is var first and not InsufficientBuffer)
-        {
-            throw new Win32Exception(first);
-        }
-        var list = new List<SharedPrinter>();
-        for (var attempt = 0; attempt < 3 && needed > 0; attempt++)
-        {
-            var buffer = Marshal.AllocHGlobal((int) needed);
-            try
-            {
-                if (!EnumPrinters(flags, target, 2, buffer, needed, out needed, out var count))
-                {
-                    var error = Marshal.GetLastWin32Error();
-                    if (error == InsufficientBuffer)
-                    {
-                        continue; // a printer was added between the two calls
-                    }
-                    throw new Win32Exception(error);
-                }
-                var size = Marshal.SizeOf<PrinterInfo2>();
-                for (var i = 0; i < count; i++)
-                {
-                    var info = Marshal.PtrToStructure<PrinterInfo2>(buffer + (i * size));
-                    var name = Marshal.PtrToStringUni(info.PrinterName) ?? "";
-                    // Another server's printers come named \\server\Name.
-                    var cut = name.StartsWith(@"\\", StringComparison.Ordinal) ? name.IndexOf('\\', 2) : -1;
-                    name = cut > 0 ? name[(cut + 1)..] : name;
-                    var share = Marshal.PtrToStringUni(info.ShareName);
-                    if (name.Length == 0 || (shared && ((info.Attributes & AttributeShared) == 0 || string.IsNullOrEmpty(share))))
-                    {
-                        continue;
-                    }
-                    list.Add(new SharedPrinter(name, server.Name, $@"\\{server.Host}\{(string.IsNullOrEmpty(share) ? name : share)}", Text(info.DriverName), Text(info.Location),
-                        Text(info.Comment), Text(info.PortName), (info.Attributes & AttributePublished) != 0, PrintServers.IpIn(Text(info.PortName)),
-                        PrintServers.QueueStatus(info.Status, info.Attributes), (int) info.Jobs));
-                }
-                return list;
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(buffer);
-            }
-        }
-        return list;
+        var seen = answers.Values.Select(answer => answer.Seen).ToList();
+        var worthShowing = seen
+            .Where(server => server.Printers > 0 || server.Problem is not null)
+            .OrderByDescending(server => server.Printers)
+            .ThenBy(server => server.Server, StringComparer.OrdinalIgnoreCase);
+        var answered = seen.Where(server => server.Problem is null).Select(server => server.Server);
+        return new PrintScan(
+            [.. AllPrinters().OrderBy(printer => printer.Name, StringComparer.OrdinalIgnoreCase)],
+            [.. worthShowing],
+            finished,
+            running is not null,
+            answered.ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
-    private static string? Text(IntPtr text) => Marshal.PtrToStringUni(text) is { Length: > 0 } s ? s : null;
-
-    /// <summary>The printer shares of a server: each one's name and comment.</summary>
-    public static List<(string Name, string? Remark)> PrintShares(string host)
-    {
-        var resume = 0;
-        var code = NetShareEnum($@"\\{host}", 1, out var buffer, -1, out var read, out _, ref resume);
-        if (code != 0)
-        {
-            throw new Win32Exception(code);
-        }
-        try
-        {
-            var list = new List<(string, string?)>();
-            var size = Marshal.SizeOf<ShareInfo1>();
-            for (var i = 0; i < read; i++)
-            {
-                var info = Marshal.PtrToStructure<ShareInfo1>(buffer + (i * size));
-                if ((info.Type & 0x0FFFFFFF) == SharePrintQueue && Marshal.PtrToStringUni(info.Name) is { Length: > 0 } name)
-                {
-                    list.Add((name, Marshal.PtrToStringUni(info.Remark)));
-                }
-            }
-            return list;
-        }
-        finally
-        {
-            _ = NetApiBufferFree(buffer);
-        }
-    }
-
-    private const uint EnumName = 0x8; // PRINTER_ENUM_NAME: the printers of the server named
-    private const uint EnumShared = 0x20;
-    private const uint AttributeShared = 0x8;
-    private const uint AttributePublished = 0x2000;
-    private const uint SharePrintQueue = 1; // STYPE_PRINTQ
-    private const int InsufficientBuffer = 122;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct PrinterInfo2
-    {
-        public IntPtr ServerName, PrinterName, ShareName, PortName, DriverName, Comment, Location, DevMode, SepFile, PrintProcessor, Datatype, Parameters, SecurityDescriptor;
-        public uint Attributes, Priority, DefaultPriority, StartTime, UntilTime, Status, Jobs, AveragePpm;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ShareInfo1
-    {
-        public IntPtr Name;
-        public uint Type;
-        public IntPtr Remark;
-    }
-
-    [DllImport("winspool.drv", EntryPoint = "EnumPrintersW", SetLastError = true, CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumPrinters(uint flags, string? name, uint level, IntPtr buffer, uint size, out uint needed, out uint returned);
-
-    [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
-    private static extern int NetShareEnum(string server, int level, out IntPtr buffer, int preferred, out int read, out int total, ref int resume);
-
-    [DllImport("netapi32.dll")]
-    private static extern int NetApiBufferFree(IntPtr buffer);
+    private IEnumerable<SharedPrinter> AllPrinters() => answers.Values.SelectMany(answer => answer.Printers);
 }

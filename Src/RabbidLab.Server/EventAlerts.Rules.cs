@@ -116,7 +116,7 @@ public sealed partial class EventAlerts
         var fact = new AlertFact(Watching.Event, "", "", Program: name);
         var matching = Rules()
             .Where(rule => rule.On && rule.Event == Watching.Event)
-            .Where(rule => rule.Conditions.Where(condition => condition.Field == "program").All(condition => RuleMatch.Test(condition, fact)));
+            .Where(rule => rule.Conditions.All(condition => condition.Field != "program" || RuleMatch.Test(condition, fact)));
         return NamedFirst([.. matching]);
     }
 
@@ -169,7 +169,7 @@ public sealed partial class EventAlerts
         }
         if (form.Conditions is not null)
         {
-            rule.Conditions = [.. form.Conditions.Select(condition => new RuleCondition
+            rule.Conditions = [.. form.Conditions.OfType<RuleCondition>().Select(condition => new RuleCondition
             {
                 Field = condition.Field,
                 Op = condition.Op,
@@ -204,7 +204,7 @@ public sealed partial class EventAlerts
         {
             return "Names can be up to 60 characters.";
         }
-        if (ConditionProblem(form.Conditions ?? [], about) is { } problem)
+        if (ConditionProblem([.. (form.Conditions ?? []).OfType<RuleCondition>()], about) is { } problem)
         {
             return problem;
         }

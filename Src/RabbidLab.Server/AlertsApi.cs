@@ -59,7 +59,13 @@ public static class AlertsApi
     private static IResult AddType(AlertTypeForm form, HttpContext context, Alerts alerts, Sensors sensors, ActivityLog log) =>
         SaveType(null, form, context, alerts, sensors, log);
 
-    private static IResult ChangeType(string id, AlertTypeForm form, HttpContext context, Alerts alerts, Sensors sensors, ActivityLog log) =>
+    private static IResult ChangeType(
+        string id,
+        AlertTypeForm form,
+        HttpContext context,
+        Alerts alerts,
+        Sensors sensors,
+        ActivityLog log) =>
         SaveType(id, form, context, alerts, sensors, log);
 
     private static IResult SaveType(

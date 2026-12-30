@@ -2,192 +2,130 @@ using System.Buffers.Binary;
 
 namespace RabbidLab.Server;
 
-/// <summary>Grants what Delegate Control gives for managing users, groups and computers, by adding ACEs to the DACL of a domain or OU (nTSecurityDescriptor). Hand-built so it works the same in Docker as on Windows.</summary>
+/// <summary>an allow entry for an AD object, the way Windows stores it</summary>
+public sealed record AccessEntry(byte Flags, uint Rights, byte[] Sid, Guid? ObjectType = null, Guid? InheritedType = null)
+{
+    internal const byte AllowedObject = 0x05;
+    internal const byte DeniedObject = 0x06;
+    internal const uint HasObjectType = 0x1;
+    internal const uint HasInheritedType = 0x2;
+
+    // type, flags, size, rights and which GUIDs follow
+    internal const int HeaderSize = 12;
+    internal const int GuidSize = 16;
+
+    public byte[] ToBytes()
+    {
+        var guids = new[] { ObjectType, InheritedType }.OfType<Guid>().ToList();
+        var size = HeaderSize + guids.Count * GuidSize + Sid.Length;
+        var present = (ObjectType is null ? 0 : HasObjectType) | (InheritedType is null ? 0 : HasInheritedType);
+        var entry = new byte[size];
+        entry[0] = AllowedObject;
+        entry[1] = Flags;
+        BinaryPrimitives.WriteUInt16LittleEndian(entry.AsSpan(2), (ushort) size);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry.AsSpan(4), Rights);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry.AsSpan(8), present);
+
+        var at = HeaderSize;
+        foreach (var guid in guids)
+        {
+            guid.ToByteArray().CopyTo(entry, at);
+            at += GuidSize;
+        }
+
+        Sid.CopyTo(entry, at);
+        return entry;
+    }
+}
+
+/// <summary>edits who may do what on an AD object. By hand, .NET's own classes only work on Windows and we run in Docker too</summary>
 public static class Dacl
 {
     private static readonly Guid UserClass = new("bf967aba-0de6-11d0-a285-00aa003049e2");
     private static readonly Guid GroupClass = new("bf967a9c-0de6-11d0-a285-00aa003049e2");
     private static readonly Guid ComputerClass = new("bf967a86-0de6-11d0-a285-00aa003049e2");
+    private static readonly Guid ChangePassword = new("ab721a53-1e2f-11d0-9819-00aa0040529b");
 
-    private const byte AllowedObject = 0x05;
     private const byte ContainerInherit = 0x02;
     private const byte InheritOnly = 0x08;
     private const byte Inherited = 0x10;
     private const uint CreateChild = 0x1;
     private const uint DeleteChild = 0x2;
-    private const uint FullControl = 0x000F01FF;
-    private const uint ObjectTypePresent = 0x1;
-    private const uint InheritedObjectTypePresent = 0x2;
-
-    /// <summary>The entries that let this SID make, delete and fully manage users, groups and computers below the object.</summary>
-    public static List<byte[]> Delegation(byte[] sid) =>
-    [
-        Ace(ContainerInherit, CreateChild | DeleteChild, UserClass, null, sid),
-        Ace(ContainerInherit | InheritOnly, FullControl, null, UserClass, sid),
-        Ace(ContainerInherit, CreateChild | DeleteChild, GroupClass, null, sid),
-        Ace(ContainerInherit | InheritOnly, FullControl, null, GroupClass, sid),
-        Ace(ContainerInherit, CreateChild | DeleteChild, ComputerClass, null, sid),
-        Ace(ContainerInherit | InheritOnly, FullControl, null, ComputerClass, sid),
-    ];
-
-    /// <summary>Returns the descriptor with the ACEs added after the existing explicit ones. Duplicates aren't added.</summary>
-    public static byte[] Grant(byte[] descriptor, IReadOnlyList<byte[]> entries) => Rebuild(descriptor, aces =>
-    {
-        var at = FirstInherited(aces);
-        foreach (var e in entries.Where(e => !aces.Any(a => a.AsSpan().SequenceEqual(e))))
-        {
-            aces.Insert(at++, e);
-        }
-    });
-
-    // User cannot change password: the Change Password right denied to Everyone and SELF, as ADUC sets it.
-    private static readonly Guid ChangePassword = new("ab721a53-1e2f-11d0-9819-00aa0040529b");
-    private const byte DeniedObject = 0x06;
     private const uint ControlAccess = 0x100;
+    private const uint FullControl = 0x000F01FF;
+
     private static readonly byte[] Everyone = [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
     private static readonly byte[] Self = [1, 1, 0, 0, 0, 0, 0, 5, 10, 0, 0, 0];
 
-    /// <summary>Whether the account's own entries deny it the Change Password right.</summary>
+    /// <summary>create, delete and fully manage users, groups and computers, same as Delegate Control</summary>
+    public static List<byte[]> Delegation(byte[] sid)
+    {
+        var entries = new List<byte[]>();
+        foreach (var type in new[] { UserClass, GroupClass, ComputerClass })
+        {
+            entries.Add(new AccessEntry(ContainerInherit, CreateChild | DeleteChild, sid, ObjectType: type).ToBytes());
+            entries.Add(new AccessEntry(ContainerInherit | InheritOnly, FullControl, sid, InheritedType: type).ToBytes());
+        }
+
+        return entries;
+    }
+
+    /// <summary>after its own entries and before the inherited ones, whatever is there already isn't added twice</summary>
+    public static byte[] Grant(byte[] descriptor, IReadOnlyList<byte[]> entries)
+    {
+        var parts = SecurityDescriptor.Read(descriptor);
+        var missing = entries.Where(e => !parts.Entries.Exists(a => a.AsSpan().SequenceEqual(e))).ToList();
+        parts.Entries.InsertRange(FirstInherited(parts.Entries), missing);
+        return parts.ToBytes();
+    }
+
+    /// <summary>User cannot change password in Active Directory Users and Computers</summary>
     public static bool CannotChangePassword(byte[] descriptor) =>
-        Part(descriptor, 16, Acl) is { } dacl && Aces(dacl).Any(a => PasswordAce(a) && a[0] == DeniedObject);
+        SecurityDescriptor.EntriesIn(descriptor).Exists(e => IsPasswordEntry(e) && e[0] == AccessEntry.DeniedObject);
 
-    /// <summary>Swaps the account's Change Password ACEs for Everyone and SELF to Deny (on) or Allow (off). Denies first, allows before inherited ACEs: canonical order.</summary>
-    public static byte[] SetCannotChangePassword(byte[] descriptor, bool on) => Rebuild(descriptor, aces =>
+    /// <summary>denied to Everyone and SELF, or allowed again. Denies go first, Windows wants it in that order</summary>
+    public static byte[] SetCannotChangePassword(byte[] descriptor, bool on)
     {
-        aces.RemoveAll(PasswordAce);
-        var at = on ? 0 : FirstInherited(aces);
-        foreach (var sid in new[] { Everyone, Self })
+        var parts = SecurityDescriptor.Read(descriptor);
+        parts.Entries.RemoveAll(IsPasswordEntry);
+
+        var everyone = new AccessEntry(0, ControlAccess, Everyone, ChangePassword).ToBytes();
+        var self = new AccessEntry(0, ControlAccess, Self, ChangePassword).ToBytes();
+        if (on)
         {
-            var ace = Ace(0, ControlAccess, ChangePassword, null, sid);
-            ace[0] = on ? DeniedObject : AllowedObject;
-            aces.Insert(at++, ace);
+            everyone[0] = AccessEntry.DeniedObject;
+            self[0] = AccessEntry.DeniedObject;
         }
-    });
 
-    private static bool PasswordAce(byte[] a) => a.Length >= 28 && a[0] is AllowedObject or DeniedObject && (a[1] & Inherited) == 0
-        && (BinaryPrimitives.ReadUInt32LittleEndian(a.AsSpan(8)) & ObjectTypePresent) != 0 && new Guid(a.AsSpan(12, 16)) == ChangePassword
-        && SidAfter(a) is { } sid && (sid.SequenceEqual(Everyone) || sid.SequenceEqual(Self));
-
-    // The SID at the end of an object ACE, after its one or two GUIDs.
-    private static byte[]? SidAfter(byte[] a)
-    {
-        var flags = BinaryPrimitives.ReadUInt32LittleEndian(a.AsSpan(8));
-        var at = 12 + ((flags & ObjectTypePresent) != 0 ? 16 : 0) + ((flags & InheritedObjectTypePresent) != 0 ? 16 : 0);
-        return at < a.Length ? a[at..] : null;
+        parts.Entries.InsertRange(on ? 0 : FirstInherited(parts.Entries), [everyone, self]);
+        return parts.ToBytes();
     }
 
-    private static int FirstInherited(List<byte[]> aces)
+    private static bool IsPasswordEntry(byte[] entry)
     {
-        var at = aces.FindIndex(a => (a[1] & Inherited) != 0);
-        return at < 0 ? aces.Count : at;
+        const int WithObjectType = AccessEntry.HeaderSize + AccessEntry.GuidSize;
+        var isForObject = entry[0] is AccessEntry.AllowedObject or AccessEntry.DeniedObject;
+        if (entry.Length < WithObjectType || !isForObject || IsInherited(entry))
+        {
+            return false;
+        }
+
+        var present = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(8));
+        if ((present & AccessEntry.HasObjectType) == 0 || new Guid(entry.AsSpan(AccessEntry.HeaderSize, AccessEntry.GuidSize)) != ChangePassword)
+        {
+            return false;
+        }
+
+        var sidAt = WithObjectType + ((present & AccessEntry.HasInheritedType) != 0 ? AccessEntry.GuidSize : 0);
+        var sid = entry.AsSpan(Math.Min(sidAt, entry.Length));
+        return sid.SequenceEqual(Everyone) || sid.SequenceEqual(Self);
     }
 
-    /// <summary>The descriptor with its DACL's entries changed by edit, put back together.</summary>
-    private static byte[] Rebuild(byte[] descriptor, Action<List<byte[]>> edit)
+    private static bool IsInherited(byte[] entry) => (entry[1] & Inherited) != 0;
+
+    private static int FirstInherited(List<byte[]> entries)
     {
-        if (descriptor.Length < 20 || descriptor[0] != 1)
-        {
-            throw new FormatException("The value is not a valid security descriptor.");
-        }
-        var control = BinaryPrimitives.ReadUInt16LittleEndian(descriptor.AsSpan(2));
-        var owner = Part(descriptor, 4, Sid);
-        var group = Part(descriptor, 8, Sid);
-        var sacl = Part(descriptor, 12, Acl);
-        var dacl = Part(descriptor, 16, Acl) ?? EmptyAcl();
-        var aces = Aces(dacl);
-        edit(aces);
-        var total = 8 + aces.Sum(a => a.Length);
-        if (total > ushort.MaxValue)
-        {
-            throw new FormatException("The DACL is full and cannot hold more entries.");
-        }
-        var newDacl = new List<byte>(total);
-        var size = (ushort) total;
-        newDacl.AddRange([Math.Max(dacl[0], (byte) 4), 0, (byte) size, (byte) (size >> 8), (byte) aces.Count, (byte) (aces.Count >> 8), 0, 0]);
-        aces.ForEach(newDacl.AddRange);
-
-        // Rebuilt: header, then SACL, DACL, owner and group, each where the header says.
-        var output = new List<byte>(new byte[20]);
-        output[0] = 1;
-        control |= 0x4 | 0x8000; // DACL present, self-relative
-        var offsets = new uint[4];
-        void Put(int slot, byte[]? part)
-        {
-            if (part is null)
-            {
-                return;
-            }
-            offsets[slot] = (uint) output.Count;
-            output.AddRange(part);
-        }
-        Put(2, sacl);
-        Put(3, [.. newDacl]);
-        Put(0, owner);
-        Put(1, group);
-        var result = output.ToArray();
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(2), control);
-        for (var i = 0; i < 4; i++)
-        {
-            BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4 + (i * 4)), offsets[i]);
-        }
-        return result;
+        var at = entries.FindIndex(IsInherited);
+        return at < 0 ? entries.Count : at;
     }
-
-    /// <summary>An ACCESS_ALLOWED_OBJECT_ACE.</summary>
-    public static byte[] Ace(byte flags, uint mask, Guid? objectType, Guid? inheritedType, byte[] sid)
-    {
-        var size = 4 + 4 + 4 + (objectType is null ? 0 : 16) + (inheritedType is null ? 0 : 16) + sid.Length;
-        var ace = new byte[size];
-        ace[0] = AllowedObject;
-        ace[1] = flags;
-        BinaryPrimitives.WriteUInt16LittleEndian(ace.AsSpan(2), (ushort) size);
-        BinaryPrimitives.WriteUInt32LittleEndian(ace.AsSpan(4), mask);
-        BinaryPrimitives.WriteUInt32LittleEndian(ace.AsSpan(8), (objectType is null ? 0 : ObjectTypePresent) | (inheritedType is null ? 0 : InheritedObjectTypePresent));
-        var at = 12;
-        foreach (var g in new[] { objectType, inheritedType })
-        {
-            if (g is { } guid)
-            {
-                guid.ToByteArray().CopyTo(ace, at);
-                at += 16;
-            }
-        }
-        sid.CopyTo(ace, at);
-        return ace;
-    }
-
-    private static byte[]? Part(byte[] sd, int offsetAt, Func<byte[], int, int> length)
-    {
-        var offset = (int) BinaryPrimitives.ReadUInt32LittleEndian(sd.AsSpan(offsetAt));
-        if (offset == 0 || offset >= sd.Length)
-        {
-            return null;
-        }
-        var n = length(sd, offset);
-        return offset + n > sd.Length ? throw new FormatException("The security descriptor is truncated.") : sd[offset..(offset + n)];
-    }
-
-    private static int Sid(byte[] b, int at) => 8 + (4 * b[at + 1]);
-
-    private static int Acl(byte[] b, int at) => BinaryPrimitives.ReadUInt16LittleEndian(b.AsSpan(at + 2));
-
-    private static List<byte[]> Aces(byte[] acl)
-    {
-        var count = BinaryPrimitives.ReadUInt16LittleEndian(acl.AsSpan(4));
-        var list = new List<byte[]>(count);
-        var at = 8;
-        for (var i = 0; i < count && at + 4 <= acl.Length; i++)
-        {
-            var size = BinaryPrimitives.ReadUInt16LittleEndian(acl.AsSpan(at + 2));
-            if (size < 4 || at + size > acl.Length)
-            {
-                throw new FormatException("The DACL is truncated.");
-            }
-            list.Add(acl[at..(at + size)]);
-            at += size;
-        }
-        return list;
-    }
-
-    private static byte[] EmptyAcl() => [4, 0, 8, 0, 0, 0, 0, 0];
 }

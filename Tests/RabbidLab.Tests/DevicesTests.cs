@@ -445,6 +445,59 @@ public sealed class DevicesTests : IDisposable
     }
 
     [Fact]
+    public async Task An_inventory_with_empty_entries_in_its_lists_keeps_the_rest()
+    {
+        var admin = await Admin();
+        var (id, client) = await Computer();
+
+        var full = await client.PostAsJsonAsync("/api/clients/inventory", new
+        {
+            serial = "S-1",
+            disks = new object?[] { null, new { name = "C:", total = 100L, free = 50L } },
+            software = new object?[] { null, new { name = "Contoso VPN", version = "1.0" } },
+            updates = new object?[] { null },
+            missing = new object?[] { null },
+            admins = new object?[] { null },
+            locals = new object?[] { null },
+            printers = new object?[] { null },
+            printerDrivers = new object?[] { null },
+            nics = new object?[] { null },
+            history = new object?[] { null },
+        });
+        var checkIn = await client.PostAsJsonAsync("/api/clients/checkin", new
+        {
+            computer = "SHOP-PC",
+            os = "Windows 11 Pro",
+            version = "1.1.168",
+            problems = new object?[] { null, new { area = "update", message = "Could not install the update", count = 1 } },
+            disks = new object?[] { null, new { name = "C:", total = 100L, free = 40L } },
+        });
+
+        full.EnsureSuccessStatusCode();
+        checkIn.EnsureSuccessStatusCode();
+        var saved = await admin.GetStringAsync($"/api/clients/{id}/inventory");
+        Assert.Contains("Contoso VPN", saved);
+        Assert.Equal(40, Assert.Single(app.Services.GetRequiredService<Inventories>().Get(id)!.Disks).Free);
+        Assert.Single(app.Services.GetRequiredService<Clients>().Find(id)!.Problems!);
+    }
+
+    [Fact]
+    public async Task A_job_whose_result_has_an_empty_step_failed()
+    {
+        var admin = await Admin();
+        var (id, client) = await Computer();
+        var job = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "script", clients = new[] { id }, script = await Script(admin) }));
+        await Take(client);
+
+        var done = await client.PostAsJsonAsync("/api/clients/jobs/done", new { id = job, steps = new object?[] { null } });
+
+        done.EnsureSuccessStatusCode();
+        var target = app.Services.GetRequiredService<DeviceJobs>().Read(jobs => jobs.Single(ran => ran.Id == job).Targets.Single());
+        Assert.Equal(DeviceJobs.Failed, target.State);
+        Assert.Equal("The job stopped before all steps completed.", target.Problem);
+    }
+
+    [Fact]
     public async Task A_workflow_can_only_run_jobs_its_maker_may_run_by_hand_and_run_now_takes_confirming()
     {
         var admin = await Admin();

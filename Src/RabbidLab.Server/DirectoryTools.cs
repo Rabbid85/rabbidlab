@@ -35,6 +35,9 @@ public sealed partial class DirectoryTools(
 
     public bool CanReadHere => AsComputer is not null && ComputerDomain() is { Length: > 0 };
 
+    public static ToolProblem NotConfigured() =>
+        new("The Active Directory service account is not configured. Configure it first.", StatusCodes.Status409Conflict);
+
     public DirectoryToolsState? State()
     {
         var setup = Load();
@@ -135,7 +138,7 @@ public sealed partial class DirectoryTools(
         }
 
         var reading = ReadOnlySetup()
-            ?? throw new ToolProblem("The Active Directory service account is not configured. Configure it first.", StatusCodes.Status409Conflict);
+            ?? throw NotConfigured();
         return MayReadBeforeSetup() ? reading : throw new ToolProblem(OnlyAdminsText, StatusCodes.Status403Forbidden);
     }
 

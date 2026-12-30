@@ -175,7 +175,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                 return false;
             }
 
-            var steps = (report.Steps ?? []).Take(job.Steps.Count).ToList();
+            var steps = (report.Steps ?? []).OfType<StepReport>().Take(job.Steps.Count).ToList();
             var isDone = steps.Count == job.Steps.Count && !steps.Exists(HasFailed);
             var state = isDone ? Done : Failed;
             if (report.Refused)

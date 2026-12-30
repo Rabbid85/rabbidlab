@@ -2,38 +2,47 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One JSON file in the data folder: cached in memory, saved atomically with a .bak, and read from the .bak if missing or corrupt.</summary>
+/// <summary>one JSON file in the data folder, read once and saved with a backup copy next to it</summary>
 public sealed class JsonFile<T>(string path, JsonSerializerOptions options, ILogger? log = null, bool watch = false) where T : class, new()
 {
+    private const long CheckEvery = 1000;
+
     private T? value;
-    private DateTime stamp; // the file's write time when it was read or saved
-    private long looked; // when the write time was last checked
-    private bool good; // the file itself was read or written, so it's worth keeping as .bak
+
+    // the file's write time when it was read or saved
+    private DateTime written;
+    private long checkedAt;
+
+    // only a file that was fine replaces the backup copy
+    private bool isGood;
+
+    private string Backup => path + ".bak";
 
     public Lock Gate { get; } = new();
 
-    /// <summary>Whether the file or its backup copy is on disk, readable or not.</summary>
-    public bool Exists => File.Exists(path) || File.Exists(path + ".bak");
+    public bool Exists => File.Exists(path) || File.Exists(Backup);
 
-    /// <summary>Whether the file was there but neither it nor its backup copy could be read, so what Read gave is empty.</summary>
+    /// <summary>the file is there, but it and its backup copy can't be read, so Read gave an empty one</summary>
     public bool Broken { get; private set; }
 
-    /// <summary>What the file holds. With watch, it's read again when something else wrote it, checked once a second at most.</summary>
+    /// <summary>with watch, a file something else wrote is read again, checked once a second at most</summary>
     public T Read()
     {
         lock (Gate)
         {
-            if (value is not null && (!watch || Environment.TickCount64 - looked < 1000))
+            if (value is not null && (!watch || Environment.TickCount64 - checkedAt < CheckEvery))
             {
                 return value;
             }
-            looked = Environment.TickCount64;
-            var written = File.GetLastWriteTimeUtc(path);
-            if (value is null || written != stamp)
+
+            checkedAt = Environment.TickCount64;
+            var writtenNow = File.GetLastWriteTimeUtc(path);
+            if (value is null || writtenNow != written)
             {
                 value = Load();
-                stamp = written;
+                written = writtenNow;
             }
+
             return value;
         }
     }
@@ -48,29 +57,18 @@ public sealed class JsonFile<T>(string path, JsonSerializerOptions options, ILog
                 JsonSerializer.Serialize(stream, next, options);
                 stream.Flush(flushToDisk: true);
             }
+
             if (Broken && File.Exists(path))
             {
-                File.Copy(path, path + ".broken", overwrite: true); // kept for whoever wants to mend it
+                // someone may still want to mend it
+                File.Copy(path, path + ".broken", overwrite: true);
             }
-            if (good && File.Exists(path))
-            {
-                try
-                {
-                    File.Replace(temp, path, path + ".bak", ignoreMetadataErrors: true);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    File.Move(temp, path, overwrite: true); // no backup this time
-                }
-            }
-            else
-            {
-                File.Move(temp, path, overwrite: true);
-            }
+
+            PutInPlace(temp);
             value = next;
-            good = true;
+            isGood = true;
             Broken = false;
-            stamp = File.GetLastWriteTimeUtc(path);
+            written = File.GetLastWriteTimeUtc(path);
         }
     }
 
@@ -80,54 +78,82 @@ public sealed class JsonFile<T>(string path, JsonSerializerOptions options, ILog
         lock (Gate)
         {
             File.Delete(path);
-            File.Delete(path + ".bak");
+            File.Delete(Backup);
             value = new T();
-            good = false;
+            isGood = false;
             Broken = false;
+        }
+    }
+
+    private void PutInPlace(string temp)
+    {
+        if (!isGood || !File.Exists(path))
+        {
+            File.Move(temp, path, overwrite: true);
+            return;
+        }
+
+        try
+        {
+            File.Replace(temp, path, Backup, ignoreMetadataErrors: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // no backup this time
+            File.Move(temp, path, overwrite: true);
         }
     }
 
     private T Load()
     {
         var name = Path.GetFileName(path);
-        good = TryRead(path, out var main, out var why);
+        var (saved, problem) = Load(path);
+        isGood = saved is not null;
         Broken = false;
-        if (good)
+        if (saved is not null)
         {
-            return main!;
+            return saved;
         }
-        if (TryRead(path + ".bak", out var kept, out var whyNot))
+
+        var why = problem ?? "is missing";
+        var (kept, backupProblem) = Load(Backup);
+        if (kept is not null)
         {
-            log?.LogWarning("{File} {Why}, so its backup copy ({Backup}) is used", name, why ?? "is missing", name + ".bak");
-            return kept!;
+            log?.LogWarning("{File} {Why}, so its backup copy ({Backup}) is used", name, why, name + ".bak");
+            return kept;
         }
-        Broken = (why ?? whyNot) is not null;
+
+        Broken = (problem ?? backupProblem) is not null;
         if (Broken)
         {
-            log?.LogError("{File} {Why} and has no usable backup copy, so nothing was read from it", name, why ?? "is missing");
+            log?.LogError("{File} {Why} and has no usable backup copy, so nothing was read from it", name, why);
         }
+
         return new T();
     }
 
-    /// <summary>The file's contents, or why not (null when it just isn't there).</summary>
-    private bool TryRead(string file, out T? read, out string? why)
+    // neither when the file isn't there
+    private (T? Saved, string? Problem) Load(string file)
     {
-        read = null;
-        why = null;
         if (!File.Exists(file))
         {
-            return false;
+            return (null, null);
         }
+
+        var text = File.ReadAllText(file);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return (null, "is empty");
+        }
+
         try
         {
-            var text = File.ReadAllText(file);
-            read = string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<T>(text, options);
-            why = read is null ? "is empty" : null;
+            var saved = JsonSerializer.Deserialize<T>(text, options);
+            return (saved, saved is null ? "is empty" : null);
         }
         catch (JsonException)
         {
-            why = "can't be read";
+            return (null, "can't be read");
         }
-        return read is not null;
     }
 }

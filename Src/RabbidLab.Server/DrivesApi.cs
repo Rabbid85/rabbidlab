@@ -21,7 +21,12 @@ public static partial class DrivesApi
     {
         app.MapGet("/api/clients/{id}/tools/drives", List);
 
-        app.MapPost("/api/clients/{id}/tools/drives/do", async (string id, DriveForm form, HttpContext context, Tools tools, DeviceJobs jobs) =>
+        app.MapPost("/api/clients/{id}/tools/drives/do", async (
+            string id,
+            DriveForm form,
+            HttpContext context,
+            Tools tools,
+            DeviceJobs jobs) =>
         {
             var drive = form.Drive?.Trim().ToUpperInvariant() ?? "";
             if (form.What is not ("clean" or "check" or "eject" or "unmap") || !Letter().IsMatch(drive))

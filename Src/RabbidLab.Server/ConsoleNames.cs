@@ -1,146 +1,105 @@
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Runtime.Versioning;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
-using System.Text.Json;
 using RabbidLab.Setup;
 
 namespace RabbidLab.Server;
 
-/// <summary>A name added in Settings &gt; Console address: as typed (lab), its FQDN (lab.amw.com), and its DNS alias if Rabbid Lab added one.</summary>
-public sealed class ConsoleName
+/// <summary>extra addresses for the console, with their DNS alias and their certificate</summary>
+public sealed class ConsoleNames(
+    DataFolder folder,
+    IConsoleDns dns,
+    INamesCertificate certificate,
+    TimeProvider clock,
+    IInstallName install) : IDisposable
 {
-    public string Name { get; set; } = "";
-    public string Full { get; set; } = "";
+    private const string NoDomain = "This computer is not joined to a domain. Add the name on your DNS server.";
+    private const string NoLogin = "Enter the credentials of an account that can manage DNS.";
+    private const string NoLoginToRemove = "Enter the credentials of an account that can manage DNS, or keep the alias in DNS.";
 
-    /// <summary>Where Rabbid Lab added the CNAME, so removal can take it out: zone, DNS server, target. Null if it didn't add one.</summary>
-    public string? Zone { get; set; }
-    public string? Server { get; set; }
-    public string? Target { get; set; }
-    public DateTime Added { get; set; }
-    public string? AddedBy { get; set; }
-}
-
-public sealed class ConsoleNamesFile
-{
-    public List<ConsoleName> Names { get; set; } = [];
-
-    /// <summary>This computer's own addresses (name, FQDN or IP) hidden from the list. The console still answers there.</summary>
-    public List<string> Hidden { get; set; } = [];
-}
-
-/// <summary>A name to add or remove; with Dns, its alias is added or taken out too, as the account typed.</summary>
-public sealed record NameForm(string? Name, bool Dns = false, string? Username = null, string? Password = null);
-
-/// <summary>One thing adding or removing a name did, for the dialog: done, or something to know.</summary>
-public sealed record NameStep(bool Ok, string Title, string Text);
-
-/// <summary>Settings &gt; Console address: extra names for the console. Adding one can add its CNAME to DNS (DnsPlan's rules) and reissues the names' cert. Removing one removes the CNAME only if Rabbid Lab added it.</summary>
-public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCertificate certificate, TimeProvider clock, IInstallName install) : IDisposable
-{
-    private Timer? daily;
     private readonly JsonFile<ConsoleNamesFile> file = folder.Json<ConsoleNamesFile>("console-names.json", JsonStyle.Indented);
+    private Timer? daily;
 
-    private Lock gate => file.Gate;
-
-    /// <summary>A name was added or removed.</summary>
+    /// <summary>a name was added or removed</summary>
     public event Action? Changed;
 
-    /// <summary>Setup's host name and its alias, which Remove can take away too.</summary>
     public IInstallName Install => install;
 
-    /// <summary>This computer's own addresses taken off the list, lower case.</summary>
-    public IReadOnlyList<string> Hidden()
-    {
-        lock (gate)
-        {
-            return [.. file.Read().Hidden];
-        }
-    }
-
-    /// <summary>Takes one of this computer's own addresses off the list, or with show false puts every one back.</summary>
-    public void Hide(string? address, bool show = false)
-    {
-        var host = (address ?? "").Trim().TrimEnd('.').ToLowerInvariant();
-        lock (gate)
-        {
-            var f = file.Read();
-            if (show)
-            {
-                f.Hidden.Clear();
-            }
-            else if (host.Length > 0 && !f.Hidden.Contains(host))
-            {
-                f.Hidden.Add(host);
-            }
-            file.Save(f);
-        }
-    }
-
-    /// <summary>Removes Setup's host name: its CNAME goes if asked and Setup added it, then the name is forgotten.</summary>
-    private (List<NameStep>? Steps, string? Full, string? Problem) RemoveSetupName(NameForm form, string name)
-    {
-        var steps = new List<NameStep>();
-        var alias = Install.Alias();
-        var full = alias?.Name ?? (name.Contains('.') || dns.Domain is null ? name : $"{name}.{dns.Domain}");
-        if (alias is { } a)
-        {
-            if (!form.Dns)
-            {
-                steps.Add(new(false, "Not removed from DNS", $"The alias {a.Name} is still on {Short(a.Server)}. Remove it there if nothing else uses it."));
-            }
-            else if (Login(form) is not { } login)
-            {
-                return (null, null, "Enter the credentials of an account that can manage DNS, or keep the alias in DNS.");
-            }
-            else
-            {
-                try
-                {
-                    steps.Add(new(true, "Out of DNS", dns.Remove(a.Name, a.Zone, a.Server, a.Target, login)));
-                    Install.ForgetAlias();
-                }
-                catch (DnsProblem e)
-                {
-                    return (null, null, e.Message);
-                }
-            }
-        }
-        Install.Forget();
-        steps.Add(new(true, "Removed from this console", "The certificate from Setup still includes this name. This is harmless."));
-        Changed?.Invoke();
-        return (steps, full, null);
-    }
+    /// <summary>null when this computer isn't in one</summary>
+    public string? Domain => dns.Domain;
 
     public IReadOnlyList<ConsoleName> All()
     {
-        lock (gate)
+        lock (file.Gate)
         {
             return [.. file.Read().Names];
         }
     }
 
-    /// <summary>The domain this computer is in, for the dialog: null when there's none, so DNS is up to you.</summary>
-    public string? Domain => dns.Domain;
+    public IReadOnlyList<string> Hidden()
+    {
+        lock (file.Gate)
+        {
+            return [.. file.Read().Hidden];
+        }
+    }
 
-    /// <summary>A name as DNS has it: letters, digits and hyphens between the dots.</summary>
-    public static bool IsDnsName(string name) =>
-        name.Length is > 0 and <= 253 && name.Split('.').All(part => part.Length is > 0 and <= 63
-            && part.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-') && part[0] != '-' && part[^1] != '-');
+    /// <summary>take one of this computer's own addresses off the list, false when there was nothing to take off</summary>
+    public bool Hide(string? address)
+    {
+        var host = DnsPlan.Clean(address);
+        if (host.Length == 0)
+        {
+            return false;
+        }
 
-    /// <summary>This computer's IPv4 addresses on network cards that are up, as Setup lists them.</summary>
+        lock (file.Gate)
+        {
+            var saved = file.Read();
+            if (!saved.Hidden.Contains(host))
+            {
+                saved.Hidden.Add(host);
+                file.Save(saved);
+            }
+
+            return true;
+        }
+    }
+
+    public void ShowHidden()
+    {
+        lock (file.Gate)
+        {
+            var saved = file.Read();
+            saved.Hidden.Clear();
+            file.Save(saved);
+        }
+    }
+
+    /// <summary>letters, digits and hyphens between the dots</summary>
+    public static bool IsDnsName(string name)
+    {
+        static bool IsLabel(string label) =>
+            label.Length is > 0 and <= 63
+            && label.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            && label[0] != '-'
+            && label[^1] != '-';
+
+        return name.Length is > 0 and <= 253 && name.Split('.').All(IsLabel);
+    }
+
+    /// <summary>this computer's IPv4 addresses, the same ones Setup lists</summary>
     public static List<string> Ips()
     {
         try
         {
-            return [.. NetworkInterface.GetAllNetworkInterfaces()
-                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            var cards = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback);
+            var addresses = cards
                 .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-                .Select(a => a.Address)
-                .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !a.ToString().StartsWith("169.254.", StringComparison.Ordinal))
-                .Select(a => a.ToString())
-                .Distinct()];
+                .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
+                .Select(a => a.Address.ToString());
+            return [.. addresses.Where(a => !a.StartsWith("169.254.", StringComparison.Ordinal)).Distinct()];
         }
         catch (NetworkInformationException)
         {
@@ -148,71 +107,49 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         }
     }
 
-    /// <summary>A name in full: lab in the domain amw.com is lab.amw.com; one with dots, or with no domain, is as typed.</summary>
+    /// <summary>DC01 for dc01.contoso.com</summary>
+    internal static string ShortServer(string server) => server.Split('.')[0].ToUpperInvariant();
+
+    /// <summary>lab in the domain contoso.com is lab.contoso.com, one with dots stays as typed</summary>
     public string Full(string name) => name.Contains('.') || dns.Domain is null ? name : $"{name}.{dns.Domain}";
 
-    private static string Clean(string? typed) => DnsPlan.Clean(typed);
-
-    // Why a name can't be added, or null.
-    private string? Problem(string name)
-    {
-        if (!IsDnsName(name))
-        {
-            return "Enter a name that uses only letters, numbers and hyphens, such as lab or monitor.";
-        }
-        var full = Full(name);
-        var mine = new[] { Environment.MachineName, dns.Target, "localhost", install.Name() ?? "" };
-        if (mine.Any(m => m.Length > 0 && (string.Equals(m, name, StringComparison.OrdinalIgnoreCase) || string.Equals(m, full, StringComparison.OrdinalIgnoreCase))))
-        {
-            return "This is one of this computer's own names and is already in the list.";
-        }
-        lock (gate)
-        {
-            return file.Read().Names.Any(n => n.Name == name || n.Full == full || n.Full == name) ? $"{name} is already in the list." : null;
-        }
-    }
-
-    // Setup's words for what it found, with this console's name in them.
-    private static string Ours(string message) => message.Replace("Setup does not modify", $"{Product.Title} doesn't change").Replace("Setup", Product.Title);
-
-    private static DnsLogin? Login(NameForm form) =>
-        string.IsNullOrWhiteSpace(form.Username) || string.IsNullOrEmpty(form.Password) ? null : new DnsLogin(form.Username.Trim(), form.Password);
-
-    private static string Short(string server) => server.Split('.')[0].ToUpperInvariant();
-
-    /// <summary>Live check as the name is typed: its FQDN, whether it can be added, and where it resolves from this computer.</summary>
+    /// <summary>while a name is typed: its full name, whether it can be added and where it goes now</summary>
     public object Look(string? typed)
     {
-        var name = Clean(typed);
+        var name = DnsPlan.Clean(typed);
         var full = name.Length == 0 ? "" : Full(name);
         if (Problem(name) is { } problem)
         {
             return new { full, problem };
         }
+
         var (leads, where) = dns.Lookup(full);
         return new { full, leads = leads.ToString().ToLowerInvariant(), where };
     }
 
-    /// <summary>What DNS has around the name, read with the account typed: whether its alias can be added, in a sentence.</summary>
+    /// <summary>whether its alias can be added, in a sentence</summary>
     public (bool Ok, string Message) Check(NameForm form)
     {
-        var name = Clean(form.Name);
+        var name = DnsPlan.Clean(form.Name);
         if (Problem(name) is { } problem)
         {
             return (false, problem);
         }
+
         if (dns.Domain is null)
         {
-            return (false, "This computer is not joined to a domain. Add the name on your DNS server.");
+            return (false, NoDomain);
         }
+
         if (Login(form) is not { } login)
         {
-            return (false, "Enter the credentials of an account that can manage DNS.");
+            return (false, NoLogin);
         }
+
         try
         {
             var verdict = DnsPlan.Decide(dns.Read(Full(name), login), out _, out var message);
-            return (verdict is DnsVerdict.CanAdd or DnsVerdict.AlreadyHere, Ours(message));
+            return (verdict is DnsVerdict.CanAdd or DnsVerdict.AlreadyHere, InOurName(message));
         }
         catch (DnsProblem e)
         {
@@ -220,164 +157,288 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         }
     }
 
-    /// <summary>Adds a name: CNAME in DNS if asked, then the certificate, then checks it answers. Returns the steps, or why not.</summary>
-    public (List<NameStep>? Steps, string? Full, string? Problem) Add(NameForm form, string by)
+    /// <summary>the alias if asked for, then the certificate, then a look whether the name works</summary>
+    public (NameChange? Change, string? Problem) Add(NameForm form, string by)
     {
-        var name = Clean(form.Name);
+        var name = DnsPlan.Clean(form.Name);
         if (Problem(name) is { } problem)
         {
-            return (null, null, problem);
+            return (null, problem);
         }
-        var full = Full(name);
+
+        var added = new ConsoleName { Name = name, Full = Full(name), Added = clock.GetUtcNow().UtcDateTime, AddedBy = by };
         var steps = new List<NameStep>();
-        var added = new ConsoleName { Name = name, Full = full, Added = clock.GetUtcNow().UtcDateTime, AddedBy = by };
-        if (form.Dns)
+        if (form.Dns && AddAlias(added, form, steps) is { } dnsProblem)
         {
-            if (dns.Domain is null)
-            {
-                return (null, null, "This computer is not joined to a domain. Add the name on your DNS server.");
-            }
-            if (Login(form) is not { } login)
-            {
-                return (null, null, "Enter the credentials of an account that can manage DNS.");
-            }
-            try
-            {
-                var facts = dns.Read(full, login);
-                var verdict = DnsPlan.Decide(facts, out var zone, out var message);
-                if (verdict == DnsVerdict.AlreadyHere)
-                {
-                    steps.Add(new(true, "Already in DNS", Ours(message)));
-                }
-                else if (verdict == DnsVerdict.CanAdd)
-                {
-                    dns.Add(facts, zone, login);
-                    (added.Zone, added.Server, added.Target) = (zone, facts.Server, facts.Target);
-                    steps.Add(new(true, "Alias added in DNS", $"{full} → {facts.Target}, in the {zone} zone on {Short(facts.Server)}"));
-                }
-                else
-                {
-                    return (null, null, Ours(message));
-                }
-            }
-            catch (DnsProblem e)
-            {
-                return (null, null, e.Message);
-            }
+            return (null, dnsProblem);
         }
+
         List<string> names;
-        lock (gate)
+        lock (file.Gate)
         {
-            var f = file.Read();
-            f.Names.Add(added);
-            file.Save(f);
-            names = Covered(f);
+            // DNS takes a while, somebody else could have added it by now
+            var saved = file.Read();
+            if (IsListed(saved, added))
+            {
+                return (null, $"{name} is already in the list.");
+            }
+
+            saved.Names.Add(added);
+            file.Save(saved);
+            names = NamesToCover(saved);
         }
+
         Changed?.Invoke();
-        steps.AddRange(Certify(names));
-        var (leads, where) = dns.Lookup(full);
-        steps.Add(leads switch
-        {
-            NameLeads.Here => new(true, $"{full} resolves", "It resolves to this computer."),
-            NameLeads.Elsewhere => new(false, $"{full} resolves to another address", $"From this computer it resolves to {where}. Check the record on your DNS server."),
-            _ => new(false, $"{full} does not resolve yet", form.Dns
-                ? "The alias replicates to the other domain controllers within a few minutes. This computer checks again after that."
-                : "Add a record on your DNS server, such as your router or Pi-hole. Use Check now on this page to verify it."),
-        });
-        return (steps, full, null);
+        steps.AddRange(MakeCertificate(names));
+        steps.Add(WhereItGoes(added.Full, form.Dns));
+        return (new NameChange(added.Full, steps), null);
     }
 
-    /// <summary>Removes a name: CNAME out of DNS if asked and Rabbid Lab added it, then the certificate is reissued without it.</summary>
-    public (List<NameStep>? Steps, string? Full, string? Problem) Remove(NameForm form)
+    /// <summary>the alias only goes when we added it, then the certificate is made again without the name</summary>
+    public (NameChange? Change, string? Problem) Remove(NameForm form)
     {
-        var name = Clean(form.Name);
-        ConsoleName? n;
-        lock (gate)
+        var name = DnsPlan.Clean(form.Name);
+        ConsoleName? removed;
+        lock (file.Gate)
         {
-            n = file.Read().Names.FirstOrDefault(x => x.Name == name);
+            removed = file.Read().Names.Find(n => n.Name == name);
         }
-        if (n is null)
+
+        if (removed is null)
         {
-            return Install.Name() == name && name.Length > 0 ? RemoveSetupName(form, name) : (null, null, "The console address no longer exists.");
+            return name.Length > 0 && install.Name() == name ? RemoveSetupName(form, name) : (null, "The console address no longer exists.");
         }
+
         var steps = new List<NameStep>();
-        if (n.Zone is not null && n.Server is not null && n.Target is not null)
+        if (removed.Alias() is { } alias && RemoveAlias(alias, form, steps) is { } problem)
         {
-            if (!form.Dns)
-            {
-                steps.Add(new(false, "Not removed from DNS", $"The alias {n.Full} is still on {Short(n.Server)}. Remove it there if nothing else uses it."));
-            }
-            else if (Login(form) is not { } login)
-            {
-                return (null, null, "Enter the credentials of an account that can manage DNS, or keep the alias in DNS.");
-            }
-            else
-            {
-                try
-                {
-                    steps.Add(new(true, "Out of DNS", dns.Remove(n.Full, n.Zone, n.Server, n.Target, login)));
-                }
-                catch (DnsProblem e)
-                {
-                    return (null, null, e.Message);
-                }
-            }
+            return (null, problem);
         }
+
         List<string> names;
-        lock (gate)
+        lock (file.Gate)
         {
-            var f = file.Read();
-            f.Names.RemoveAll(x => x.Name == name);
-            file.Save(f);
-            names = Covered(f);
+            var saved = file.Read();
+            saved.Names.RemoveAll(n => n.Name == name);
+            file.Save(saved);
+            names = NamesToCover(saved);
         }
+
         Changed?.Invoke();
-        if (certificate.Https && (certificate.Now is { Signed: not null } or { Local: not null } || names.Count > 0))
+        var hasCertificate = certificate.Now.Signed is not null || certificate.Now.Local is not null;
+        if (certificate.Https && (hasCertificate || names.Count > 0))
         {
-            steps.AddRange(Certify(names));
+            steps.AddRange(MakeCertificate(names));
         }
-        return (steps, n.Full, null);
+
+        return (new NameChange(removed.Full, steps), null);
     }
 
-    // Every added name, short and full, which the names' certificate covers.
-    private static List<string> Covered(ConsoleNamesFile f) => [.. f.Names.SelectMany(n => new[] { n.Name, n.Full }).Distinct(StringComparer.OrdinalIgnoreCase)];
+    /// <summary>now and once a day, the certificates are made again when they're missing or about to expire</summary>
+    public void RenewDaily(ILogger log)
+    {
+        Renew(log);
+        daily ??= new Timer(_ => Renew(log), null, TimeSpan.FromDays(1), TimeSpan.FromDays(1));
+    }
 
-    // The certificates made again for the names now; a step for each saying so, or what went wrong.
-    private List<NameStep> Certify(List<string> names)
+    public void Dispose() => daily?.Dispose();
+
+    // the name Setup was given isn't in our file, so it's forgotten where Setup keeps it
+    private (NameChange? Change, string? Problem) RemoveSetupName(NameForm form, string name)
+    {
+        var steps = new List<NameStep>();
+        var alias = install.Alias();
+        if (alias is not null)
+        {
+            if (RemoveAlias(alias, form, steps) is { } problem)
+            {
+                return (null, problem);
+            }
+
+            if (form.Dns)
+            {
+                install.ForgetAlias();
+            }
+        }
+
+        install.Forget();
+        steps.Add(new(true, "Removed from this console", "The certificate from Setup still includes this name. This is harmless."));
+        Changed?.Invoke();
+        return (new NameChange(alias?.Name ?? Full(name), steps), null);
+    }
+
+    private string? Problem(string name)
+    {
+        if (!IsDnsName(name))
+        {
+            return "Enter a name that uses only letters, numbers and hyphens, such as lab or monitor.";
+        }
+
+        var full = Full(name);
+        string[] ownNames = [Environment.MachineName, dns.Target, "localhost", install.Name() ?? ""];
+        if (ownNames.Contains(name, StringComparer.OrdinalIgnoreCase) || ownNames.Contains(full, StringComparer.OrdinalIgnoreCase))
+        {
+            return "This is one of this computer's own names and is already in the list.";
+        }
+
+        lock (file.Gate)
+        {
+            return IsListed(file.Read(), new ConsoleName { Name = name, Full = full }) ? $"{name} is already in the list." : null;
+        }
+    }
+
+    private static bool IsListed(ConsoleNamesFile saved, ConsoleName wanted) =>
+        saved.Names.Any(n => n.Name == wanted.Name || n.Full == wanted.Full || n.Full == wanted.Name);
+
+    private string? AddAlias(ConsoleName added, NameForm form, List<NameStep> steps)
+    {
+        if (dns.Domain is null)
+        {
+            return NoDomain;
+        }
+
+        if (Login(form) is not { } login)
+        {
+            return NoLogin;
+        }
+
+        try
+        {
+            var facts = dns.Read(added.Full, login);
+            var verdict = DnsPlan.Decide(facts, out var zone, out var message);
+            if (verdict == DnsVerdict.AlreadyHere)
+            {
+                steps.Add(new(true, "Already in DNS", InOurName(message)));
+                return null;
+            }
+
+            if (verdict != DnsVerdict.CanAdd)
+            {
+                return InOurName(message);
+            }
+
+            dns.Add(facts, zone, login);
+            added.Zone = zone;
+            added.Server = facts.Server;
+            added.Target = facts.Target;
+            var where = $"{added.Full} → {facts.Target}, in the {zone} zone on {ShortServer(facts.Server)}";
+            steps.Add(new(true, "Alias added in DNS", where));
+            return null;
+        }
+        catch (DnsProblem e)
+        {
+            return e.Message;
+        }
+    }
+
+    private string? RemoveAlias(DnsAlias alias, NameForm form, List<NameStep> steps)
+    {
+        if (!form.Dns)
+        {
+            var where = $"The alias {alias.Name} is still on {ShortServer(alias.Server)}. Remove it there if nothing else uses it.";
+            steps.Add(new(false, "Not removed from DNS", where));
+            return null;
+        }
+
+        if (Login(form) is not { } login)
+        {
+            return NoLoginToRemove;
+        }
+
+        try
+        {
+            steps.Add(new(true, "Out of DNS", dns.Remove(alias, login)));
+            return null;
+        }
+        catch (DnsProblem e)
+        {
+            return e.Message;
+        }
+    }
+
+    // DnsPlan is Setup's and talks about Setup
+    private static string InOurName(string message) =>
+        message.Replace("Setup does not modify", $"{Product.Title} doesn't change").Replace("Setup", Product.Title);
+
+    private static DnsLogin? Login(NameForm form)
+    {
+        var isEmpty = string.IsNullOrWhiteSpace(form.Username) || string.IsNullOrEmpty(form.Password);
+        return isEmpty ? null : new DnsLogin(form.Username!.Trim(), form.Password!);
+    }
+
+    private NameStep WhereItGoes(string full, bool hasAlias)
+    {
+        var (leads, where) = dns.Lookup(full);
+        if (leads == NameLeads.Here)
+        {
+            return new(true, $"{full} resolves", "It resolves to this computer.");
+        }
+
+        if (leads == NameLeads.Elsewhere)
+        {
+            return new(
+                false,
+                $"{full} resolves to another address",
+                $"From this computer it resolves to {where}. Check the record on your DNS server.");
+        }
+
+        return new(false, $"{full} does not resolve yet", hasAlias
+            ? "The alias replicates to the other domain controllers within a few minutes. This computer checks again after that."
+            : "Add a record on your DNS server, such as your router or Pi-hole. Use Check now on this page to verify it.");
+    }
+
+    private static List<string> NamesToCover(ConsoleNamesFile saved) =>
+        [.. saved.Names.SelectMany(n => new[] { n.Name, n.Full }).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    private List<NameStep> MakeCertificate(List<string> names)
     {
         if (!certificate.Https)
         {
             return [new(true, "No certificate needed", "The console is served over HTTP.")];
         }
+
         try
         {
-            var made = certificate.Make(names);
-            var steps = new List<NameStep>();
-            if (made.Signed is not null)
-            {
-                steps.Add(new(true, "Certificate signed", $"Issued for {string.Join(", ", made.SignedNames)} by this console's certificate authority. Computers that trust this authority open the console without a certificate warning."));
-            }
-            if (made.Local is not null)
-            {
-                steps.Add(new(true, made.Signed is null ? "Certificate created" : "Certificate for the short name", $"For {string.Join(", ", made.LocalNames)} · self-signed, trusted on this computer."));
-            }
-            if (steps.Count == 0)
-            {
-                steps.Add(new(true, "Certificate removed", "No added names remain, so their certificate was removed."));
-            }
-            return steps;
+            return StepsFor(certificate.Make(names));
         }
         catch (Exception e) when (e is CryptographicException or UnauthorizedAccessException or IOException)
         {
-            return [new(false, "Certificate not created", $"The certificate could not be created ({e.Message.Trim().TrimEnd('.')}). Browsers show a certificate warning for this name.")];
+            var why = e.Message.Trim().TrimEnd('.');
+            return
+            [
+                new(
+                    false,
+                    "Certificate not created",
+                    $"The certificate could not be created ({why}). Browsers show a certificate warning for this name."),
+            ];
         }
     }
 
-    /// <summary>At start, then daily: reissue the names' certs if missing, near expiry, or from before 1.1.150 (one self-signed cert with its own key).</summary>
-    public void RenewDaily(ILogger log)
+    private static List<NameStep> StepsFor(NamesCertificates made)
     {
-        Renew(log);
-        daily ??= new Timer(_ => Renew(log), null, TimeSpan.FromDays(1), TimeSpan.FromDays(1));
+        var steps = new List<NameStep>();
+        if (made.Signed is not null)
+        {
+            var names = string.Join(", ", made.SignedNames);
+            steps.Add(new(
+                true,
+                "Certificate signed",
+                $"Issued for {names} by this console's certificate authority. "
+                    + "Computers that trust this authority open the console without a certificate warning."));
+        }
+
+        if (made.Local is not null)
+        {
+            var title = made.Signed is null ? "Certificate created" : "Certificate for the short name";
+            steps.Add(new(true, title, $"For {string.Join(", ", made.LocalNames)} · self-signed, trusted on this computer."));
+        }
+
+        if (steps.Count == 0)
+        {
+            steps.Add(new(true, "Certificate removed", "No added names remain, so their certificate was removed."));
+        }
+
+        return steps;
     }
 
     private void Renew(ILogger log)
@@ -385,10 +446,11 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         try
         {
             List<string> names;
-            lock (gate)
+            lock (file.Gate)
             {
-                names = Covered(file.Read());
+                names = NamesToCover(file.Read());
             }
+
             if (certificate.Https && !certificate.Good(names))
             {
                 certificate.Make(names);
@@ -397,96 +459,8 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         }
         catch (Exception e)
         {
-            // Never blocks startup: names are served with the console's own cert until this works.
+            // the names get the console's own certificate until it works, no reason to stop the start
             log.LogWarning(e, "The certificates for the console addresses could not be made again");
         }
-    }
-
-    public void Dispose() => daily?.Dispose();
-}
-
-public static class ConsoleNamesApi
-{
-    /// <summary>SNI: a browser asking for an added name gets the names' cert; everyone else gets the console's own cert, which clients pin. Applies to the Console endpoint in console.json and to port 443 when on (ConsoleAlso.cs).</summary>
-    public static void ServeNames(this IWebHostBuilder host, Func<string?, X509Certificate2?> forName) =>
-        host.ConfigureKestrel((context, kestrel) =>
-        {
-            void Names(Microsoft.AspNetCore.Server.Kestrel.EndpointConfiguration endpoint)
-            {
-                if (endpoint.IsHttps && endpoint.HttpsOptions.ServerCertificate is { } own)
-                {
-                    endpoint.HttpsOptions.ServerCertificateSelector = (_, name) => forName(name) ?? own;
-                }
-            }
-            kestrel.Configure(context.Configuration.GetSection("Kestrel")).Endpoint("Console", Names).Endpoint("Web", Names);
-        });
-
-    public static void MapConsoleNamesApi(this WebApplication app)
-    {
-        app.MapPost("/api/console/names/look", (NameForm form, HttpContext context, ConsoleNames names) =>
-            Access.RefuseUnless(context, Permissions.ConsoleAddresses) ?? Results.Ok(names.Look(form.Name)));
-
-        app.MapPost("/api/console/names/check", (NameForm form, HttpContext context, ConsoleNames names) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.ConsoleAddresses) is { } refused)
-            {
-                return refused;
-            }
-            var (ok, message) = names.Check(form);
-            return Results.Ok(new { ok, message });
-        });
-
-        app.MapPost("/api/console/names", (NameForm form, HttpContext context, ConsoleNames names, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.ConsoleAddresses) is { } refused)
-            {
-                return refused;
-            }
-            var (steps, full, problem) = names.Add(form, ActivityLog.Who(context));
-            if (steps is null)
-            {
-                return Results.BadRequest(new { error = problem });
-            }
-            log.Record(context, "settings", "console.name.add", $"Added the console address {full}{(steps.Any(s => s.Title == "Alias added in DNS") ? ", with its alias in DNS" : "")}");
-            return Results.Ok(new { full, steps });
-        });
-
-        app.MapPost("/api/console/names/remove", (NameForm form, HttpContext context, ConsoleNames names, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.ConsoleAddresses) is { } refused)
-            {
-                return refused;
-            }
-            var (steps, full, problem) = names.Remove(form);
-            if (steps is null)
-            {
-                return Results.BadRequest(new { error = problem });
-            }
-            log.Record(context, "settings", "console.name.remove", $"Removed the console address {full}{(steps.Any(s => s.Title == "Out of DNS") ? " and its alias in DNS" : "")}");
-            return Results.Ok(new { full, steps });
-        });
-
-        // Hide this computer's own name, FQDN or IP from the list (the console still answers there), or show them all again.
-        app.MapPost("/api/console/names/hide", (NameForm form, HttpContext context, ConsoleNames names, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.ConsoleAddresses) is { } refused)
-            {
-                return refused;
-            }
-            names.Hide(form.Name);
-            log.Record(context, "settings", "console.name.hide", $"Removed {form.Name} from the console address list");
-            return Results.Ok(new { });
-        });
-
-        app.MapPost("/api/console/names/show", (HttpContext context, ConsoleNames names, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.ConsoleAddresses) is { } refused)
-            {
-                return refused;
-            }
-            names.Hide(null, show: true);
-            log.Record(context, "settings", "console.name.show", "Restored this computer's addresses to the console address list");
-            return Results.Ok(new { });
-        });
     }
 }

@@ -227,7 +227,7 @@ public static class InventoryApi
             .SelectMany(client => inventories.Get(client.Id)?.Printers ?? [])
             .Select(PrinterDevices.IpOf)
             .OfType<string>();
-        var onServers = Access.Can(context, Permissions.AdView) ? servers.Addresses().Where(PrinterDevices.Private) : [];
+        var onServers = Access.Can(context, Permissions.AdView) ? servers.Addresses().Where(PrinterDevices.IsPrivate) : [];
         var (answers, asking) = await devices.Read(onComputers.Concat(onServers), again == true, context.RequestAborted);
         return Results.Ok(new { devices = answers, asking });
     }

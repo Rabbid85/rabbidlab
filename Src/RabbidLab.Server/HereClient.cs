@@ -1,43 +1,50 @@
+using System.ComponentModel;
 using System.Diagnostics;
 
 namespace RabbidLab.Server;
 
-/// <summary>Puts the Rabbid Lab client on this server itself, so it's in Devices like the other computers.</summary>
+/// <summary>puts the client on the server itself, so it's in Devices like everything else</summary>
 public interface IHereClient
 {
-    /// <summary>Runs the client's MSI quietly, pointed at this server; msiexec's exit code, or null when it couldn't start.</summary>
+    /// <summary>msiexec's exit code, null when it couldn't start</summary>
     Task<int?> Install(string server, string? fingerprint, CancellationToken stop);
 }
 
-/// <summary>Runs msiexec silently with this server's address and key fingerprint, same as the install line in Add computers. Log goes in the data folder. The client then joins and is approved at once because it joins from here.</summary>
 public sealed class HereClient(DataFolder folder, ILogger<HereClient> log) : IHereClient
 {
     public async Task<int?> Install(string server, string? fingerprint, CancellationToken stop)
     {
         var logs = Path.Combine(folder.Path, "Logs");
         Directory.CreateDirectory(logs);
-        var start = new ProcessStartInfo("msiexec.exe") { UseShellExecute = false, CreateNoWindow = true };
-        foreach (var a in new[] { "/i", ClientFiles.Msi, "/qn", "/norestart", $"SERVER={server}", "/l*v", Path.Combine(logs, "client-install.log") })
-        {
-            start.ArgumentList.Add(a);
-        }
+        List<string> arguments =
+        [
+            "/i",
+            ClientFiles.Msi,
+            "/qn",
+            "/norestart",
+            $"SERVER={server}",
+            "/l*v",
+            Path.Combine(logs, "client-install.log"),
+        ];
         if (!string.IsNullOrEmpty(fingerprint))
         {
-            start.ArgumentList.Add($"FINGERPRINT={fingerprint}");
+            arguments.Add($"FINGERPRINT={fingerprint}");
         }
+
         try
         {
-            using var p = Process.Start(start);
-            if (p is null)
+            using var installer = Process.Start(new ProcessStartInfo("msiexec.exe", arguments) { UseShellExecute = false, CreateNoWindow = true });
+            if (installer is null)
             {
                 return null;
             }
+
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
             limit.CancelAfter(TimeSpan.FromMinutes(5));
-            await p.WaitForExitAsync(limit.Token);
-            return p.ExitCode;
+            await installer.WaitForExitAsync(limit.Token);
+            return installer.ExitCode;
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or OperationCanceledException)
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or OperationCanceledException)
         {
             log.LogWarning("Couldn't install the client on this server: {Problem}", e.Message);
             return null;

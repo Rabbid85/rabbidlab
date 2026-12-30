@@ -30,7 +30,12 @@ public static class ChannelsApi
         return Results.Ok(new { id = channel.Id, now = channels.View(uses.Of) });
     }
 
-    private static async Task<IResult> Test(ChannelTestForm form, HttpContext context, Channels channels, Alerts alerts, CancellationToken stop)
+    private static async Task<IResult> Test(
+        ChannelTestForm form,
+        HttpContext context,
+        Channels channels,
+        Alerts alerts,
+        CancellationToken stop)
     {
         if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
         {

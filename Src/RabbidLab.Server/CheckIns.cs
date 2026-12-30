@@ -23,6 +23,9 @@ public sealed record CheckInForm(
     bool? Laptop = null,
     string? Failed = null);
 
+/// <summary>how it looked before this check-in</summary>
+public sealed record LastCheckIn(bool WasOnline, string? Version, DateTime Seen, bool Stopped);
+
 /// <summary>takes a check-in and tells the client what to do next</summary>
 public sealed class CheckIns(
     Clients clients,
@@ -38,9 +41,6 @@ public sealed class CheckIns(
     ActivityLog log,
     DeviceActivity activity)
 {
-    // how it looked before this check-in
-    private sealed record LastTime(bool WasOnline, string? Version, DateTime Seen, bool Stopped);
-
     public IResult CheckIn(HttpContext context, CheckInForm form)
     {
         if (ClientAuth.Credentials(context) is not var (id, secret))
@@ -60,7 +60,7 @@ public sealed class CheckIns(
             return TellToUninstall(leaving, form);
         }
 
-        var lastTime = Before(id);
+        var last = Before(id);
         if (clients.CheckIn(id, secret, form, address) is not { } checkIn)
         {
             return ClientAuth.Unknown();
@@ -68,9 +68,9 @@ public sealed class CheckIns(
 
         var client = checkIn.Client;
         RecordNews(checkIn, address);
-        if (lastTime is not null)
+        if (last is not null)
         {
-            RecordReturn(client, lastTime, form, address);
+            RecordReturn(client, last, form, address);
         }
 
         var version = NextVersion(client, form);
@@ -81,13 +81,13 @@ public sealed class CheckIns(
         return Answer(client, version);
     }
 
-    private LastTime? Before(string id)
+    private LastCheckIn? Before(string id)
     {
         if (clients.Find(id) is not { Approved: not null } client)
         {
             return null;
         }
-        return new LastTime(clients.IsOnline(client), client.Version, client.Stopped ?? client.LastSeen, client.Stopped is not null);
+        return new LastCheckIn(clients.IsOnline(client), client.Version, client.Stopped ?? client.LastSeen, client.Stopped is not null);
     }
 
     private void RecordNews(CheckInResult checkIn, string? address)
@@ -120,15 +120,15 @@ public sealed class CheckIns(
         }
     }
 
-    private void RecordReturn(Client client, LastTime lastTime, CheckInForm form, string? address)
+    private void RecordReturn(Client client, LastCheckIn last, CheckInForm form, string? address)
     {
-        if (!lastTime.WasOnline)
+        if (!last.WasOnline)
         {
             workflows.CameOnline(client);
         }
 
-        var failed = FailedVersion(client, lastTime, form);
-        activity.CheckedIn(client, lastTime.Version, lastTime.Seen, lastTime.Stopped, failed);
+        var failed = FailedVersion(client, last, form);
+        activity.CheckedIn(client, last, failed);
         if (failed is null)
         {
             return;
@@ -145,13 +145,13 @@ public sealed class CheckIns(
     }
 
     // a new client can break before it ever checks in, then only the old one knows
-    private string? FailedVersion(Client client, LastTime lastTime, CheckInForm form)
+    private string? FailedVersion(Client client, LastCheckIn last, CheckInForm form)
     {
         if (clients.WentBack(client.Id, form.Failed))
         {
             return form.Failed;
         }
-        return DeviceActivity.RolledBack(lastTime.Version, client.Version) ? lastTime.Version : null;
+        return DeviceActivity.IsRollback(last.Version, client.Version) ? last.Version : null;
     }
 
     private string? NextVersion(Client client, CheckInForm form)

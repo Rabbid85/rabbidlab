@@ -40,7 +40,8 @@ public static class SoftwareApi
         app.MapPost("/api/devices/apps", (AppForm form, HttpContext context, DeviceApps apps, Confirmations confirm, ActivityLog log) =>
         {
             // anything but winget holds commands that run as SYSTEM, so it takes Edit scripts too
-            var hasCommands = (form.Type ?? DeviceApps.Winget) != DeviceApps.Winget || apps.Find(form.Id) is { Type: not DeviceApps.Winget };
+            var hasCommands = (form.Type ?? DeviceApps.Winget) != DeviceApps.Winget
+                || apps.Find(form.Id) is { Type: not DeviceApps.Winget };
             var refused = Access.RefuseUnless(context, Permissions.SeatsInstalls)
                 ?? (hasCommands ? Access.RefuseUnless(context, Permissions.ScriptsEdit) : null)
                 ?? confirm.Refuse(context);
@@ -56,7 +57,9 @@ public static class SoftwareApi
             }
 
             var did = string.IsNullOrEmpty(form.Id) ? "Added" : "Changed";
-            var source = package.Type == DeviceApps.Winget ? $"winget {package.Winget}" : $"{package.Type.ToUpperInvariant()} {package.Path}";
+            var source = package.Type == DeviceApps.Winget
+                ? $"winget {package.Winget}"
+                : $"{package.Type.ToUpperInvariant()} {package.Path}";
             log.Record(context, "clients", "app.save", $"{did} the package {package.Name} on Software", "ok", source);
             return Results.Ok(new { id = package.Id });
         });
@@ -121,7 +124,12 @@ public static class SoftwareApi
             }));
         });
 
-        app.MapPost("/api/devices/swgroups", (SoftwareGroupForm form, HttpContext context, SoftwareGroups groups, DeviceApps apps, ActivityLog log) =>
+        app.MapPost("/api/devices/swgroups", (
+            SoftwareGroupForm form,
+            HttpContext context,
+            SoftwareGroups groups,
+            DeviceApps apps,
+            ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsInstalls) is { } refused)
             {
@@ -136,7 +144,8 @@ public static class SoftwareApi
             }
 
             var packages = string.Join(", ", group.Apps.Select(id => apps.Find(id)?.Name));
-            log.Record(context, "clients", "swgroup.save", $"{(isNew ? "Made" : "Changed")} the software group {group.Name}", "ok", packages);
+            var did = isNew ? "Made" : "Changed";
+            log.Record(context, "clients", "swgroup.save", $"{did} the software group {group.Name}", "ok", packages);
             return Results.Ok(new { id = group.Id });
         });
 
@@ -151,7 +160,8 @@ public static class SoftwareApi
                 return Results.NotFound(new { error = "That software group no longer exists." });
             }
 
-            log.Record(context, "clients", "swgroup.delete", $"Deleted the software group {group.Name}", "ok", "Its packages stay in Software.");
+            var what = $"Deleted the software group {group.Name}";
+            log.Record(context, "clients", "swgroup.delete", what, "ok", "Its packages stay in Software.");
             return Results.Ok();
         });
     }
@@ -162,7 +172,11 @@ public static class SoftwareApi
 
     private sealed record ComputerPackages(Client Computer, IReadOnlyDictionary<string, DeviceProgram> Programs);
 
-    private static List<ComputerPackages> ComputersWithPackages(HttpContext context, DeviceApps apps, Clients clients, Inventories inventories)
+    private static List<ComputerPackages> ComputersWithPackages(
+        HttpContext context,
+        DeviceApps apps,
+        Clients clients,
+        Inventories inventories)
     {
         if (!Access.Can(context, Permissions.SeatsView))
         {

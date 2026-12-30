@@ -42,7 +42,7 @@ public static class DirectoryApi
             UsersApi.Try(context, Permissions.AdConnect, async () =>
             {
                 await SaveSettings(form, tools, context.RequestAborted);
-                var state = tools.State()!;
+                var state = tools.State() ?? throw DirectoryTools.NotConfigured();
                 log.Record(context, "users", "ad.settings", DescribeSettings(form, state));
                 return Results.Ok(state);
             }));
@@ -297,8 +297,8 @@ public static class DirectoryApi
             ActivityLog log) =>
             UsersApi.Try(context, Permissions.AdGroups, async () =>
             {
-                var add = form.Add ?? [];
-                var remove = form.Remove ?? [];
+                var add = PlainText.Filled(form.Add);
+                var remove = PlainText.Filled(form.Remove);
                 var warning = await tools.ChangeGroups(username, add, remove, context.RequestAborted);
                 var title = $"Changed group membership for {username}{MembershipWords.Groups(NamesOf(add), NamesOf(remove))}";
                 log.Record(context, "users", "ad.groups", title, ResultOf(warning), warning);
@@ -348,8 +348,8 @@ public static class DirectoryApi
             UsersApi.Try(context, Permissions.AdGroups, async () =>
             {
                 var group = form.Dn ?? "";
-                var add = form.Add ?? [];
-                var remove = form.Remove ?? [];
+                var add = PlainText.Filled(form.Add);
+                var remove = PlainText.Filled(form.Remove);
                 var warning = await tools.ChangeMembers(group, add, remove, context.RequestAborted);
                 var title = $"Changed members of {Ldap.Name(group)}{MembershipWords.Members(NamesOf(add), NamesOf(remove))}";
                 log.Record(context, "users", "ad.group.members", title, ResultOf(warning), warning);

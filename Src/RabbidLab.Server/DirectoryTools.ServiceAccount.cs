@@ -66,7 +66,7 @@ public sealed partial class DirectoryTools : IServiceAccount
         var setup = Load();
         if (!IsConfigured(setup))
         {
-            throw new ToolProblem("The Active Directory service account is not configured. Configure it first.", StatusCodes.Status409Conflict);
+            throw NotConfigured();
         }
 
         // it may be something else by now, or fine again

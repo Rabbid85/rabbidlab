@@ -1,35 +1,55 @@
 namespace RabbidLab.Server;
 
-/// <summary>What a client sends when someone signs in to its computer or out of it: in or out, who, and when.</summary>
+/// <summary>What is in or out</summary>
 public sealed record SessionForm(string? What, string? User, string? At = null);
 
-/// <summary>Sign-ins and sign-outs at computers, reported by each client as they happen (its Sessions.cs): written to the computer's activity and passed to the "Someone signs in to or out of a computer" alert.</summary>
+/// <summary>somebody signed in to a computer or out of it, its client tells us right away</summary>
 public static class ClientSessions
 {
     public const string Event = "dev.session";
 
-    /// <summary>The first client that tells of sign-ins and sign-outs.</summary>
+    /// <summary>first client that sends these</summary>
     public const string Since = "1.1.507";
 
-    public static void MapClientSessionsApi(this WebApplication app)
+    private const int MaxUser = 128;
+
+    public static void MapClientSessionsApi(this WebApplication app) => app.MapPost("/api/clients/session", Take);
+
+    private static async Task<IResult> Take(
+        SessionForm form,
+        HttpContext context,
+        Clients clients,
+        EventAlerts alerts,
+        DeviceActivity activity,
+        TimeProvider clock,
+        CancellationToken stop)
     {
-        app.MapPost("/api/clients/session", async (SessionForm form, HttpContext context, Clients clients, EventAlerts alerts, DeviceActivity activity, TimeProvider clock, CancellationToken stop) =>
+        if (ClientAuth.Caller(context, clients) is not { Approved: not null } client)
         {
-            if (ClientAuth.Caller(context, clients) is not { Approved: not null } c)
-            {
-                return ClientAuth.Unknown();
-            }
-            var user = form.User?.Trim() ?? "";
-            if (form.What is not ("in" or "out") || user.Length is 0 or > 128)
-            {
-                return Results.BadRequest(new { error = "Not a sign-in or a sign-out." });
-            }
-            var at = SentTime.Recent(form.At, clock.GetUtcNow().UtcDateTime);
-            var title = form.What == "in" ? $"{user} signed in to {c.Computer}" : $"{user} signed out of {c.Computer}";
-            activity.Note(c.Id, DeviceActivity.Link, form.What == "in" ? "Signed in" : "Signed out", null, user, at: at);
-            var account = user[(user.LastIndexOf('\\') + 1)..];
-            await alerts.Handle(new AlertFact(Event, title, "", Subject: account, SubjectName: user, Computer: c.Computer, Os: c.Os, What: form.What, At: at), stop);
-            return Results.Ok();
-        });
+            return ClientAuth.Unknown();
+        }
+
+        var user = form.User?.Trim() ?? "";
+        if (form.What is not ("in" or "out") || user.Length is 0 or > MaxUser)
+        {
+            return Results.BadRequest(new { error = "Not a sign-in or a sign-out." });
+        }
+
+        var isIn = form.What == "in";
+        var at = SentTime.Recent(form.At, clock.GetUtcNow().UtcDateTime);
+        activity.Note(client.Id, DeviceActivity.Link, isIn ? "Signed in" : "Signed out", null, user, at: at);
+
+        var fact = new AlertFact(
+            Event,
+            isIn ? $"{user} signed in to {client.Computer}" : $"{user} signed out of {client.Computer}",
+            "",
+            Subject: user[(user.LastIndexOf('\\') + 1)..],
+            SubjectName: user,
+            Computer: client.Computer,
+            Os: client.Os,
+            What: form.What,
+            At: at);
+        await alerts.Handle(fact, stop);
+        return Results.Ok();
     }
 }

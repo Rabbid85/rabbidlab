@@ -151,6 +151,7 @@ public sealed class BotTrapTests : BotsTestBase
         var officers = new { id = "70", name = "Officers", role = true };
         var alex = new { id = "5", name = "Alex", role = false };
         await Refused("Select a member or a role", $"/{id}/trap/spared", new { spared = new[] { everyone } });
+        await Refused("Select a member or a role", $"/{id}/trap/spared", new { spared = new object?[] { null } });
         await Done($"/{id}/trap/spared", new { spared = new[] { officers, alex } });
 
         var trap = Store.Get(id).Trap;

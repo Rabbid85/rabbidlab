@@ -1,5 +1,18 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.663', [
+    'The code that starts the server is rewritten to our code rules, with the certificates, console addresses, updates, inventories and installs of new computers. It works as before, except for the fixes below.',
+    'A certificate for added console addresses is no longer trusted on the server after it is replaced.',
+    'Removing an address from the console list without choosing one is refused and no longer logged.',
+    'A computer whose inventory or check-in has an empty entry is saved, and no longer gets a server error.',
+    'Jobs, setups, sensors, alerts, watched programs, bots and Active Directory groups no longer give a server error when a list has an empty entry.',
+    'A job result with an empty step is taken, and the job shows as failed.',
+    'When the imaging tool stops without a readable reason, the console says that it stopped.',
+    'Two people can no longer approve the same new computer, or add the same console address, at the same moment.',
+    'The console address page works when the registry cannot be read.',
+    'A crash while old activity of a computer is removed no longer leaves half a file.',
+    'Help requests on Overview no longer read the whole activity log every 30 seconds for each person.',
+  ]],
   ['1.1.662', [
     'The code of Overview, its dashboards and the built-in scripts is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
     'Unlock on Overview works again when an account is still locked after you press it.',
@@ -2522,6 +2535,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.663': ['2026-12-29', 'fix', 'Replaced certificates are no longer trusted', 'address663.jpg'],
   '1.1.662': ['2026-12-29', 'fix', 'Overview stays right while it is open', 'home662.jpg'],
   '1.1.661': ['2026-12-29', 'fix', 'Access rules keep working when you close the page', 'apps661.jpg'],
   '1.1.660': ['2026-12-29', 'fix', 'Bots say why they stopped, and keep up in busy servers', 'bots660.jpg'],

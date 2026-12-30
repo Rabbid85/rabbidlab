@@ -40,7 +40,7 @@ public sealed partial class Jobs
             Set = step.Kind switch
             {
                 RunScript => ScriptOptions.Kept(scripts.Find(pick), step.Set),
-                Reimage => Installs.Kept(step.Set),
+                Reimage => ReimageStep.Kept(step.Set),
                 _ => null,
             },
         };

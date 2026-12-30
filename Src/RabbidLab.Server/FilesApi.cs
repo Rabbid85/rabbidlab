@@ -168,7 +168,11 @@ public static class FilesApi
         var isLast = false;
         while (!isLast)
         {
-            var count = await context.Request.Body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, context.RequestAborted);
+            var count = await context.Request.Body.ReadAtLeastAsync(
+                buffer,
+                buffer.Length,
+                throwOnEndOfStream: false,
+                context.RequestAborted);
             isLast = count == 0 || sent + count >= length;
 
             var order = new AccountOrder

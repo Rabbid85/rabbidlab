@@ -24,6 +24,15 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
 
     private readonly JsonFile<ImagingFile> file = store.File;
 
+    /// <summary>json can have an empty block or step in its lists</summary>
+    public static ImagingSetupForm WithoutEmpty(ImagingSetupForm form) => form with
+    {
+        Blocks = form.Blocks?
+            .Where(block => block is not null)
+            .Select(block => block with { Steps = block.Steps?.Where(step => step is not null).ToList() })
+            .ToList(),
+    };
+
     /// <summary>every step the form would save</summary>
     public static List<JobPart> StepsOf(ImagingSetupForm form) => [.. (form.Blocks ?? []).SelectMany(b => b.Steps ?? [])];
 

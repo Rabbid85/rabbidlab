@@ -257,6 +257,32 @@ public sealed class InstallsTests : IDisposable
     }
 
     [Fact]
+    public async Task Why_the_imaging_tool_stopped_is_cut_and_cleaned_for_the_list_and_the_activity_log()
+    {
+        var admin = await Admin();
+        var setup = await Setup(admin);
+
+        async Task<string> Fail(string serial, string name, string why)
+        {
+            var pc = app.CreateClient();
+            var me = await Hello(pc, serial, Disk());
+            (await Approve(admin, me.Id, setup, name)).EnsureSuccessStatusCode();
+            var token = (await Still(pc, me)).GetProperty("token").GetString()!;
+            (await Tool(pc, "failed", new { token, why })).EnsureSuccessStatusCode();
+            return All.All().Single(install => install.Computer == name).Problem!;
+        }
+
+        var longest = await Fail("7XK2Q3", "PC-0406", new string('x', 5000));
+        var empty = await Fail("7XK2Q4", "PC-0407", "\u0001\u0002");
+
+        Assert.Equal(500, longest.Length);
+        Assert.Equal("The imaging tool stopped.", empty);
+        var log = await admin.GetStringAsync("/api/activity");
+        Assert.Contains(longest, log);
+        Assert.DoesNotContain(longest + "x", log);
+    }
+
+    [Fact]
     public async Task A_job_reimages_its_computers_and_goes_on_with_the_setup_on_the_ones_that_came_back()
     {
         var admin = await Admin();
@@ -287,7 +313,7 @@ public sealed class InstallsTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/clients/{one}/remove", null)).StatusCode);
 
         await Report(first, a, output: "Restarting into Rabbid Lab imaging.");
-        await Report(second, b, Installs.WasSignedIn, "dana is signed in, so it was skipped. Nothing was changed.");
+        await Report(second, b, ReimageStep.WasSignedIn, "dana is signed in, so it was skipped. Nothing was changed.");
         Engine.Tick();
         Assert.Contains("restarting into the imaging tool", (await Run(admin, job)).GetProperty("steps")[0].GetProperty("note").GetString());
         await Installed(token);
@@ -410,7 +436,8 @@ public sealed class InstallsTests : IDisposable
     {
         foreach (var signedIn in new[] { "warn", "skip", "now" })
         {
-            var step = Installs.Step("Front office", 5L << 30, ["https://lab.contoso.com:8421"], Installs.NewTicket(), new string('A', 64), new() { ["signedin"] = [signedIn], ["files"] = [@"\\FS01\UserFiles"] });
+            var settings = new Dictionary<string, List<string>> { ["signedin"] = [signedIn], ["files"] = [@"\\FS01\UserFiles"] };
+            var step = ReimageStep.Make(new ReimageOrder("Front office", 5L << 30, ["https://lab.contoso.com:8421"], Installs.NewTicket(), new string('A', 64), settings));
             Assert.Equal("", await ParseErrors(step.Text));
             Assert.True(step.Text.IndexOf("Stop-Here 'It is running on its battery", StringComparison.Ordinal) < step.Text.IndexOf("New-Item -ItemType Directory -Force $folder", StringComparison.Ordinal));
         }

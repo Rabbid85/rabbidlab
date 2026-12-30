@@ -32,8 +32,8 @@ public static class DirectoryActionsApi
         app.MapPost("/api/ad/object/groups", (ObjectGroupsForm form, HttpContext context, IDirectoryActions tools, ActivityLog log) =>
             UsersApi.Try(context, Permissions.AdGroups, async () =>
             {
-                var add = form.Add ?? [];
-                var remove = form.Remove ?? [];
+                var add = PlainText.Filled(form.Add);
+                var remove = PlainText.Filled(form.Remove);
                 var warning = await tools.ChangeMemberOf(form.Dn ?? "", add, remove, context.RequestAborted);
                 log.Record(
                     context,

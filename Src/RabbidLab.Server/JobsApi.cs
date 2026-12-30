@@ -149,6 +149,7 @@ public static class JobsApi
             return refused;
         }
 
+        form = form with { Steps = [.. (form.Steps ?? []).OfType<JobPart>()] };
         var isNew = string.IsNullOrEmpty(form.Id);
         if (!isNew && jobs.Find(form.Id) is { } old && !JobPermissions.MayChange(context, old))
         {
@@ -216,7 +217,7 @@ public static class JobsApi
         return new Job
         {
             Id = form.Id ?? "",
-            Steps = form.Steps ?? [],
+            Steps = form.Steps!,
             Groups = groups,
             Clients = clients,
             If = form.If ?? RunsOn.Always,

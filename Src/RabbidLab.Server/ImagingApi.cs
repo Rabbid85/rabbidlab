@@ -80,6 +80,8 @@ public static class ImagingApi
             return refused;
         }
 
+        form = Imaging.WithoutEmpty(form);
+
         // the steps it has now as well, or they could take out what they may not run
         var isNew = string.IsNullOrEmpty(form.Id);
         var before = store.Find(form.Id) is { } old ? Refused(context, store.Steps(old)) : null;

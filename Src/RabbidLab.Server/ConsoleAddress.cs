@@ -1,183 +1,191 @@
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.Win32;
 
 namespace RabbidLab.Server;
 
-/// <summary>Settings &gt; Console address: the addresses Setup's last page lists, the HTTPS certificate, the port and the firewall.</summary>
+/// <summary>Settings, Console address: where the console answers, its certificates, the port and the firewall</summary>
 public static class ConsoleAddress
 {
-    /// <summary>An address. Name: what to pass to remove it (a name added here, or Setup's host name). Dns: where its alias is. Hide: this computer's own name or IP, which only leaves the list; the console still answers there.</summary>
+    /// <summary>Name is what to send to remove it. Hide is set for this computer's own ones, they only leave the list</summary>
     public sealed record Address(string Url, string What, string? Name = null, string? Dns = null, string? Hide = null);
 
     public sealed record CertificateInfo(string Subject, string Issuer, bool SelfSigned, DateTime Expires, string Fingerprint);
 
-    /// <summary>This install's certificate authority for added addresses: what it can sign for, and the file it downloads as.</summary>
+    /// <summary>the CA for added addresses, File is what it downloads as</summary>
     public sealed record AuthorityInfo(string Subject, DateTime Expires, IReadOnlyList<string> LimitedTo, string File);
 
-    /// <summary>A certificate for added addresses, and which.</summary>
     public sealed record NamesInfo(DateTime Expires, IReadOnlyList<string> Names);
 
-    /// <summary>Installed: Setup put it there, so rerunning Setup changes it. Firewall is null if Setup didn't say. Signed: the cert from the CA. Local: the self-signed one for names the CA can't sign (ConsoleCertificates.cs).</summary>
-    public sealed record Report(string Scheme, int Port, List<Address> Addresses, CertificateInfo? Certificate, int? RedirectPort,
-        bool RedirectTaken, bool? Firewall, bool Installed, bool Docker, bool CanAdd, string? Domain, AuthorityInfo? Authority, NamesInfo? Signed, NamesInfo? Local,
-        IReadOnlyList<RedirectByName.Claim>? RedirectNames = null, List<Address>? Hidden = null, ConsoleAlso.Plan? Also = null);
+    /// <summary>Installed means Setup put it there, so running Setup again changes it. Firewall is null when Setup didn't say</summary>
+    public sealed record Report(
+        string Scheme,
+        int Port,
+        List<Address> Addresses,
+        CertificateInfo? Certificate,
+        int? RedirectPort,
+        bool RedirectTaken,
+        bool? Firewall,
+        bool Installed,
+        bool Docker,
+        bool CanAdd,
+        string? Domain,
+        AuthorityInfo? Authority,
+        NamesInfo? Signed,
+        NamesInfo? Local,
+        IReadOnlyList<RedirectByName.Claim>? RedirectNames,
+        List<Address> Hidden,
+        ConsoleAlso.Plan Also);
+
+    private sealed record Ports(Redirect.Plan? Redirect, RedirectByName? ByName, ConsoleAlso.Plan Also);
 
     private static string AuthorityFile => $"{Product.Name} certificate authority.cer";
 
-    public static void MapConsoleAddressApi(this WebApplication app, Redirect.Plan? redirect, ConsoleAlso.Plan? also = null)
+    public static void MapConsoleAddressApi(this WebApplication app, Redirect.Plan? redirect, ConsoleAlso.Plan also)
     {
-        // Port 80 shared by name (Redirect.cs): which names come here.
-        var byName = app.Services.GetService<RedirectByName>();
-        app.MapGet("/api/console", (IServer server, IConfiguration config, ConsoleNames names, INamesCertificate named) => Read(server, config, redirect, names, named, also) with
-        {
-            RedirectNames = byName?.Claims, Also = also,
-        });
-        // The console's certificate. ?authority=true returns the CA for added addresses; ?names=true the self-signed cert for added names the CA can't sign.
-        app.MapGet("/api/console/certificate", (IConfiguration config, INamesCertificate named, bool? names, bool? authority) =>
-            (authority == true ? named.Now.Authority : names == true ? named.Now.Local : ClientFiles.Certificate(config)) is { } cert
-                ? Results.File(cert.RawData, "application/pkix-cert", authority == true ? AuthorityFile : $"{Product.Name}.cer")
-                : Results.NotFound(new { error = "This console does not have that certificate." }));
+        var ports = new Ports(redirect, app.Services.GetService<RedirectByName>(), also);
+        app.MapGet("/api/console", (IServer server, IConfiguration config, ConsoleNames names, INamesCertificate certificates) =>
+            Describe(OwnUrl(server, ports), config, names, certificates, ports));
+        app.MapGet("/api/console/certificate", Download);
     }
 
-    private static Report Read(IServer server, IConfiguration config, Redirect.Plan? redirect, ConsoleNames names, INamesCertificate named, ConsoleAlso.Plan? also = null)
+    /// <summary>null when it isn't an address. * and + mean every address, Uri wants a real host there</summary>
+    public static Uri? ParseUrl(string? url)
     {
-        // The console's own address: not port 80's redirect, and not port 443 when it answers there as well.
-        var listening = (server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [])
-            .Select(a => Uri.TryCreate(a.Replace("://+", "://localhost").Replace("://*", "://localhost"), UriKind.Absolute, out var u) ? u : null)
-            .FirstOrDefault(u => u is not null && u.Port != redirect?.Port && !(also?.Listening == true && u.Port == ConsoleAlso.Port));
-        var scheme = listening?.Scheme ?? "http";
-        var port = listening?.Port ?? Product.DefaultPort;
-        string Url(string host) => $"{scheme}://{host}:{port}";
+        var withHost = (url ?? "").Replace("://*", "://localhost").Replace("://+", "://localhost");
+        return Uri.TryCreate(withHost, UriKind.Absolute, out var parsed) ? parsed : null;
+    }
 
-        // The same list as Setup's last page (Choices.Urls). In Docker these are the container's, so none.
-        var list = new List<Address>();
-        if (!Product.InContainer)
+    private static IResult Download(IConfiguration config, INamesCertificate certificates, bool? names, bool? authority)
+    {
+        var name = $"{Product.Name}.cer";
+        X509Certificate2? cert;
+        if (authority == true)
         {
-            var domain = (IPGlobalProperties.GetIPGlobalProperties().DomainName ?? "").ToLowerInvariant();
-            // Names added in Settings first, then Setup's.
-            foreach (var n in names.All())
-            {
-                var dns = n.Server is null ? null : $"an alias in DNS on {n.Server.Split('.')[0].ToUpperInvariant()}, pointing to this computer";
-                list.Add(new(Url(n.Name), dns is null ? "Added in Settings" : $"Added in Settings · {dns}", n.Name, dns));
-                if (n.Full != n.Name)
-                {
-                    list.Add(new(Url(n.Full), n.Zone is null ? "Full name" : $"Full name · in the {n.Zone} zone", n.Name, dns));
-                }
-            }
-            var extra = names.Install.Name() ?? "";
-            var alias = names.Install.Alias();
-            var setupDns = alias is null ? null : $"an alias in DNS on {alias.Value.Server.Split('.')[0].ToUpperInvariant()}, pointing to this computer";
-            if (extra.Length > 0)
-            {
-                list.Add(new(Url(extra), setupDns is null ? "Host name" : $"Host name · {setupDns}", extra, setupDns));
-                if (!extra.Contains('.') && domain.Length > 0)
-                {
-                    list.Add(new(Url($"{extra}.{domain}"), "Full host name", extra, setupDns));
-                }
-            }
-            var name = Environment.MachineName.ToLowerInvariant();
-            list.Add(new(Url(name), "Computer name", Hide: name));
-            if (domain.Length > 0)
-            {
-                list.Add(new(Url($"{name}.{domain}"), "Full computer name", Hide: $"{name}.{domain}"));
-            }
-            list.AddRange(Ips().Select(ip => new Address(Url(ip), "IP address", Hide: ip)));
+            cert = certificates.Now.Authority;
+            name = AuthorityFile;
+        }
+        else
+        {
+            cert = names == true ? certificates.Now.Local : ClientFiles.Certificate(config);
         }
 
-        // This computer's own addresses taken off the list, for Show them.
-        var hidden = names.Hidden();
-        var off = list.Where(a => a.Hide is not null && hidden.Contains(a.Hide)).ToList();
-        list.RemoveAll(off.Contains);
-
-        var cert = scheme == "https" ? ClientFiles.Certificate(config) : null;
-        var info = Info(cert);
-        var firewall = Saved("Firewall") is int f ? f == 1 : (bool?) null;
-        var canAdd = OperatingSystem.IsWindows() && !Product.InContainer;
-        var now = scheme == "https" ? named.Now : NamesCertificates.None;
-        return new Report(scheme, port, list, info, redirect?.Port, redirect?.Taken == true, firewall, Saved("Port") is not null, Product.InContainer,
-            canAdd, names.Domain,
-            now.Authority is null ? null : new AuthorityInfo(now.Authority.GetNameInfo(X509NameType.SimpleName, forIssuer: false), now.Authority.NotAfter.ToUniversalTime(), now.LimitedTo, AuthorityFile),
-            now.Signed is null ? null : new NamesInfo(now.Signed.NotAfter.ToUniversalTime(), now.SignedNames),
-            now.Local is null ? null : new NamesInfo(now.Local.NotAfter.ToUniversalTime(), now.LocalNames), Hidden: off);
+        return cert is null
+            ? Results.NotFound(new { error = "This console does not have that certificate." })
+            : Results.File(cert.RawData, "application/pkix-cert", name);
     }
 
-    private static List<string> Ips() => ConsoleNames.Ips();
-
-    private static CertificateInfo? Info(X509Certificate2? cert) => cert is null ? null : new CertificateInfo(cert.Subject, cert.GetNameInfo(X509NameType.SimpleName, forIssuer: true),
-        cert.SubjectName.RawData.AsSpan().SequenceEqual(cert.IssuerName.RawData), cert.NotAfter.ToUniversalTime(), Convert.ToHexString(SHA256.HashData(cert.RawData)));
-
-    /// <summary>The host name Setup was given, lower case, or null.</summary>
-    public static string? ExtraName() => Saved("ExtraName") is string { Length: > 0 } s ? s.ToLowerInvariant() : null;
-
-    /// <summary>What Setup saved about the install (HKLM\SOFTWARE\Rabbid\&lt;product&gt;). Null off Windows or if missing.</summary>
-    private static object? Saved(string name)
+    // not port 80's redirect and not port 443 when it's extra
+    private static Uri? OwnUrl(IServer server, Ports ports)
     {
-        if (!OperatingSystem.IsWindows())
+        var addresses = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
+        return addresses
+            .Select(ParseUrl)
+            .FirstOrDefault(u => u is not null
+                && u.Port != ports.Redirect?.Port
+                && !(ports.Also.Listening && u.Port == ConsoleAlso.Port));
+    }
+
+    private static Report Describe(Uri? own, IConfiguration config, ConsoleNames names, INamesCertificate certificates, Ports ports)
+    {
+        var scheme = own?.Scheme ?? "http";
+        var port = own?.Port ?? Product.DefaultPort;
+        var isHttps = scheme == "https";
+        var forNames = isHttps ? certificates.Now : NamesCertificates.None;
+
+        // in Docker they'd be the container's, no use to anybody
+        var addresses = Product.InContainer ? [] : ListAddresses(names, $"{scheme}://", $":{port}");
+        var hiddenHosts = names.Hidden();
+        var hidden = addresses.Where(a => a.Hide is not null && hiddenHosts.Contains(a.Hide)).ToList();
+
+        return new Report(
+            scheme,
+            port,
+            [.. addresses.Where(a => !hidden.Contains(a))],
+            Describe(isHttps ? ClientFiles.Certificate(config) : null),
+            ports.Redirect?.Port,
+            ports.Redirect?.Taken == true,
+            SetupRegistry.Read("Firewall") is int firewall ? firewall == 1 : null,
+            SetupRegistry.Read("Port") is not null,
+            Product.InContainer,
+            OperatingSystem.IsWindows() && !Product.InContainer,
+            names.Domain,
+            DescribeAuthority(forNames),
+            Describe(forNames.Signed, forNames.SignedNames),
+            Describe(forNames.Local, forNames.LocalNames),
+            ports.ByName?.Claims,
+            hidden,
+            ports.Also);
+    }
+
+    private static List<Address> ListAddresses(ConsoleNames names, string before, string after)
+    {
+        var addresses = new List<Address>();
+        var domain = Addresses.ComputerDomain();
+        string Url(string host) => before + host + after;
+
+        foreach (var added in names.All())
+        {
+            var dns = added.Server is null ? null : AliasOn(added.Server);
+            var what = dns is null ? "Added in Settings" : $"Added in Settings · {dns}";
+            addresses.Add(new Address(Url(added.Name), what, added.Name, dns));
+            if (added.Full != added.Name)
+            {
+                var whatFull = added.Zone is null ? "Full name" : $"Full name · in the {added.Zone} zone";
+                addresses.Add(new Address(Url(added.Full), whatFull, added.Name, dns));
+            }
+        }
+
+        if (names.Install.Name() is { Length: > 0 } setupName)
+        {
+            var dns = names.Install.Alias() is { } alias ? AliasOn(alias.Server) : null;
+            addresses.Add(new Address(Url(setupName), dns is null ? "Host name" : $"Host name · {dns}", setupName, dns));
+            if (!setupName.Contains('.') && domain.Length > 0)
+            {
+                addresses.Add(new Address(Url($"{setupName}.{domain}"), "Full host name", setupName, dns));
+            }
+        }
+
+        var computer = Environment.MachineName.ToLowerInvariant();
+        addresses.Add(new Address(Url(computer), "Computer name", Hide: computer));
+        if (domain.Length > 0)
+        {
+            addresses.Add(new Address(Url($"{computer}.{domain}"), "Full computer name", Hide: $"{computer}.{domain}"));
+        }
+
+        addresses.AddRange(ConsoleNames.Ips().Select(ip => new Address(Url(ip), "IP address", Hide: ip)));
+        return addresses;
+    }
+
+    private static string AliasOn(string server) => $"an alias in DNS on {ConsoleNames.ShortServer(server)}, pointing to this computer";
+
+    private static CertificateInfo? Describe(X509Certificate2? cert)
+    {
+        if (cert is null)
         {
             return null;
         }
-        try
-        {
-            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Rabbid\" + Product.Name);
-            return key?.GetValue(name);
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+
+        return new CertificateInfo(
+            cert.Subject,
+            cert.GetNameInfo(X509NameType.SimpleName, forIssuer: true),
+            cert.SubjectName.RawData.AsSpan().SequenceEqual(cert.IssuerName.RawData),
+            cert.NotAfter.ToUniversalTime(),
+            Convert.ToHexString(SHA256.HashData(cert.RawData)));
+    }
+
+    private static NamesInfo? Describe(X509Certificate2? cert, IReadOnlyList<string> names) =>
+        cert is null ? null : new NamesInfo(cert.NotAfter.ToUniversalTime(), names);
+
+    private static AuthorityInfo? DescribeAuthority(NamesCertificates certificates)
+    {
+        if (certificates.Authority is not { } authority)
         {
             return null;
         }
-    }
-}
 
-/// <summary>Setup's host name for the console, and the DNS alias Setup added for it (name|zone|server|target).</summary>
-public interface IInstallName
-{
-    string? Name();
-
-    (string Name, string Zone, string Server, string Target)? Alias();
-
-    /// <summary>Forgets the host name, so the console stops using it (Settings, Console address, Remove).</summary>
-    void Forget();
-
-    /// <summary>Forgets the alias once it's out of DNS, so uninstalling doesn't try again.</summary>
-    void ForgetAlias();
-}
-
-/// <summary>Where Setup keeps them: HKLM\SOFTWARE\Rabbid\&lt;product&gt;. Nothing off Windows.</summary>
-public sealed class RegistryInstallName : IInstallName
-{
-    private static string KeyPath => @"SOFTWARE\Rabbid\" + Product.Name;
-
-    public string? Name() => ConsoleAddress.ExtraName();
-
-    public (string Name, string Zone, string Server, string Target)? Alias()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-        using var key = Registry.LocalMachine.OpenSubKey(KeyPath);
-        return (key?.GetValue("DnsAlias") as string)?.Split('|') is [var name, var zone, var server, var target] ? (name, zone, server, target) : null;
-    }
-
-    public void Forget() => Write(key => key.SetValue("ExtraName", ""));
-
-    public void ForgetAlias() => Write(key => key.DeleteValue("DnsAlias", throwOnMissingValue: false));
-
-    private static void Write(Action<RegistryKey> change)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-        using var key = Registry.LocalMachine.OpenSubKey(KeyPath, writable: true);
-        if (key is not null)
-        {
-            change(key);
-        }
+        var name = authority.GetNameInfo(X509NameType.SimpleName, forIssuer: false);
+        return new AuthorityInfo(name, authority.NotAfter.ToUniversalTime(), certificates.LimitedTo, AuthorityFile);
     }
 }

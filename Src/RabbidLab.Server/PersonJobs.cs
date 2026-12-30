@@ -113,7 +113,7 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
         }
 
         // the ones on the same day stay in the order they came in
-        List<PersonFlowJob> jobs = [.. (form.Jobs ?? []).OrderBy(job => job.Days)];
+        List<PersonFlowJob> jobs = [.. (form.Jobs ?? []).OfType<PersonFlowJob>().OrderBy(job => job.Days)];
 
         return Save<PersonFlow>(file =>
         {

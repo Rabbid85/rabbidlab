@@ -2,16 +2,19 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>Server-to-client orders (only the account changes in AccountOrder). Each client long-polls /api/clients/next; an order goes down it at once and the result comes back on /api/clients/done. Orders are memory-only, passwords included, and dropped once answered or abandoned.</summary>
+/// <summary>orders for clients. Each client keeps a request open that an order goes down right away, nothing is ever saved</summary>
 public sealed class ClientCommands
 {
-    /// <summary>How long a client's request is held open when there's nothing for it.</summary>
+    /// <summary>how long a client's request stays open with nothing to do</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromSeconds(50);
 
-    /// <summary>How long the page waits for a client to answer.</summary>
+    /// <summary>how long the page waits for a client</summary>
     public static readonly TimeSpan Answer = TimeSpan.FromSeconds(40);
 
     public const string PlainHttp = "The client on this computer connects over plain HTTP, so passwords are not sent to it. Reconnect the client using the server's https:// address and try again.";
+
+    // a bit longer than Hold, a client asks again as soon as its request ends
+    private static readonly TimeSpan StillListening = TimeSpan.FromSeconds(75);
 
     private readonly Lock gate = new();
     private readonly Dictionary<string, Lane> lanes = [];
@@ -24,22 +27,21 @@ public sealed class ClientCommands
         public DateTime Asked { get; set; }
         public int Open { get; set; }
 
-        /// <summary>The client was removed: its open requests end and it gets no more orders.</summary>
+        /// <summary>the client was removed</summary>
         public bool Gone { get; set; }
     }
 
     private sealed record Job(string Client, AccountOrder Order, TaskCompletionSource<AccountAnswer> Done);
 
-    /// <summary>Whether the client is listening: it has a request open now, or had one a moment ago.</summary>
     public bool Listening(string client)
     {
         lock (gate)
         {
-            return lanes.TryGetValue(client, out var lane) && (lane.Open > 0 || DateTime.UtcNow - lane.Asked < TimeSpan.FromSeconds(75));
+            return lanes.TryGetValue(client, out var lane) && (lane.Open > 0 || DateTime.UtcNow - lane.Asked < StillListening);
         }
     }
 
-    /// <summary>The client's answer, or null when it didn't answer in time.</summary>
+    /// <summary>null when the client didn't answer in time</summary>
     public async Task<AccountAnswer?> Send(string client, AccountOrder order, CancellationToken stop)
     {
         order.Id = Ids.New();
@@ -51,6 +53,7 @@ public sealed class ClientCommands
             lane.Jobs.Add(job);
             lane.Bell?.TrySetResult();
         }
+
         try
         {
             return await job.Done.Task.WaitAsync(Answer, stop);
@@ -69,7 +72,7 @@ public sealed class ClientCommands
         }
     }
 
-    /// <summary>Wakes the client's open request, so it looks again at what's waiting for it (a job, say).</summary>
+    /// <summary>makes the client look again, a job is waiting for it</summary>
     public void Ring(string client)
     {
         lock (gate)
@@ -81,7 +84,7 @@ public sealed class ClientCommands
         }
     }
 
-    /// <summary>Next order for the client, or null if none within Hold or the client has gone. With jobs: a client that has some waiting is told to fetch them (AccountOrder.Jobs); nobody waits on that.</summary>
+    /// <summary>the next order, null when none came or the client is gone. jobs says whether it should come and fetch some</summary>
     public async Task<AccountOrder?> Next(string client, CancellationToken stop, Func<bool>? jobs = null, bool secure = true)
     {
         var until = DateTime.UtcNow + Hold;
@@ -90,63 +93,43 @@ public sealed class ClientCommands
         {
             lane = LaneOf(client);
         }
+
         while (true)
         {
             Task bell;
             lock (gate)
             {
                 lane.Asked = DateTime.UtcNow;
-                // An order is only handed to a request that is still there to carry it.
+
+                // a request nobody is behind anymore would lose the order
                 if (lane.Gone || stop.IsCancellationRequested)
                 {
                     return null;
                 }
-                // A password never goes down a plain HTTP request: the order fails here and the page says why.
-                foreach (var open in lane.Jobs.Where(j => !secure && !string.IsNullOrEmpty(j.Order.NewPassword)).ToList())
+
+                if (Take(lane, secure) is { } order)
                 {
-                    lane.Jobs.Remove(open);
-                    open.Done.TrySetResult(AccountAnswer.Failed(open.Order.Id, PlainHttp));
+                    return order;
                 }
-                var job = lane.Jobs.FirstOrDefault();
-                if (job is not null)
-                {
-                    lane.Jobs.Remove(job);
-                    taken[job.Order.Id!] = job;
-                    return job.Order;
-                }
+
                 if (jobs?.Invoke() == true)
                 {
                     return new AccountOrder { Id = AccountOrder.Jobs, Action = AccountOrder.Jobs };
                 }
+
                 lane.Bell = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 bell = lane.Bell.Task;
                 lane.Open++;
             }
-            try
-            {
-                var left = until - DateTime.UtcNow;
-                if (left <= TimeSpan.Zero)
-                {
-                    return null;
-                }
-                await bell.WaitAsync(left, stop);
-            }
-            catch (Exception e) when (e is TimeoutException or OperationCanceledException)
+
+            if (!await Rings(lane, bell, until, stop))
             {
                 return null;
-            }
-            finally
-            {
-                lock (gate)
-                {
-                    lane.Open--;
-                    lane.Asked = DateTime.UtcNow;
-                }
             }
         }
     }
 
-    /// <summary>A client's answer to an order it was given. False when it isn't one of its orders, or nobody waits any more.</summary>
+    /// <summary>false when it wasn't this client's order, or nobody waits for it anymore</summary>
     public bool Done(string client, AccountAnswer answer)
     {
         lock (gate)
@@ -155,12 +138,13 @@ public sealed class ClientCommands
             {
                 return false;
             }
+
             taken.Remove(answer.Id);
             return job.Done.TrySetResult(answer);
         }
     }
 
-    /// <summary>A client was removed: nothing is kept for it, and its open request ends.</summary>
+    /// <summary>the client was removed, its open request ends</summary>
     public void Forget(string client)
     {
         lock (gate)
@@ -173,12 +157,63 @@ public sealed class ClientCommands
         }
     }
 
+    // a password never goes down plain HTTP, that order fails here and the page says why
+    private AccountOrder? Take(Lane lane, bool isSecure)
+    {
+        if (!isSecure)
+        {
+            foreach (var refused in lane.Jobs.Where(j => !string.IsNullOrEmpty(j.Order.NewPassword)).ToList())
+            {
+                lane.Jobs.Remove(refused);
+                refused.Done.TrySetResult(AccountAnswer.Failed(refused.Order.Id, PlainHttp));
+            }
+        }
+
+        if (lane.Jobs.FirstOrDefault() is not { } job)
+        {
+            return null;
+        }
+
+        lane.Jobs.Remove(job);
+        taken[job.Order.Id!] = job;
+        return job.Order;
+    }
+
+    private async Task<bool> Rings(Lane lane, Task bell, DateTime until, CancellationToken stop)
+    {
+        try
+        {
+            var left = until - DateTime.UtcNow;
+            if (left <= TimeSpan.Zero)
+            {
+                return false;
+            }
+
+            await bell.WaitAsync(left, stop);
+            return true;
+        }
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException)
+        {
+            return false;
+        }
+        finally
+        {
+            lock (gate)
+            {
+                lane.Open--;
+                lane.Asked = DateTime.UtcNow;
+            }
+        }
+    }
+
     private Lane LaneOf(string client)
     {
         if (!lanes.TryGetValue(client, out var lane))
         {
-            lanes[client] = lane = new Lane();
+            lane = new Lane();
+            lanes[client] = lane;
         }
+
         return lane;
     }
 }

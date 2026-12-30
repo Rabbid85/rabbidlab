@@ -28,7 +28,14 @@ public static class FieldsApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/clients/{id}/fields", (string id, FieldValueForm form, HttpContext context, Clients clients, Fields fields, ActivityLog log, DeviceActivity activity) =>
+        app.MapPost("/api/clients/{id}/fields", (
+            string id,
+            FieldValueForm form,
+            HttpContext context,
+            Clients clients,
+            Fields fields,
+            ActivityLog log,
+            DeviceActivity activity) =>
         {
             var (client, refused) = Find(context, clients, id, Permissions.SeatsFields);
             if (client is null)
@@ -49,7 +56,14 @@ public static class FieldsApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/clients/{id}/fields/{field}/show", (string id, string field, HttpContext context, Clients clients, Fields fields, ActivityLog log, DeviceActivity activity) =>
+        app.MapPost("/api/clients/{id}/fields/{field}/show", (
+            string id,
+            string field,
+            HttpContext context,
+            Clients clients,
+            Fields fields,
+            ActivityLog log,
+            DeviceActivity activity) =>
         {
             var (client, refused) = Find(context, clients, id, Permissions.SeatsFieldsSecret);
             if (client is null)
@@ -61,8 +75,9 @@ public static class FieldsApi
                 return Results.NotFound(new { error = "That field is empty on this computer." });
             }
 
+            var by = ActivityLog.Who(context);
             log.Record(context, "clients", "field.show", $"Viewed {secret.Name} on {client.Computer}");
-            activity.Note(client.Id, DeviceActivity.Task, $"{secret.Name} viewed", "A secret field's value was shown.", ActivityLog.Who(context));
+            activity.Note(client.Id, DeviceActivity.Task, $"{secret.Name} viewed", "A secret field's value was shown.", by);
             return Results.Ok(new { value });
         });
     }

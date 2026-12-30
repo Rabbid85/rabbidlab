@@ -37,7 +37,7 @@ public static class HelpRequestsApi
             $"The client on {client.Computer}",
             ActivityLog.Address(context),
             "clients",
-            "client.help",
+            HelpAsked.Action,
             $"Help request from {client.Computer}: {Shorten(title, LongestLogTitle)}",
             isSent ? "ok" : "failed",
             problem);

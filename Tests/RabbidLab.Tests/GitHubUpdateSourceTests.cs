@@ -6,7 +6,7 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Where updates come from (Updates.cs): the newest release's manifest on GitHub, against a stand-in for GitHub.</summary>
+/// <summary>Where updates come from: the newest release's manifest on GitHub, against a stand-in for GitHub.</summary>
 public sealed class GitHubUpdateSourceTests : IDisposable
 {
     private readonly string folder = Path.Combine(Path.GetTempPath(), "rabbidlab-github-" + Guid.NewGuid().ToString("N"));

@@ -346,8 +346,6 @@ public sealed class FakeAlsoPort : IAlsoPort
 
     public List<string> Asked { get; } = [];
 
-    public bool Wanted() => On;
-
     public void Want(bool on)
     {
         On = on;
@@ -946,12 +944,12 @@ public sealed class FakeConsoleDns : IConsoleDns
 
     public void Add(RabbidLab.Setup.DnsFacts facts, string zone, DnsLogin login) => Added.Add(facts.Name);
 
-    public string Remove(string name, string zone, string server, string target, DnsLogin login)
+    public string Remove(DnsAlias alias, DnsLogin login)
     {
         Logins.Add(login);
-        Removed.Add($"{name} in {zone} on {server} to {target}");
-        Added.Remove(name);
-        return $"Took the alias {name} out of DNS on {server}.";
+        Removed.Add($"{alias.Name} in {alias.Zone} on {alias.Server} to {alias.Target}");
+        Added.Remove(alias.Name);
+        return $"Took the alias {alias.Name} out of DNS on {alias.Server}.";
     }
 }
 
@@ -989,10 +987,10 @@ public sealed class FakeNamesCertificate : INamesCertificate
 public sealed class FakeInstallName : IInstallName
 {
     public string? Saved { get; set; }
-    public (string Name, string Zone, string Server, string Target)? SavedAlias { get; set; }
+    public DnsAlias? SavedAlias { get; set; }
 
     public string? Name() => string.IsNullOrEmpty(Saved) ? null : Saved;
-    public (string Name, string Zone, string Server, string Target)? Alias() => SavedAlias;
+    public DnsAlias? Alias() => SavedAlias;
     public void Forget() => Saved = "";
     public void ForgetAlias() => SavedAlias = null;
 }

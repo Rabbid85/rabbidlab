@@ -1566,7 +1566,7 @@ namespace RabbidLab.Setup
                     }
                     my.Remove(cert);
                 }
-                // From 1.1.150 the console's CA and self-signed cert are files in the data folder (ConsoleCertificates.cs), both trusted here.
+                // From 1.1.150 the console's CA and self-signed cert are files in the data folder (StoreNamesCertificate.cs), both trusted here.
                 foreach (var file in new[] { "console-ca.cer", "console-names-local.cer" })
                 {
                     try
