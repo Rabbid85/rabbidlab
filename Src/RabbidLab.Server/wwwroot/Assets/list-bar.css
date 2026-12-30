@@ -1,0 +1,187 @@
+/* the card a list sits in, and the bar over it: Actions, Group by, the count, compact or relaxed, Refresh and Export */
+.gcard {
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.gcard[hidden], .gbar > [hidden] { display: none; }
+.gbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.gbar > .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  white-space: nowrap;
+}
+.gbar > .small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #1A1D2B;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gbar > .small:hover:not(:disabled) { background: #222536; color: var(--title); }
+.gbar > .small:disabled { opacity: .4; }
+.gbar > .small[aria-expanded="true"] { border-color: var(--accent-line); }
+.gbar > .small svg, .gbar > .primary svg { width: 15px; height: 15px; }
+.gbar > .small .chev { width: 13px; height: 13px; color: currentColor; }
+.gbar .cnt {
+  display: inline-grid;
+  min-width: 19px;
+  height: 19px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.gbar .cnt[hidden] { display: none; }
+.gbar > .gcols, .fbar > .gcols { width: 32px; height: 32px; border-radius: 8px; }
+.gbar .gtools {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.gtools .grow { flex: 1; }
+.gbar .gcount {
+  margin-left: 4px;
+  color: #8B90A5;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* Group by. on, it reads x Group by: Department: the left half turns it off, the right half picks the columns */
+.gbar .gby {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #1A1D2B;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gbar .gby:hover { background: #222536; }
+.gbar .gby input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.gbar .gby:has(:focus-visible) { outline: 2px solid var(--accent-line); outline-offset: 1px; }
+.gbar .gby::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.gbar .gby:has(:checked) {
+  padding-right: 2px;
+  border-color: var(--row-on);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: var(--row-on);
+  color: var(--title);
+}
+.gbar .gby:has(:checked)::before {
+  width: 12px;
+  height: 12px;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+}
+.gbar .gby :checked ~ span::after { content: ":"; }
+.gby-pick { display: none; }
+.gbar .gby:has(:checked) + .gby-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--row-on);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  background: var(--row-on);
+  color: var(--title);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gby-pick .chev { width: 13px; height: 13px; }
+.gbar .gby-pick .chev { stroke: var(--accent-soft); }
+
+/* two views, or Refresh and Export, in one box. the bar over Links and Sensors and the end of a list's tabs have it too */
+:is(.gbar, .cmdbar, .cmd-side) .vswitch, .gdock {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: #1A1D2B;
+}
+:is(.gbar, .cmdbar, .cmd-side) .vswitch button, .gdock > button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #8B90A5;
+}
+.gdock > button { color: #B8BCCB; }
+:is(.gbar, .cmdbar, .cmd-side) .vswitch button:hover, .gdock > button:hover:not(:disabled) { background: #2C3046; color: var(--title); }
+:is(.gbar, .cmdbar, .cmd-side) .vswitch button[aria-pressed="true"] { background: #2C3046; color: var(--title); }
+:is(.gbar, .cmdbar, .cmd-side) .vswitch svg, .gdock svg { width: 15px; height: 15px; }
+.gdock > .turning { color: var(--title); }
+.gdock > .turning svg { animation: spin .8s linear infinite; }
+
+/* a button that reads as words: Load filter, Clear */
+.tlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tlink:hover, .tlink[aria-expanded="true"] { background: #1A1D2B; color: var(--title); }
+.tlink[hidden] { display: none; }
+.tlink svg { flex: none; width: 15px; height: 15px; }
+.tlink .chev { width: 13px; height: 13px; stroke: currentColor; }

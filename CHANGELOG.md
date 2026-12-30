@@ -2,6 +2,20 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.665 (2026-12-29)
+
+- Lists, the filter bar, the picker windows and Ctrl+K search are rewritten to our code rules. They look and work as before, except for the fixes below.
+- Opening all filters is about 13 times faster in a list with 1,000 rows, and 4 times with 5,000.
+- Shift+click after sorting ticks the rows you see between the two clicks. Before, it could tick other rows.
+- A live update no longer takes the keyboard away from the filter bar, the page buttons or the column headings.
+- Enter and Space open and close a group in a list.
+- Group by keeps working when the column it used is gone.
+- Enter on Remove in the Advanced filter removes that condition.
+- A column you move while the list updates lands where you drop it, and a list keeps its width while you resize a column.
+- Typing in search asks Active Directory once, when you stop typing. Before, it asked up to seven times.
+- Search asks Active Directory again after a search failed, and every time you open it.
+- The highlighted search result stays the same when more results come in.
+
 ## 1.1.664 (2026-12-29)
 
 - Signing in, sessions, MFA and company sign-in are rewritten to our code rules, the page and the server. Signing in works as before, except for the fixes below.

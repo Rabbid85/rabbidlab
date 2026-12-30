@@ -15,7 +15,7 @@ public sealed partial class ScriptNamesTests
             String Number Boolean Array Object Date Map Set WeakMap WeakSet Promise RegExp Error TypeError Symbol Proxy
             URL URLSearchParams Blob File FormData FileReader Image Event CustomEvent MouseEvent KeyboardEvent DOMRect
             EventSource BroadcastChannel AbortController ResizeObserver MutationObserver IntersectionObserver
-            BigInt Option Request Response Headers XMLHttpRequest XMLSerializer DOMParser TextEncoder TextDecoder Uint8Array
+            BigInt CSSStyleSheet Option Request Response Headers XMLHttpRequest XMLSerializer DOMParser TextEncoder TextDecoder Uint8Array
             not is has where calc url var blur rgb rgba hsl minmax translate translateX translateY scaleY rotate
             """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
     ];

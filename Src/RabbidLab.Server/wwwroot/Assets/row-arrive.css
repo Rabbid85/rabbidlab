@@ -1,0 +1,12 @@
+/* a row that came in while the list was open glows for a moment, and a number that went up bumps (row-arrive.js) */
+.table.dgrid .tr.arrive { animation: tr-arrive 2.8s cubic-bezier(.4, 0, .2, 1) var(--arrive-at, 0ms); }
+@keyframes tr-arrive {
+  0% { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  30% { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  100% { background: transparent; }
+}
+.table.dgrid .tr.arrive .ubadge { animation: chip-pop .5s cubic-bezier(.34, 1.56, .64, 1) calc(450ms + var(--arrive-at, 0ms)) backwards; }
+@keyframes chip-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+.bump { display: inline-block; animation: num-bump .6s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes num-bump { 0% { color: var(--accent-soft); transform: scale(1.35); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .table.dgrid .tr.arrive .ubadge, .bump { animation: none; } }

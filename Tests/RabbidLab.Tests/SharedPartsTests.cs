@@ -1,6 +1,6 @@
 namespace RabbidLab.Tests;
 
-/// <summary>Shared page parts are defined once (parts.js, console.js, grid.js) and never redefined in a page's own script.</summary>
+/// <summary>Shared page parts are defined once (parts.js, console.js, grid-ticks.js) and never redefined in a page's own script.</summary>
 public sealed class SharedPartsTests
 {
     private static readonly string Web = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot");
@@ -15,11 +15,11 @@ public sealed class SharedPartsTests
             "const qa = (attr, icon, label) =>", "const muted = (", "const chip = (text, cls",
             "const section = (title, body, right = '') => `<section class=\"dw-sec\"><div class=\"dw-sec-head\"><h3>${title}</h3>${right}</div>${body}</section>`;",
             "(title, body) => `<section class=\"dw-sec\"><div class=\"dw-sec-head\"><h3>${title}</h3></div>${body}</section>`;",
-            "boxes.indexOf(box)", // a list's ticks: grid.js tick and ticks
+            "boxes.indexOf(box)", // a list's ticks: grid-ticks.js
             "=> `<section class=\"jb-part\"", "<div class=\"ds-r\">${right}</div>",
             "<div class=\"who\"><span class=\"pic\">${svg(", "(iso ? new Date(iso).getTime() : 0);",
         ];
-        string[] owners = ["parts.js", "console.js", "grid.js"];
+        string[] owners = ["parts.js", "console.js", "grid-ticks.js"];
         foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js").Where(f => !owners.Contains(Path.GetFileName(f))))
         {
             var text = File.ReadAllText(file);

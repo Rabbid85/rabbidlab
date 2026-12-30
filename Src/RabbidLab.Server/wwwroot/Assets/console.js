@@ -1,5 +1,18 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.665', [
+    'Lists, the filter bar, the picker windows and Ctrl+K search are rewritten to our code rules. They look and work as before, except for the fixes below.',
+    'Opening all filters is about 13 times faster in a list with 1,000 rows, and 4 times with 5,000.',
+    'Shift+click after sorting ticks the rows you see between the two clicks. Before, it could tick other rows.',
+    'A live update no longer takes the keyboard away from the filter bar, the page buttons or the column headings.',
+    'Enter and Space open and close a group in a list.',
+    'Group by keeps working when the column it used is gone.',
+    'Enter on Remove in the Advanced filter removes that condition.',
+    'A column you move while the list updates lands where you drop it, and a list keeps its width while you resize a column.',
+    'Typing in search asks Active Directory once, when you stop typing. Before, it asked up to seven times.',
+    'Search asks Active Directory again after a search failed, and every time you open it.',
+    'The highlighted search result stays the same when more results come in.',
+  ]],
   ['1.1.664', [
     'Signing in, sessions, MFA and company sign-in are rewritten to our code rules, the page and the server. Signing in works as before, except for the fixes below.',
     'A job result from a computer can be up to 2 MB. One with a long script output went over the limit of 64 KB and was refused.',
@@ -2549,6 +2562,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.665': ['2026-12-29', 'update', 'Lists and search, faster and tidier', 'lists-1-1-665.jpg'],
   '1.1.664': ['2026-12-29', 'fix', 'Sign-in rewritten, with eleven fixes', 'signin664.jpg'],
   '1.1.663': ['2026-12-29', 'fix', 'Replaced certificates are no longer trusted', 'address663.jpg'],
   '1.1.662': ['2026-12-29', 'fix', 'Overview stays right while it is open', 'home662.jpg'],

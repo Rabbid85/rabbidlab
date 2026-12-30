@@ -42,6 +42,16 @@ public sealed class ThemesTests : IDisposable
         Assert.True(text.R < 60 && text.G < 60 && text.B < 60, $"text {text}");
     }
 
+    [Fact]
+    public void Style_sheets_overrule_each_other_in_a_theme_as_they_do_on_the_page()
+    {
+        var page = File.ReadAllText(Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot", "index.html"));
+        var places = Themes.Order.Select(file => page.IndexOf($"href=\"Assets/{file}\"", StringComparison.Ordinal)).Where(place => place >= 0).ToList();
+
+        Assert.True(places.Count > 10);
+        Assert.Equal(places.Order(), places);
+    }
+
     [Theory]
     [InlineData("carbon")]
     [InlineData("mocha")]

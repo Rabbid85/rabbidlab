@@ -1,0 +1,109 @@
+/* columns: made wider by the edge, pinned to a side, and moved by the heading */
+.th-grip {
+  position: absolute;
+  top: 0;
+  right: -17px;
+  bottom: 0;
+  z-index: 1;
+  width: 14px;
+  cursor: col-resize;
+}
+.th-grip::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 6.5px;
+  width: 1px;
+  background: var(--line-strong);
+}
+.th-grip:hover::after, .th-grip.on::after {
+  top: 4px;
+  bottom: 4px;
+  left: 5.5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+body.col-dragging, body.col-dragging * { cursor: col-resize !important; user-select: none; }
+
+/* while a column is measured to fit, nothing in it is cut short */
+:is(.dgrid.measuring, .measuring .dgrid) .tr > div,
+:is(.dgrid.measuring, .measuring .dgrid) .tr > div *,
+:is(.dgrid.measuring, .measuring .dgrid) .th-sort .lbl {
+  overflow: visible !important;
+  max-width: none !important;
+  text-overflow: clip !important;
+}
+
+/* pinned: covers half the gap at each side, or the rest shows while it slides under. grid-layout.js says where each one sticks */
+.table.dgrid .tr > .pin {
+  position: sticky;
+  z-index: 1;
+  align-self: stretch;
+  align-content: center;
+  align-items: center;
+  margin: 0 -10px;
+  padding: 0 10px;
+  background-color: var(--panel);
+}
+.table.dgrid .tr.th > .th-cell.pin, .table.dgrid .tr.th > .pin { position: sticky; z-index: 2; }
+.table.dgrid .tr > .lead.pin { left: 0; }
+.table.dgrid .tr > .tr-tail.pin { right: 0; }
+.table.dgrid .tr > .pin.edge-l { margin-left: -16px; padding-left: 16px; }
+.table.dgrid .tr > .pin.edge-r { margin-right: -16px; padding-right: 16px; }
+.table.dgrid .tr > .pin-l.last { box-shadow: 1px 0 0 var(--line-strong); }
+.table.dgrid .tr > .pin-r.first { box-shadow: -1px 0 0 var(--line-strong); }
+.table.dgrid .tr:not(.th):where(:hover, :focus-visible, .picked, .dw-on) > .pin { background-color: inherit; }
+.table.dgrid .tr.th > .pin > .th-grip { right: -7px; }
+:is(.dgrid.measuring, .measuring .dgrid) .tr > .pin { margin: 0 !important; padding: 0 !important; }
+
+/* moving: the label under the pointer, and the line where it lands */
+.table.dgrid .tr.th { user-select: none; }
+.table.dgrid .th-cell { cursor: grab; }
+.table.dgrid .col-lift { opacity: .35; }
+body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: none; }
+.col-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 240px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: #1A1D2B;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  color: var(--title);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.col-ghost span { overflow: hidden; text-overflow: ellipsis; }
+.col-ghost svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: #8B90A5;
+}
+.col-line {
+  position: fixed;
+  z-index: 999;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.col-line::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -4px;
+  border: 5px solid transparent;
+  border-top-color: var(--accent);
+}
+.col-ghost[hidden], .col-line[hidden] { display: none; }

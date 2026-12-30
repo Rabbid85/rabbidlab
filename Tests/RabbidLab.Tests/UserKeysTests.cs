@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
@@ -42,6 +43,8 @@ public sealed class UserKeysTests : IDisposable
         Assert.Contains("set for two pages", await twice.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/me/keys", new { keys = new Dictionary<string, string> { ["network"] = "ab" } })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/me/keys", new { keys = new Dictionary<string, string> { ["../x"] = "a" } })).StatusCode);
+        var many = Enumerable.Range(0, UserKeys.Most + 1).ToDictionary(number => $"page{number}", _ => "-");
+        Assert.Contains("Up to 40", await (await client.PostAsJsonAsync("/api/me/keys", new { keys = many })).Content.ReadAsStringAsync());
 
         (await client.PostAsync("/api/me/keys/reset", null)).EnsureSuccessStatusCode();
         Assert.Empty(await Keys(await client.GetAsync("/api/me/keys")));

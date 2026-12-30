@@ -1,50 +1,91 @@
-// The View drop-down: one button that says the view a page is in, and opens the views there are, each with a small picture of what is on the page now drawn that way. Links and Sensors have it.
+// the View drop-down on Links and Sensors: each way to see the page, with a small picture of it
 (() => {
   const R = window.RabbidLab;
   const { svg, esc } = R;
 
-  // o: { button (with an icon, a span and a chevron), menu (a popover), views() ([key, name, icon, line]), now() (the key in use), mini(key) (what the picture holds), pick(key), painted(menu) }
-  R.viewMenu = (o) => {
-    const draw = () => {
-      const [, name, icon] = o.views().find(([k]) => k === o.now()) || o.views()[0];
-      o.button.querySelector('use').setAttribute('href', `#i-${icon}`);
-      o.button.querySelector('span').textContent = name;
-      o.button.setAttribute('aria-label', `View: ${name}`);
-    };
-    o.menu.addEventListener('beforetoggle', (e) => {
-      o.button.setAttribute('aria-expanded', String(e.newState === 'open'));
-      if (e.newState !== 'open') return;
-      const on = o.now();
-      o.menu.innerHTML = `<div class="vm-list" role="listbox" aria-label="View">${o.views().map(([k, name, , line]) => `<div class="vm-opt${on === k ? ' on' : ''}" role="option" tabindex="0" aria-selected="${on === k}" data-vm="${esc(k)}">`
-        + `<div class="vm-prev" inert aria-hidden="true">${o.mini(k)}</div><span class="vm-words"><b>${esc(name)}</b><small>${esc(line)}</small></span>${on === k ? svg('check') : '<i></i>'}</div>`).join('')}</div>`;
-      o.painted?.(o.menu);
-    });
-    o.menu.addEventListener('toggle', (e) => {
-      if (e.newState !== 'open') return o.menu.replaceChildren(); // its pictures go, so nothing else finds what is drawn in them
-      // Opened from the dock, with the button's own line scrolled away: under the dock's button instead.
-      const r = document.querySelector(`.dock:not([hidden]) [data-for="${o.button.id}"]`)?.getBoundingClientRect();
-      if (r && o.button.getBoundingClientRect().bottom < r.bottom) {
-        Object.assign(o.menu.style, { position: 'fixed', inset: 'auto', margin: '0', top: `${r.bottom + 8}px`, left: `${Math.max(8, Math.min(r.left, innerWidth - o.menu.offsetWidth - 8))}px` });
-      } else o.menu.removeAttribute('style');
-      o.menu.querySelector('.vm-opt.on')?.focus();
-    });
-    o.menu.addEventListener('click', (e) => {
-      const opt = e.target.closest('[data-vm]');
-      if (!opt) return;
-      o.menu.hidePopover();
-      o.pick(opt.dataset.vm);
-    });
-    o.menu.addEventListener('keydown', (e) => {
-      const opts = [...o.menu.querySelectorAll('[data-vm]')];
-      const i = opts.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        opts[(i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length].focus();
-      } else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
-        e.preventDefault();
-        opts[i].click();
+  function viewLine([key, name, , about], isOn, picture) {
+    return `
+      <div class="vm-opt${isOn ? ' on' : ''}" role="option" tabindex="0" aria-selected="${isOn}" data-vm="${esc(key)}">
+        <div class="vm-prev" inert aria-hidden="true">${picture}</div>
+        <span class="vm-words">
+          <b>${esc(name)}</b>
+          <small>${esc(about)}</small>
+        </span>
+        ${isOn ? svg('check') : '<i></i>'}
+      </div>`;
+  }
+
+  // views() gives [key, name, icon, about it] for each. mini draws the picture, painted runs once they're all in
+  R.viewMenu = ({ button, menu, views, now, mini, pick, painted }) => {
+    function draw() {
+      const all = views();
+      const [, name, icon] = all.find(([key]) => key === now()) || all[0];
+      button.querySelector('use').setAttribute('href', `#i-${icon}`);
+      button.querySelector('span').textContent = name;
+      button.setAttribute('aria-label', `View: ${name}`);
+    }
+
+    function drawViews() {
+      const lineOf = (view) => viewLine(view, view[0] === now(), mini(view[0]));
+      menu.innerHTML = `<div class="vm-list" role="listbox" aria-label="View">${views().map(lineOf).join('')}</div>`;
+      painted?.(menu);
+    }
+
+    // opened from the dock, with the real button scrolled away: goes under the dock's button
+    function place() {
+      const docked = document.querySelector(`.dock:not([hidden]) [data-for="${button.id}"]`)?.getBoundingClientRect();
+      if (!docked || button.getBoundingClientRect().bottom >= docked.bottom) {
+        menu.removeAttribute('style');
+        return;
+      }
+
+      Object.assign(menu.style, {
+        position: 'fixed',
+        inset: 'auto',
+        margin: '0',
+        top: `${docked.bottom + 8}px`,
+        left: `${Math.max(8, Math.min(docked.left, innerWidth - menu.offsetWidth - 8))}px`,
+      });
+    }
+
+    menu.addEventListener('beforetoggle', (event) => {
+      const isOpening = event.newState === 'open';
+      button.setAttribute('aria-expanded', String(isOpening));
+      if (isOpening) {
+        drawViews();
       }
     });
+
+    menu.addEventListener('toggle', (event) => {
+      if (event.newState !== 'open') {
+        menu.replaceChildren(); // the pictures look like real rows, nothing else should find them
+        return;
+      }
+      place();
+      menu.querySelector('.vm-opt.on')?.focus();
+    });
+
+    menu.addEventListener('click', (event) => {
+      const line = event.target.closest('[data-vm]');
+      if (line) {
+        menu.hidePopover();
+        pick(line.dataset.vm);
+      }
+    });
+
+    menu.addEventListener('keydown', (event) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      const all = [...menu.querySelectorAll('[data-vm]')];
+      const at = all.indexOf(document.activeElement);
+      if (step) {
+        event.preventDefault();
+        all.at((at + step) % all.length).focus();
+      } else if (['Enter', ' '].includes(event.key) && at >= 0) {
+        event.preventDefault();
+        all[at].click();
+      }
+    });
+
     return { draw };
   };
 })();

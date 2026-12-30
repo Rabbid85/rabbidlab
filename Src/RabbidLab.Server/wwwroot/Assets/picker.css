@@ -1,0 +1,328 @@
+/* the lists of picker.js: ticks with a find box, menus, drop-downs and groups at the left */
+.gear-menu.xpick {
+  position: fixed;
+  inset: auto;
+  width: 250px;
+  max-height: min(520px, 80vh);
+  margin: 0;
+  overflow-y: auto;
+}
+.xpick-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 14px 0;
+  padding: 2px 0 8px;
+  border-bottom: 2px solid var(--accent-line);
+  color: var(--muted);
+}
+.xpick-find svg { flex: none; width: 15px; height: 15px; }
+.xpick-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--title);
+  font: inherit;
+  font-size: 13px;
+}
+.xpick-find input::placeholder { color: #6D7290; }
+.xpick-clear {
+  display: block;
+  margin: 7px 14px 2px auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--title);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.xpick-clear:hover { background: none; text-decoration: underline; }
+.xpick-rows { padding: 2px 6px 6px; }
+.xpick-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: #D7DAE8;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.xpick-row:hover { background: #1A1D2B; color: #fff; }
+.xpick-row[hidden] { display: none; }
+.xpick-row input { flex: none; margin: 0; }
+.xpick-row .ell { flex: 1; min-width: 0; }
+.xpick-n {
+  flex: none;
+  color: #B8BCCB;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.xpick-n.zero { color: #3A3E55; }
+.xpick-star {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3A3E55;
+  font-size: 14px;
+  line-height: 18px;
+}
+.xpick-star:hover { background: none; color: #6D7290; }
+.xpick-star.on { color: var(--amber); }
+.xpick-none {
+  margin: 0;
+  padding: 12px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.xpick-item { display: flex; align-items: center; gap: 2px; }
+.xpick-item .am-link { flex: 1; min-width: 0; }
+.xpick-item .am-link.on { color: var(--accent-soft); font-weight: 650; }
+.xpick-item .am-link.on svg { color: var(--accent-soft); }
+.xpick-item .xpick-x { flex: none; margin: 0 4px 0 0; opacity: .7; }
+.xpick-item .xpick-x + .xpick-x { margin-left: -2px; }
+.xpick-item .xpick-x:hover { opacity: 1; }
+.gear-menu.xpick .cmd-head {
+  padding: 8px 12px 4px;
+  color: #5E6380;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+/* picker.range: ready-made spans, a number of days and two dates */
+.gear-menu.xpick-range { width: 300px; }
+.xpick-typed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+.xpick-typed label { display: inline-flex; align-items: center; gap: 8px; }
+.xpick-typed input {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13px;
+  color-scheme: dark;
+}
+.xpick-typed input[type="number"] { width: 64px; }
+.xpick-typed input[type="date"] { width: 124px; padding: 0 4px 0 8px; }
+.xpick-typed input:focus { border-color: var(--accent-line); outline: 0; }
+.xpick-typed .small { margin-left: auto; }
+.xpick-typed:last-child { flex-wrap: wrap; }
+
+/* picker.choose: the one that is on has a check, a new one is first */
+.gear-menu.xpick-choose {
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 4px;
+  border-radius: 6px;
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+.xch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--title);
+  font: 400 14px/20px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  text-align: left;
+  white-space: nowrap;
+}
+.xch > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xch > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  visibility: hidden;
+}
+.xch:hover:not(:disabled),
+.xch:focus-visible,
+.xch:is([aria-selected="true"], [aria-checked="true"]) {
+  outline: 0;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.xch:is([aria-selected="true"], [aria-checked="true"]) > svg { visibility: visible; }
+.xch:disabled { background: none; opacity: .45; }
+.xch-add { margin-bottom: 9px; color: var(--title); }
+.xch-add > svg {
+  order: -1;
+  width: 14px;
+  height: 14px;
+  visibility: visible;
+}
+.xch-add::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  bottom: -5px;
+  left: -4px;
+  border-bottom: 1px solid var(--line-strong);
+  pointer-events: none;
+}
+.xch-head {
+  margin: 4px 0 0;
+  padding: 8px 8px 4px;
+  border-top: 1px solid var(--line-strong);
+  color: var(--muted);
+  font: 600 11px/16.5px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: .55px;
+  text-transform: uppercase;
+}
+.xch-head:first-child { margin-top: 0; padding-top: 6px; border-top: 0; }
+
+/* picker.find: a line under each name */
+.gear-menu.xpick-find-one {
+  display: none;
+  width: min(372px, calc(100vw - 16px));
+  max-height: none;
+  padding: 6px;
+  overflow: hidden;
+}
+.gear-menu.xpick-find-one:popover-open { display: block; }
+.xfind-top { margin: 0 -6px 6px; padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
+.xfind-rows { max-height: min(420px, 50vh); overflow-y: auto; }
+.xfind-row, .xfind-row:hover {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--title);
+  font: inherit;
+  text-align: left;
+}
+.xfind-row:is(:hover, :focus-visible) { outline: 0; background: var(--win-on); }
+.xfind-row span { display: grid; flex: 1; min-width: 0; }
+.xfind-row b {
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.xfind-row small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
+.xfind-row svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--accent-soft);
+}
+.xfind-row.xfind-add { min-height: 38px; }
+.xfind-of {
+  margin: 0;
+  padding: 10px 12px 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.xfind-row + .xfind-of { margin-top: 6px; border-top: 1px solid var(--line-strong); }
+.xfind-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  margin: 0 0 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--field);
+}
+.xfind-box:focus-within { border-color: var(--accent-line); }
+.xfind-box svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.xfind-box input, .xfind-box input:focus {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--title);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+/* picker.sides: groups at the left, what is in the chosen one at the right */
+.gear-menu.xpick-sides {
+  display: none;
+  width: min(640px, calc(100vw - 16px));
+  max-height: none;
+  padding: 6px 6px 0;
+  overflow: hidden;
+}
+.gear-menu.xpick-sides:popover-open { display: block; }
+.xsides {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  height: clamp(200px, var(--room), 470px);
+  margin: 0 -6px;
+  border-top: 1px solid var(--line-strong);
+}
+.xsides-groups { padding: 6px; overflow-y: auto; border-right: 1px solid var(--line-strong); }
+.xsides-groups .xfind-row { min-height: 40px; }
+.xsides-groups b { flex: 1; min-width: 0; }
+.xsides-groups small { flex: none; font-variant-numeric: tabular-nums; }
+.xsides-groups svg { width: 13px; height: 13px; color: var(--muted); }
+.xsides-groups .xfind-row[aria-pressed="true"] { background: var(--win-on); }
+.xsides-items {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 6px 0;
+}
+.xsides-items .xfind-rows {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  padding-bottom: 6px;
+}

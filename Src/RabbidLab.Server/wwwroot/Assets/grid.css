@@ -1,399 +1,267 @@
-/* Lists: the filter bar (filter.js), the list card, the data grid (grid.js) and pop-up lists (picker.js). Every table works the same: columns at set widths (--cols), sticky headings, horizontal scroll, grouping, compact or relaxed rows. */
+/* a list on a page: headings that stay at the top, one line for each row, groups, and the pages under it */
 .table.dgrid .tr { grid-template-columns: var(--cols); min-width: var(--minw); column-gap: 20px; }
 .table.dgrid .tr > div { min-width: 0; overflow: hidden; }
-.ell { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* A grid is a card of its own, or sits flush in a list's card under that list's bar. */
-.table.adt.dgrid { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.gcard > .table.adt, .gcard > .table { margin-top: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
-/* A long list scrolls inside its card, so its bar and headings stay in reach. */
-.gcard > .table { max-height: calc(100vh - 130px); overflow: auto; }
-/* A grid is paged (grid.js), so it is as tall as its rows and the page has the only scroll bar. The pager sits below: position, Rows per page, then Previous, page numbers and Next at the right. */
-.gcard > .table.paged { max-height: none; }
-.gpager { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 52px; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-.gpager[hidden], .table[hidden] + .gpager { display: none; }
-.gpager .grow { flex: 1; }
-.gp-per { display: inline-flex; align-items: center; gap: 8px; }
-.gp-per select { width: auto; height: 30px; padding-block: 0; border: 1px solid var(--line-strong); border-radius: 7px; background-color: var(--field); color: var(--text); font-size: 12.5px; }
-.gp-pages { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.gp-pages button { min-width: 30px; height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.gp-pages button:hover:not(:disabled, [aria-current]) { background: color-mix(in srgb, var(--text) 8%, transparent); }
-.gp-pages button[aria-current="page"] { border-color: var(--row-on); background: var(--row-on); color: var(--title); }
-.gp-pages button:disabled { opacity: .4; cursor: default; }
-.gp-gap { padding: 0 2px; }
+.ell {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
-/* Heading row: plain labels that sort, a menu button, and a divider between columns that turns orange when grabbed. */
-.table.dgrid .tr.th, .table.dgrid.compact .tr.th { position: sticky; top: 0; z-index: 3; min-height: 36px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--panel);
-  color: #9DA1B3; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-.table.dgrid .tr.th > .th-cell { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; align-self: stretch; overflow: visible; }
-.th-sort { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; overflow: hidden; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; }
+/* on its own it is a card, in a .gcard it sits flush under the bar */
+.table.adt.dgrid { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.gcard > .table.adt, .gcard > .table {
+  margin-top: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+/* one without pages scrolls in its card */
+.gcard > .table { max-height: calc(100vh - 130px); overflow: auto; }
+.gcard > .table.paged { max-height: none; }
+
+/* the headings, a click sorts */
+.table.dgrid .tr.th,
+.table.dgrid.compact .tr.th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  min-height: 36px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--panel);
+  color: #9DA1B3;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.table.dgrid .tr.th > .th-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  align-self: stretch;
+  overflow: visible;
+}
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .th-sort:hover, .th-sort.on { background: none; color: var(--title); }
 .th-sort.still { cursor: default; }
 .th-sort.still:hover { color: inherit; }
-.th-sort .arr { flex: none; width: 12px; height: 12px; color: var(--accent-soft); }
-.th-sort .lbl { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.th-menu { display: grid; place-items: center; flex: none; width: 18px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 4px; background: none; color: #5E6380; }
+.th-sort .arr {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--accent-soft);
+}
+.th-sort .lbl {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.th-menu {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #5E6380;
+}
 .th-menu:hover { background: #1A1D2B; color: var(--title); }
 .th-menu svg { width: 13px; height: 13px; transform: rotate(90deg); }
-.th-grip { position: absolute; top: 0; right: -17px; bottom: 0; z-index: 1; width: 14px; cursor: col-resize; }
-.th-grip::after { content: ""; position: absolute; top: 9px; bottom: 9px; left: 6.5px; width: 1px; background: var(--line-strong); }
-.th-grip:hover::after, .th-grip.on::after { top: 4px; bottom: 4px; left: 5.5px; width: 3px; border-radius: 2px; background: var(--accent); }
-body.col-dragging, body.col-dragging * { cursor: col-resize !important; user-select: none; }
-.table.dgrid .tr > .lead { display: grid; place-items: center; align-self: stretch; overflow: visible; }
+.table.dgrid .tr > .lead {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  overflow: visible;
+}
 .table.dgrid .tr-tail { display: flex; justify-content: flex-end; }
 
-/* While a column is fitted to what's in it (double-click its edge), nothing is cut short. */
-:is(.dgrid.measuring, .measuring .dgrid) .tr > div, :is(.dgrid.measuring, .measuring .dgrid) .tr > div *, :is(.dgrid.measuring, .measuring .dgrid) .th-sort .lbl { overflow: visible !important; max-width: none !important; text-overflow: clip !important; }
-
-/* Rows: one line each, joined like a table. Relaxed rows are taller. */
+/* the rows */
 .table.dgrid { display: block; gap: 0; }
-.table.dgrid .tr:not(.th) { min-height: 38px; border: 0; border-bottom: 1px solid #171A27; border-radius: 0; background: none; }
+.table.dgrid .tr:not(.th) {
+  min-height: 38px;
+  border: 0;
+  border-bottom: 1px solid #171A27;
+  border-radius: 0;
+  background: none;
+}
 .table.dgrid.relaxed .tr:not(.th) { min-height: 48px; }
 .table.dgrid .tr:not(.th):last-child { border-bottom: 0; }
 .table.dgrid .tr:not(.th):hover { background: #151827; }
-/* A list still loading: placeholder rows under the headings, pinned in place when the columns are wider than the page. */
 .table.dgrid > .grid-loading { position: sticky; left: 0; }
 
-/* Group by: a heading for each value, with how many rows it has; a click closes or opens it. */
-.table.dgrid .tr.grp { display: flex; min-height: 36px; background: #0D0F18; color: var(--title); font-weight: 650; cursor: pointer; }
+/* off is grey, but its tick and Waking stay bright. a pinned cell fades only what is in it, or the row shows through */
+/* nothing may follow a :has() here, the browser would go over the whole page at every change */
+.table.dgrid .tr.off > div:not(.lead):not(.tr-tail):not(.pin):not(:has(> .state.waiting)),
+.table.dgrid .tr.off > .pin:not(.lead):not(.tr-tail) > :not(.state.waiting, :has(~ .state.waiting), .state.waiting ~ *) {
+  opacity: .45;
+}
+.table.dgrid .tr.off:hover > div:not(.lead):not(.tr-tail):not(.pin):not(:has(> .state.waiting)),
+.table.dgrid .tr.off:hover > .pin:not(.lead):not(.tr-tail) > :not(.state.waiting, :has(~ .state.waiting), .state.waiting ~ *) {
+  opacity: .7;
+}
+
+/* the line over a group, a click closes it */
+.table.dgrid .tr.grp {
+  display: flex;
+  min-height: 36px;
+  background: #0D0F18;
+  color: var(--title);
+  font-weight: 650;
+  cursor: pointer;
+}
 .table.dgrid .tr.grp:hover, .table.dgrid .tr.grp:focus-visible { background: #10121C; outline: none; }
-.table.dgrid .tr.grp > .grp-cell { position: sticky; left: 16px; display: flex; align-items: center; gap: 8px; overflow: visible; }
+.table.dgrid .tr.grp > .grp-cell {
+  position: sticky;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: visible;
+}
 .tr.grp[data-depth="1"] > .grp-cell { padding-left: 22px; }
 .tr.grp[data-depth="2"] > .grp-cell { padding-left: 44px; }
 .tr.grp[data-depth="3"] > .grp-cell { padding-left: 66px; }
-.grp-chev { flex: none; width: 15px; height: 15px; color: #8B90A5; transition: transform .12s; }
+.grp-chev {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: #8B90A5;
+  transition: transform .12s;
+}
 .tr.grp.shut .grp-chev { transform: rotate(-90deg); }
-.tr.grp .grp-cell small { display: inline-block; overflow: visible; padding: 1px 8px; border-radius: 6px; background: #1A1D2B; color: #B8BCCB; font-size: 11.5px; font-weight: 600; }
+.tr.grp .grp-cell small {
+  display: inline-block;
+  overflow: visible;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #1A1D2B;
+  color: #B8BCCB;
+  font-size: 11.5px;
+  font-weight: 600;
+}
 
-/* A badge in a cell is a state like any other: the round mark, then the word. */
-.table.dgrid .tr > div > .ubadge { gap: 8px; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--text); font-size: 13px; font-weight: 500; }
-.table.dgrid .tr > div > .ubadge::before { content: "✓"; flex: none; width: 15px; height: 15px; border-radius: 50%; background: var(--ok); color: var(--night); font: 800 10px/15px "Segoe UI", system-ui, sans-serif; text-align: center; }
+/* a state in a cell: a round mark, then the word */
+.table.dgrid .tr > div > .ubadge {
+  gap: 8px;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.table.dgrid .tr > div > .ubadge::before {
+  content: "✓";
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--night);
+  font: 800 10px/15px "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+}
 .table.dgrid .tr > div > .ubadge.red::before { content: "!"; background: var(--red); }
 .table.dgrid .tr > div > .ubadge.amber::before { content: "!"; background: var(--amber); }
 .table.dgrid .tr > div > .ubadge.grey::before { content: "–"; background: #5E6380; }
 
-/* Columns, at the end of the heading row: in reach at the right edge when the grid scrolls sideways. */
-.gcols { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: none; color: #8B90A5; }
+/* the Columns button, stays at the right edge when the list scrolls sideways */
+.gcols {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #8B90A5;
+}
 .gcols:hover { background: #1A1D2B; color: #fff; }
 .gcols svg { width: 15px; height: 15px; }
-.table.dgrid .tr.th > .tr-tail:has(.gcols) { position: sticky; right: 0; z-index: 2; background: var(--panel); overflow: visible; }
-
-/* Pinned columns (menu > Pin to left or right): sticky at that side during horizontal scroll, with a line where the rest slide under. Each covers half the column gap and the row padding on the outside, and is full row height with its content centred, so nothing shows through. */
-.table.dgrid .tr > .pin { position: sticky; z-index: 1; align-self: stretch; align-content: center; align-items: center; margin: 0 -10px; padding: 0 10px; background-color: var(--panel); }
-.table.dgrid .tr.th > .th-cell.pin, .table.dgrid .tr.th > .pin { position: sticky; z-index: 2; }
-/* Where each pinned cell sticks: its column's offset (--gpinN, set on the table by grid.js), by data-gpl or data-gpr. Ticks and row buttons sit at the very edge. CSP blocks style attributes, so this can't come from the markup. */
-.table.dgrid .tr > .lead.pin { left: 0; }
-.table.dgrid .tr > .tr-tail.pin { right: 0; }
-.table.dgrid .tr > .pin[data-gpl="0"] { left: var(--gpin0); }
-.table.dgrid .tr > .pin[data-gpl="1"] { left: var(--gpin1); }
-.table.dgrid .tr > .pin[data-gpl="2"] { left: var(--gpin2); }
-.table.dgrid .tr > .pin[data-gpl="3"] { left: var(--gpin3); }
-.table.dgrid .tr > .pin[data-gpl="4"] { left: var(--gpin4); }
-.table.dgrid .tr > .pin[data-gpl="5"] { left: var(--gpin5); }
-.table.dgrid .tr > .pin[data-gpl="6"] { left: var(--gpin6); }
-.table.dgrid .tr > .pin[data-gpl="7"] { left: var(--gpin7); }
-.table.dgrid .tr > .pin[data-gpl="8"] { left: var(--gpin8); }
-.table.dgrid .tr > .pin[data-gpl="9"] { left: var(--gpin9); }
-.table.dgrid .tr > .pin[data-gpl="10"] { left: var(--gpin10); }
-.table.dgrid .tr > .pin[data-gpl="11"] { left: var(--gpin11); }
-.table.dgrid .tr > .pin[data-gpl="12"] { left: var(--gpin12); }
-.table.dgrid .tr > .pin[data-gpl="13"] { left: var(--gpin13); }
-.table.dgrid .tr > .pin[data-gpl="14"] { left: var(--gpin14); }
-.table.dgrid .tr > .pin[data-gpl="15"] { left: var(--gpin15); }
-.table.dgrid .tr > .pin[data-gpl="16"] { left: var(--gpin16); }
-.table.dgrid .tr > .pin[data-gpl="17"] { left: var(--gpin17); }
-.table.dgrid .tr > .pin[data-gpl="18"] { left: var(--gpin18); }
-.table.dgrid .tr > .pin[data-gpl="19"] { left: var(--gpin19); }
-.table.dgrid .tr > .pin[data-gpl="20"] { left: var(--gpin20); }
-.table.dgrid .tr > .pin[data-gpl="21"] { left: var(--gpin21); }
-.table.dgrid .tr > .pin[data-gpl="22"] { left: var(--gpin22); }
-.table.dgrid .tr > .pin[data-gpl="23"] { left: var(--gpin23); }
-.table.dgrid .tr > .pin[data-gpl="24"] { left: var(--gpin24); }
-.table.dgrid .tr > .pin[data-gpl="25"] { left: var(--gpin25); }
-.table.dgrid .tr > .pin[data-gpl="26"] { left: var(--gpin26); }
-.table.dgrid .tr > .pin[data-gpl="27"] { left: var(--gpin27); }
-.table.dgrid .tr > .pin[data-gpl="28"] { left: var(--gpin28); }
-.table.dgrid .tr > .pin[data-gpl="29"] { left: var(--gpin29); }
-.table.dgrid .tr > .pin[data-gpl="30"] { left: var(--gpin30); }
-.table.dgrid .tr > .pin[data-gpl="31"] { left: var(--gpin31); }
-.table.dgrid .tr > .pin[data-gpl="32"] { left: var(--gpin32); }
-.table.dgrid .tr > .pin[data-gpl="33"] { left: var(--gpin33); }
-.table.dgrid .tr > .pin[data-gpl="34"] { left: var(--gpin34); }
-.table.dgrid .tr > .pin[data-gpl="35"] { left: var(--gpin35); }
-.table.dgrid .tr > .pin[data-gpl="36"] { left: var(--gpin36); }
-.table.dgrid .tr > .pin[data-gpl="37"] { left: var(--gpin37); }
-.table.dgrid .tr > .pin[data-gpl="38"] { left: var(--gpin38); }
-.table.dgrid .tr > .pin[data-gpl="39"] { left: var(--gpin39); }
-.table.dgrid .tr > .pin[data-gpl="40"] { left: var(--gpin40); }
-.table.dgrid .tr > .pin[data-gpl="41"] { left: var(--gpin41); }
-.table.dgrid .tr > .pin[data-gpl="42"] { left: var(--gpin42); }
-.table.dgrid .tr > .pin[data-gpl="43"] { left: var(--gpin43); }
-.table.dgrid .tr > .pin[data-gpl="44"] { left: var(--gpin44); }
-.table.dgrid .tr > .pin[data-gpl="45"] { left: var(--gpin45); }
-.table.dgrid .tr > .pin[data-gpl="46"] { left: var(--gpin46); }
-.table.dgrid .tr > .pin[data-gpl="47"] { left: var(--gpin47); }
-.table.dgrid .tr > .pin[data-gpr="0"] { right: var(--gpin0); }
-.table.dgrid .tr > .pin[data-gpr="1"] { right: var(--gpin1); }
-.table.dgrid .tr > .pin[data-gpr="2"] { right: var(--gpin2); }
-.table.dgrid .tr > .pin[data-gpr="3"] { right: var(--gpin3); }
-.table.dgrid .tr > .pin[data-gpr="4"] { right: var(--gpin4); }
-.table.dgrid .tr > .pin[data-gpr="5"] { right: var(--gpin5); }
-.table.dgrid .tr > .pin[data-gpr="6"] { right: var(--gpin6); }
-.table.dgrid .tr > .pin[data-gpr="7"] { right: var(--gpin7); }
-.table.dgrid .tr > .pin[data-gpr="8"] { right: var(--gpin8); }
-.table.dgrid .tr > .pin[data-gpr="9"] { right: var(--gpin9); }
-.table.dgrid .tr > .pin[data-gpr="10"] { right: var(--gpin10); }
-.table.dgrid .tr > .pin[data-gpr="11"] { right: var(--gpin11); }
-.table.dgrid .tr > .pin[data-gpr="12"] { right: var(--gpin12); }
-.table.dgrid .tr > .pin[data-gpr="13"] { right: var(--gpin13); }
-.table.dgrid .tr > .pin[data-gpr="14"] { right: var(--gpin14); }
-.table.dgrid .tr > .pin[data-gpr="15"] { right: var(--gpin15); }
-.table.dgrid .tr > .pin[data-gpr="16"] { right: var(--gpin16); }
-.table.dgrid .tr > .pin[data-gpr="17"] { right: var(--gpin17); }
-.table.dgrid .tr > .pin[data-gpr="18"] { right: var(--gpin18); }
-.table.dgrid .tr > .pin[data-gpr="19"] { right: var(--gpin19); }
-.table.dgrid .tr > .pin[data-gpr="20"] { right: var(--gpin20); }
-.table.dgrid .tr > .pin[data-gpr="21"] { right: var(--gpin21); }
-.table.dgrid .tr > .pin[data-gpr="22"] { right: var(--gpin22); }
-.table.dgrid .tr > .pin[data-gpr="23"] { right: var(--gpin23); }
-.table.dgrid .tr > .pin[data-gpr="24"] { right: var(--gpin24); }
-.table.dgrid .tr > .pin[data-gpr="25"] { right: var(--gpin25); }
-.table.dgrid .tr > .pin[data-gpr="26"] { right: var(--gpin26); }
-.table.dgrid .tr > .pin[data-gpr="27"] { right: var(--gpin27); }
-.table.dgrid .tr > .pin[data-gpr="28"] { right: var(--gpin28); }
-.table.dgrid .tr > .pin[data-gpr="29"] { right: var(--gpin29); }
-.table.dgrid .tr > .pin[data-gpr="30"] { right: var(--gpin30); }
-.table.dgrid .tr > .pin[data-gpr="31"] { right: var(--gpin31); }
-.table.dgrid .tr > .pin[data-gpr="32"] { right: var(--gpin32); }
-.table.dgrid .tr > .pin[data-gpr="33"] { right: var(--gpin33); }
-.table.dgrid .tr > .pin[data-gpr="34"] { right: var(--gpin34); }
-.table.dgrid .tr > .pin[data-gpr="35"] { right: var(--gpin35); }
-.table.dgrid .tr > .pin[data-gpr="36"] { right: var(--gpin36); }
-.table.dgrid .tr > .pin[data-gpr="37"] { right: var(--gpin37); }
-.table.dgrid .tr > .pin[data-gpr="38"] { right: var(--gpin38); }
-.table.dgrid .tr > .pin[data-gpr="39"] { right: var(--gpin39); }
-.table.dgrid .tr > .pin[data-gpr="40"] { right: var(--gpin40); }
-.table.dgrid .tr > .pin[data-gpr="41"] { right: var(--gpin41); }
-.table.dgrid .tr > .pin[data-gpr="42"] { right: var(--gpin42); }
-.table.dgrid .tr > .pin[data-gpr="43"] { right: var(--gpin43); }
-.table.dgrid .tr > .pin[data-gpr="44"] { right: var(--gpin44); }
-.table.dgrid .tr > .pin[data-gpr="45"] { right: var(--gpin45); }
-.table.dgrid .tr > .pin[data-gpr="46"] { right: var(--gpin46); }
-.table.dgrid .tr > .pin[data-gpr="47"] { right: var(--gpin47); }
-.table.dgrid .tr > .pin.edge-l { margin-left: -16px; padding-left: 16px; }
-.table.dgrid .tr > .pin.edge-r { margin-right: -16px; padding-right: 16px; }
-.table.dgrid .tr > .pin-l.last { box-shadow: 1px 0 0 var(--line-strong); }
-.table.dgrid .tr > .pin-r.first { box-shadow: -1px 0 0 var(--line-strong); }
-.table.dgrid .tr:not(.th):where(:hover, :focus-visible, .picked, .dw-on) > .pin { background-color: inherit; }
-.table.dgrid .tr.th > .pin > .th-grip { right: -7px; }
-:is(.dgrid.measuring, .measuring .dgrid) .tr > .pin { margin: 0 !important; padding: 0 !important; }
-
-/* Moving a column: drag its heading sideways. The label follows the pointer, the column fades, and a line down the table shows where it lands. */
-.table.dgrid .tr.th { user-select: none; }
-.table.dgrid .th-cell { cursor: grab; }
-.table.dgrid .col-lift { opacity: .35; }
-body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: none; }
-.col-ghost { position: fixed; top: 0; left: 0; z-index: 1000; display: flex; align-items: center; gap: 7px; max-width: 240px; padding: 7px 12px; border: 1px solid var(--line-strong);
-  border-radius: 9px; background: #1A1D2B; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); color: var(--title); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
-.col-ghost span { overflow: hidden; text-overflow: ellipsis; }
-.col-ghost svg { flex: none; width: 13px; height: 13px; color: #8B90A5; }
-.col-line { position: fixed; z-index: 999; width: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
-.col-line::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top-color: var(--accent); }
-.col-ghost[hidden], .col-line[hidden] { display: none; }
-
-/* A row for something that is off (an offline computer): greyed, slightly less on hover. Its tick and a Waking state stay bright. */
-/* A pinned cell stays solid and greys what's in it, or the rest would show through it. */
-.table.dgrid .tr.off > div:not(.lead):not(.tr-tail):not(.pin):not(:has(> .state.waiting)),
-.table.dgrid .tr.off > .pin:not(.lead):not(.tr-tail):not(:has(> .state.waiting)) > * { opacity: .45; }
-.table.dgrid .tr.off:hover > div:not(.lead):not(.tr-tail):not(.pin):not(:has(> .state.waiting)),
-.table.dgrid .tr.off:hover > .pin:not(.lead):not(.tr-tail):not(:has(> .state.waiting)) > * { opacity: .7; }
-
-/* A row that arrived while the list was open (R.arrive): a glow that holds, then fades, and its chip pops in once the row has landed. --arrive-at carries it across a redraw. A number that went up bumps. */
-.table.dgrid .tr.arrive { animation: tr-arrive 2.8s cubic-bezier(.4, 0, .2, 1) var(--arrive-at, 0ms); }
-@keyframes tr-arrive {
-  0% { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-  30% { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-  100% { background: transparent; }
+.table.dgrid .tr.th > .tr-tail:has(.gcols) {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--panel);
+  overflow: visible;
 }
-.table.dgrid .tr.arrive .ubadge { animation: chip-pop .5s cubic-bezier(.34, 1.56, .64, 1) calc(450ms + var(--arrive-at, 0ms)) backwards; }
-@keyframes chip-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
-.bump { display: inline-block; animation: num-bump .6s cubic-bezier(.34, 1.56, .64, 1); }
-@keyframes num-bump { 0% { color: var(--accent-soft); transform: scale(1.35); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .table.dgrid .tr.arrive .ubadge, .bump { animation: none; } }
 
-/* --- The list card and its bar: Actions, Group by, count, Compact or Relaxed, Refresh, Export --- */
-.gcard { margin-top: 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.gcard[hidden], .gbar > [hidden] { display: none; }
-.gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; }
-.gbar > .small, .gbar > .primary { display: inline-flex; align-items: center; gap: 7px; height: 34px; white-space: nowrap; }
-.gbar > .small svg, .gbar > .primary svg { width: 15px; height: 15px; }
-.gbar > .small .chev { width: 12px; height: 12px; color: #8B90A5; }
-.gbar .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
-.gbar .cnt[hidden] { display: none; }
-.gbar > .gcols, .fbar > .gcols { width: 32px; height: 32px; border-radius: 8px; }
-.gtools { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }
-.gtools .grow { flex: 1; }
-.gby { display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; color: var(--text); font-size: 13px; white-space: nowrap; cursor: pointer; }
-.gby-pick { display: inline-flex; align-items: center; gap: 4px; height: 28px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--title); font-size: 13px; font-weight: 700; white-space: nowrap; }
-.gby-pick:hover { background: #1A1D2B; }
-.gby-pick .chev { width: 13px; height: 13px; }
-.gcount { color: var(--muted); font-size: 12px; white-space: nowrap; }
-/* The list bar's controls as filter-bar chips: Actions, Group by, the rows switch, Refresh and Export in one icon box. What the page creates is at the top of the page (.cmdbar, console.css). */
-.gbar { gap: 8px; }
-.gbar .gtools { gap: 8px; }
-.gbar > .small { height: 32px; padding: 0 11px; gap: 6px; border: 1px solid transparent; border-radius: 8px; background: #1A1D2B; color: var(--text); font-size: 13px; font-weight: 600; }
-.gbar > .small:hover:not(:disabled) { background: #222536; color: var(--title); }
-.gbar > .small:disabled { opacity: .4; }
-.gbar > .small[aria-expanded="true"] { border-color: var(--accent-line); }
-.gbar > .small .chev { width: 13px; height: 13px; color: currentColor; }
-.gbar .gby { position: relative; height: 32px; margin: 0; padding: 0 11px; gap: 6px; border: 1px solid transparent; border-radius: 8px; background: #1A1D2B; font-weight: 600; }
-.gbar .gby:hover { background: #222536; }
-.gbar .gby input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.gbar .gby:has(:focus-visible) { outline: 2px solid var(--accent-line); outline-offset: 1px; }
-.gbar .gby::before { content: ""; flex: none; width: 14px; height: 14px; background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat; }
-.gbar .gby:not(:has(:checked)) + .gby-pick { display: none; }
-/* On, it reads "× Group by: Department ▾": the left half turns it off, the right half picks the columns. */
-.gbar .gby:has(:checked) { padding-right: 2px; border-color: var(--row-on); border-right: 0; border-radius: 8px 0 0 8px; background: var(--row-on); color: var(--title); }
-.gbar .gby:has(:checked)::before { width: 12px; height: 12px;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
-.gbar .gby:has(:checked) span::after { content: ":"; }
-.gbar .gby:has(:checked) + .gby-pick { height: 32px; margin-left: -8px; padding: 0 10px 0 4px; border: 1px solid var(--row-on); border-left: 0; border-radius: 0 8px 8px 0;
-  background: var(--row-on); color: var(--title); }
-.gbar .gby-pick .chev { stroke: var(--accent-soft); }
-.gbar .gcount { margin-left: 4px; color: #8B90A5; font-size: 12.5px; }
-.gbar .vswitch { margin: 0; }
-/* Same chip box for the view switch in the command bar above Links and Sensors (.cmdbar, console.css) and at the end of a list's tabs (.cmd-side). */
-:is(.gbar, .cmdbar, .cmd-side) .vswitch, .gdock { display: inline-flex; flex: none; gap: 2px; padding: 2px; border: 0; border-radius: 8px; background: #1A1D2B; }
-:is(.gbar, .cmdbar, .cmd-side) .vswitch button, .gdock > button { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: #8B90A5; }
-.gdock > button { color: #B8BCCB; }
-:is(.gbar, .cmdbar, .cmd-side) .vswitch button:hover, .gdock > button:hover:not(:disabled) { background: #2C3046; color: var(--title); }
-:is(.gbar, .cmdbar, .cmd-side) .vswitch button[aria-pressed="true"] { background: #2C3046; color: var(--title); }
-:is(.gbar, .cmdbar, .cmd-side) .vswitch svg, .gdock svg { width: 15px; height: 15px; }
-.gdock > .turning { color: var(--title); }
-.gdock > .turning svg { animation: spin .8s linear infinite; } /* Refresh while it reads (R.refresh) */
-/* A button that reads as words: Load filter, Clear. Plain, not in the accent. */
-.tlink { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.tlink:hover, .tlink[aria-expanded="true"] { background: #1A1D2B; color: var(--title); }
-.tlink[hidden] { display: none; }
-.tlink svg { flex: none; width: 15px; height: 15px; }
-.tlink .chev { width: 13px; height: 13px; stroke: currentColor; }
-
-/* --- The filter bar: Load filter, Save, search, a chip per filter, Add/remove filters --- */
-.fbar { --end: 52px; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px var(--end) 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.fbar[hidden] { display: none; }
-.fbar .grow { flex: 1; }
-/* Clear and the caret keep the top corner, so chips that wrap never leave one of them alone on a row. */
-.fbar:has(> [data-fb="clear"]:not([hidden])) { --end: 112px; }
-.fbar > [data-fb="wide"] { position: absolute; top: 10px; right: 12px; }
-.fbar > [data-fb="clear"] { position: absolute; top: 10px; right: 50px; }
-.fcombo { display: flex; align-items: center; height: 32px; min-width: 320px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); }
-.fcombo:focus-within { border-color: var(--accent-line); }
-.fbar .fcombo select:not([multiple]) { height: 30px; max-width: 180px; padding: 0 24px 0 10px; border: 0; border-radius: 0; outline: 0; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A8FA8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 7px center / 12px; }
-.fbar .fcombo select + select:not([multiple]) { color: #B8BCCB; font-weight: 500; }
-.fcombo input { flex: 1; min-width: 80px; height: 30px; padding: 0 10px; border: 0; outline: 0; background: none; color: var(--title); font: inherit; font-size: 13px; }
-.fcombo input::placeholder { color: #6D7290; }
-.fcombo input[hidden] { display: none; } /* a test that needs nothing typed: is yes, never */
-.fcombo:has(input[hidden]) { min-width: 0; }
-.fchips { display: contents; }
-.fchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; max-width: 340px; padding: 0 11px; border: 1px solid transparent; border-radius: 8px; background: #1A1D2B; color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.fchip:hover { background: #222536; }
-.fchip.set { border-color: var(--row-on); background: var(--row-on); color: var(--title); }
-.fchip.set > span::after { content: ":"; }
-.fchip b { min-width: 0; color: var(--title); font-weight: 700; }
-.fchip svg { flex: none; width: 14px; height: 14px; }
-.fchip .chev { width: 13px; height: 13px; stroke: currentColor; }
-/* The bar expanded (the caret at its end): every filter side by side with values and counts, scrolling horizontally. */
-.fbar > [data-fb="wide"] svg { transition: transform .12s; }
-.fbar > [data-fb="wide"][aria-expanded="true"] svg { transform: rotate(180deg); }
-.fwide { display: flex; flex: 1 0 100%; margin: 2px calc(0px - var(--end)) -10px -12px; border-top: 1px solid var(--line); overflow-x: auto; }
-.fwide[hidden] { display: none; }
-.fw-col { flex: none; width: 250px; padding: 8px 6px; border-right: 1px solid var(--line); }
-.fw-head { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 2px 0 8px; color: #9DA1B3; font-size: 12px; font-weight: 600; }
-.fw-head .ell { flex: 1; }
-.fw-head input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--title); font: inherit; font-size: 12.5px; }
-.fw-head input::placeholder { color: #6D7290; }
-.fw-rows { max-height: 214px; overflow-y: auto; }
-
-/* --- Pop-up lists (picker.js): ticks with a find box, Clear all and a star or count; and plain menus --- */
-.gear-menu.xpick { position: fixed; inset: auto; width: 250px; max-height: min(520px, 80vh); margin: 0; overflow-y: auto; }
-.xpick-find { display: flex; align-items: center; gap: 8px; margin: 12px 14px 0; padding: 2px 0 8px; border-bottom: 2px solid var(--accent-line); color: var(--muted); }
-.xpick-find svg { flex: none; width: 15px; height: 15px; }
-.xpick-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--title); font: inherit; font-size: 13px; }
-.xpick-find input::placeholder { color: #6D7290; }
-.xpick-clear { display: block; margin: 7px 14px 2px auto; padding: 0; border: 0; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 12px; font-weight: 600; }
-.xpick-clear:hover { background: none; text-decoration: underline; }
-.xpick-rows { padding: 2px 6px 6px; }
-/* A span of time (R.picker.range): the ready-made ones as a menu, then a number of days to type and two dates. */
-.gear-menu.xpick-range { width: 300px; }
-.xpick-typed { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-.xpick-typed label { display: inline-flex; align-items: center; gap: 8px; }
-.xpick-typed input { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); color: var(--title); font: inherit; font-size: 13px; color-scheme: dark; }
-.xpick-typed input[type="number"] { width: 64px; }
-.xpick-typed input[type="date"] { width: 124px; padding: 0 4px 0 8px; }
-.xpick-typed input:focus { border-color: var(--accent-line); outline: 0; }
-.xpick-typed .small { margin-left: auto; }
-.xpick-typed:last-child { flex-wrap: wrap; }
-/* A drop-down's list (R.picker.choose): one line per item, the selected one filled with a check at the right; the "new" entry first above a divider; headings over sections. */
-.gear-menu.xpick-choose { width: max-content; max-width: min(420px, calc(100vw - 16px)); padding: 4px; border-radius: 6px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
-.xch { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--title); font: 400 14px/20px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; text-align: left; white-space: nowrap; }
-.xch > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.xch > svg { flex: none; width: 16px; height: 16px; visibility: hidden; }
-.xch:hover:not(:disabled), .xch:focus-visible, .xch:is([aria-selected="true"], [aria-checked="true"]) { outline: 0; background: color-mix(in srgb, var(--text) 9%, transparent); }
-.xch:is([aria-selected="true"], [aria-checked="true"]) > svg { visibility: visible; }
-.xch:disabled { background: none; opacity: .45; }
-.xch-add { margin-bottom: 9px; color: var(--title); }
-.xch-add > svg { order: -1; width: 14px; height: 14px; visibility: visible; }
-.xch-add::after { content: ""; position: absolute; right: -4px; bottom: -5px; left: -4px; border-bottom: 1px solid var(--line-strong); pointer-events: none; }
-.xch-head { margin: 4px 0 0; padding: 8px 8px 4px; border-top: 1px solid var(--line-strong); color: var(--muted); font: 600 11px/16.5px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: .55px; text-transform: uppercase; }
-.xch-head:first-child { margin-top: 0; padding-top: 6px; border-top: 0; }
-.xpick-row { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 8px; color: #D7DAE8; font-size: 13.5px; cursor: pointer; }
-.xpick-row:hover { background: #1A1D2B; color: #fff; }
-.xpick-row[hidden] { display: none; }
-.xpick-row input { flex: none; margin: 0; }
-.xpick-row .ell { flex: 1; min-width: 0; }
-.xpick-n { flex: none; color: #B8BCCB; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.xpick-n.zero { color: #3A3E55; }
-.xpick-star { flex: none; width: 18px; height: 18px; padding: 0; border: 0; background: none; color: #3A3E55; font-size: 14px; line-height: 18px; }
-.xpick-star:hover { background: none; color: #6D7290; }
-.xpick-star.on { color: var(--amber); }
-.xpick-none { margin: 0; padding: 12px 8px; color: var(--muted); font-size: 13px; }
-.xpick-item { display: flex; align-items: center; gap: 2px; }
-.xpick-item .am-link { flex: 1; min-width: 0; }
-.xpick-item .am-link.on { color: var(--accent-soft); font-weight: 650; }
-.xpick-item .am-link.on svg { color: var(--accent-soft); }
-.xpick-item .xpick-x { flex: none; margin: 0 4px 0 0; opacity: .7; }
-.xpick-item .xpick-x + .xpick-x { margin-left: -2px; }
-.xpick-item .xpick-x:hover { opacity: 1; }
-.gear-menu.xpick .cmd-head { padding: 8px 12px 4px; color: #5E6380; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-
-/* One of a list with a line under each name (R.picker.find): what makes a new one first, a find box once it is long, a check at the right of the one that is on. */
-.gear-menu.xpick-find-one { display: none; width: min(372px, calc(100vw - 16px)); max-height: none; padding: 6px; overflow: hidden; }
-.gear-menu.xpick-find-one:popover-open { display: block; }
-.xfind-top { margin: 0 -6px 6px; padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
-.xfind-rows { max-height: min(420px, 50vh); overflow-y: auto; }
-.xfind-row, .xfind-row:hover { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 5px 12px; border: 0; border-radius: 6px; background: none; color: var(--title); font: inherit; text-align: left; }
-.xfind-row:is(:hover, :focus-visible) { outline: 0; background: var(--win-on); }
-.xfind-row span { display: grid; flex: 1; min-width: 0; }
-.xfind-row b { font-size: 13.5px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
-.xfind-row small { color: var(--muted); font-size: 12.5px; line-height: 17px; overflow-wrap: anywhere; }
-.xfind-row svg { flex: none; width: 15px; height: 15px; color: var(--accent-soft); }
-.xfind-row.xfind-add { min-height: 38px; }
-/* Groups at the left, what is in the one chosen at the right (R.picker.sides). */
-.gear-menu.xpick-sides { display: none; width: min(640px, calc(100vw - 16px)); max-height: none; padding: 6px 6px 0; overflow: hidden; }
-.gear-menu.xpick-sides:popover-open { display: block; }
-.xsides { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); height: clamp(200px, var(--room), 470px); margin: 0 -6px; border-top: 1px solid var(--line-strong); }
-.xsides-groups { padding: 6px; overflow-y: auto; border-right: 1px solid var(--line-strong); }
-.xsides-groups .xfind-row { min-height: 40px; }
-.xsides-groups b { flex: 1; min-width: 0; }
-.xsides-groups small { flex: none; font-variant-numeric: tabular-nums; }
-.xsides-groups svg { width: 13px; height: 13px; color: var(--muted); }
-.xsides-groups .xfind-row[aria-pressed="true"] { background: var(--win-on); }
-.xsides-items { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 6px 6px 0; }
-.xsides-items .xfind-rows { flex: 1; min-height: 0; max-height: none; padding-bottom: 6px; }
-.xfind-of { margin: 0; padding: 10px 12px 4px; color: var(--muted); font-size: 12.5px; line-height: 17px; font-weight: 600; }
-.xfind-row + .xfind-of { margin-top: 6px; border-top: 1px solid var(--line-strong); }
-.xfind-box { display: flex; align-items: center; gap: 10px; height: 36px; margin: 0 0 6px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); }
-.xfind-box:focus-within { border-color: var(--accent-line); }
-.xfind-box svg { flex: none; width: 15px; height: 15px; color: var(--muted); }
-.xfind-box input, .xfind-box input:focus { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--title); font: inherit; font-size: 13.5px; }
+/* the pages under the list */
+.gpager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+.gpager[hidden], .table[hidden] + .gpager { display: none; }
+.gpager .grow { flex: 1; }
+.gp-per { display: inline-flex; align-items: center; gap: 8px; }
+.gp-per select {
+  width: auto;
+  height: 30px;
+  padding-block: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background-color: var(--field);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.gp-pages {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.gp-pages button {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gp-pages button:hover:not(:disabled, [aria-current]) { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.gp-pages button[aria-current="page"] { border-color: var(--row-on); background: var(--row-on); color: var(--title); }
+.gp-pages button:disabled { opacity: .4; cursor: default; }
+.gp-gap { padding: 0 2px; }

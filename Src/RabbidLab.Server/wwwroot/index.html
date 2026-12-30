@@ -12,6 +12,11 @@
 <link rel="stylesheet" href="Assets/console.css">
 <link rel="stylesheet" href="Assets/skeleton.css">
 <link rel="stylesheet" href="Assets/grid.css">
+<link rel="stylesheet" href="Assets/grid-columns.css">
+<link rel="stylesheet" href="Assets/row-arrive.css">
+<link rel="stylesheet" href="Assets/list-bar.css">
+<link rel="stylesheet" href="Assets/filter.css">
+<link rel="stylesheet" href="Assets/picker.css">
 <link rel="stylesheet" href="Assets/parts.css">
 <link rel="stylesheet" href="Assets/people.css">
 <link rel="stylesheet" href="Assets/new-role.css">
@@ -110,12 +115,28 @@
 <script src="Assets/scroll.js" defer></script>
 <script src="Assets/tips.js" defer></script>
 <script src="Assets/picker.js" defer></script>
+<script src="Assets/picker-choose.js" defer></script>
+<script src="Assets/picker-range.js" defer></script>
 <script src="Assets/preview.js" defer></script>
 <script src="Assets/actions.js" defer></script>
 <script src="Assets/reveal.js" defer></script>
+<script src="Assets/redraw.js" defer></script>
+<script src="Assets/grid-layout.js" defer></script>
+<script src="Assets/grid-rows.js" defer></script>
+<script src="Assets/grid-pager.js" defer></script>
+<script src="Assets/grid-tools.js" defer></script>
+<script src="Assets/grid-drag.js" defer></script>
+<script src="Assets/grid-menu.js" defer></script>
 <script src="Assets/grid.js" defer></script>
+<script src="Assets/grid-ticks.js" defer></script>
+<script src="Assets/row-arrive.js" defer></script>
 <script src="Assets/ticked.js" defer></script>
 <script src="Assets/confirm.js" defer></script>
+<script src="Assets/filter-tests.js" defer></script>
+<script src="Assets/filter-window.js" defer></script>
+<script src="Assets/filter-search.js" defer></script>
+<script src="Assets/filter-values.js" defer></script>
+<script src="Assets/filter-saved.js" defer></script>
 <script src="Assets/filter.js" defer></script>
 <script src="Assets/signwith.js" defer></script>
 <script src="Assets/people-data.js" defer></script>
@@ -380,7 +401,12 @@
 <script src="Assets/network-jobs.js" defer></script>
 <script src="Assets/network-settings.js" defer></script>
 <script src="Assets/network.js" defer></script>
+<script src="Assets/search-pages.js" defer></script>
+<script src="Assets/search-actions.js" defer></script>
+<script src="Assets/search-items.js" defer></script>
+<script src="Assets/search-preview.js" defer></script>
 <script src="Assets/search.js" defer></script>
+<script src="Assets/search-keys.js" defer></script>
 <script src="Assets/note-text.js" defer></script>
 <script src="Assets/note-editor.js" defer></script>
 <script src="Assets/notes.js" defer></script>
@@ -1239,7 +1265,7 @@
       <p class="hint problem" id="seat-set-problem" hidden></p>
     </section>
 
-    <!-- Keyboard shortcuts: your own letter after G for each page, kept for your account (search.js, UserKeys.cs). -->
+    <!-- Keyboard shortcuts: your own letter after G for each page, kept for your account (search-keys.js, UserKeys.cs). -->
     <section class="sub" data-sub="keys" data-title="Keyboard shortcuts" hidden>
       <header class="sub-head"><h2>Keyboard shortcuts</h2><p>Your own keys. They are saved for your account, so they work on any computer you sign in from. Changes are saved immediately.</p></header>
       <section class="ds-sec" data-sec="search"><h3 class="ds-h">Search</h3>
@@ -2894,7 +2920,7 @@
   <button type="button" class="small flt-add" id="flt-add"><svg><use href="#i-plus"/></svg>Add a condition</button>
   <div class="dialog-foot"><button type="button" class="linkish" id="flt-clear">Clear all</button><span class="flt-count" id="flt-count"></span><button type="button" id="flt-cancel">Cancel</button><button type="button" class="primary" id="flt-apply">Apply</button></div>
 </dialog>
-<!-- Save filter, and Rename on a saved one: its name, and what it filters (filter.js). -->
+<!-- Save filter, and Rename on a saved one: its name, and what it filters (filter-saved.js). -->
 <dialog class="dialog" id="fsave-dialog" aria-labelledby="fsave-title">
   <h2 id="fsave-title">Save filter</h2>
   <p class="dialog-lead">Saved filters appear under Load filter for this list, in this browser only.</p>
