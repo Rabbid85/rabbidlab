@@ -114,6 +114,14 @@ p a:not([class]) {
   overflow: hidden;
 }
 
+symbol:not([fill]) {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+symbol:not([fill], [stroke-width]) { stroke-width: 1.8; }
+
 .problem { color: var(--red); }
 [hidden] { display: none !important; }
 

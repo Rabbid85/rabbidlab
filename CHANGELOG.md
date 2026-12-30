@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.669 (2026-12-30)
+
+- Find a setting finds every phrase on the Settings pages. Before, a few were missed.
+- The page everything sits in is rewritten to our code rules. It looks and works as before.
+
 ## 1.1.668 (2026-12-29)
 
 - The console itself is rewritten to our code rules: the top bar, the sidebar, Settings, Devices, the side panel, toasts and the opening screen. It looks and works as before, except for the fixes below.

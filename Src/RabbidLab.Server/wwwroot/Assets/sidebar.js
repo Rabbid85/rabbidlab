@@ -34,10 +34,10 @@
     return !link.hidden && !!link.offsetParent;
   }
 
-  // the settings on the page count too, not only its name
+  // the settings on the page count too, and a sentence may go over several lines of the page
   function hasWords(link, words) {
     const page = document.querySelector(`.sub[data-sub="${link.dataset.sub}"]`);
-    return `${link.textContent} ${page.textContent}`.toLowerCase().includes(words);
+    return `${link.textContent} ${page.textContent}`.replace(/\s+/g, ' ').toLowerCase().includes(words);
   }
 
   function linksUnder(heading) {

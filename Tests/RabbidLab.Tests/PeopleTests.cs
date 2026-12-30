@@ -654,7 +654,7 @@ public sealed class PeopleTests : IDisposable
         await Connect();
         var admin = await SignedIn();
         var id = Text((await Ran(admin, Offboarding(InDays(2))))[0], "id");
-        app.Clock.Advance(TimeSpan.FromDays(1.5));
+        app.Clock.Advance(Plans.Find(id)!.Day - TimeSpan.FromHours(20) - app.Clock.GetUtcNow().UtcDateTime);
         await Tick();
         Assert.True(Plans.Find(id)!.Stages[0].Reminded);
 
