@@ -33,18 +33,18 @@
     };
   }
 
-  // what a date box wants, in local time
-  function dateValue(day) {
-    const two = (number) => String(number).padStart(2, '0');
-    return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
-  }
-
   function dateIn(input) {
     return input.value ? new Date(`${input.value}T00:00`) : null;
   }
 
   function spanHtml(spans, chosen, most) {
-    const limits = `min="${dateValue(midnight(most))}" max="${dateValue(midnight())}"`;
+    const dayBox = (attributes, label, daysBack) => R.dateBox({
+      attributes,
+      value: R.ymd(midnight(daysBack)),
+      label,
+      min: R.ymd(midnight(most)),
+      max: R.ymd(midnight()),
+    });
     const days = /^Last (\d+) days$/.exec(chosen)?.[1] || 10;
     const span = ({ label }, index) => `
       <button type="button" class="am-link${label === chosen ? ' on' : ''}" data-range="${index}">
@@ -57,8 +57,8 @@
         <button type="button" class="small" data-range-go="days">Apply</button>
       </div>
       <div class="xpick-typed">
-        <label>From<input type="date" ${limits} value="${dateValue(midnight(6))}" data-range-from aria-label="From"></label>
-        <label>to<input type="date" ${limits} value="${dateValue(midnight())}" data-range-to aria-label="To"></label>
+        <div class="xpick-day"><span>From</span>${dayBox('data-range-from', 'From', 6)}</div>
+        <div class="xpick-day"><span>To</span>${dayBox('data-range-to', 'To', 0)}</div>
         <button type="button" class="small" data-range-go="dates">Apply</button>
       </div>`;
   }

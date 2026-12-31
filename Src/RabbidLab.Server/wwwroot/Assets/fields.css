@@ -50,6 +50,7 @@
   font-size: 13.5px;
 }
 
+.fld-v .datebox { --datebox: 34px; width: 260px; max-width: 100%; }
 .fld-in:focus-visible, .fld-box:focus-visible { border-color: var(--accent-soft); outline: 0; }
 .fld-dots { color: var(--muted); letter-spacing: 2px; }
 

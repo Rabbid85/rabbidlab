@@ -16,10 +16,11 @@
     $('exp-title').textContent = expires ? 'Change account expiration' : 'Set account expiration';
     $('exp-lead').textContent = `For ${who('users', users)}.`;
     // AD keeps the midnight after it
-    $('exp-date').value = expires ? R.ymd(new Date(new Date(expires) - 1)) : '';
+    const value = expires ? R.ymd(new Date(new Date(expires) - 1)) : '';
+    $('exp-day').innerHTML = R.dateBox({ attributes: 'id="exp-date"', value, label: 'End of' });
     say('exp-problem', '');
     $('exp-dialog').showModal();
-    $('exp-date').focus();
+    $('exp-day').querySelector('button').focus();
   }
 
   function saveExpiration() {

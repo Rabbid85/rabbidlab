@@ -94,11 +94,14 @@
       </button>`;
   }
 
+  function drawDates() {
+    const box = (day, label) => R.dateBox({ attributes: `data-rp-day="${day}"`, value: picks[day], label, max: ymd(new Date()) });
+    $('rp-dates').innerHTML = `${box('from', 'From')}<span>to</span>${box('until', 'To')}`;
+  }
+
   function drawPicks() {
     R.press($('rp-range'), 'r', picks.days);
     $('rp-dates').hidden = picks.days !== 'custom';
-    $('rp-from').value = picks.from;
-    $('rp-until').value = picks.until;
 
     const people = new Set(page?.people);
     if (picks.user) {
@@ -372,19 +375,16 @@
       picks.from = ymd(weekAgo);
       picks.until = ymd(new Date());
     }
+    if (r === 'custom') {
+      drawDates();
+    }
     load();
   });
 
-  function pickDate(name, value) {
-    // empty while they're still typing it
-    if (value) {
-      picks[name] = value;
-      load();
-    }
-  }
-
-  $('rp-from').addEventListener('change', () => pickDate('from', $('rp-from').value));
-  $('rp-until').addEventListener('change', () => pickDate('until', $('rp-until').value));
+  $('rp-dates').addEventListener('change', ({ target }) => {
+    picks[target.dataset.rpDay] = target.value;
+    load();
+  });
 
   $('rp-who').addEventListener('change', () => {
     picks.user = $('rp-who').value;

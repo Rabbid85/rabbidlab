@@ -106,6 +106,7 @@
 .gear-menu.xpick-range { width: 300px; }
 .xpick-typed {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
@@ -126,10 +127,11 @@
   color-scheme: dark;
 }
 .xpick-typed input[type="number"] { width: 64px; }
-.xpick-typed input[type="date"] { width: 124px; padding: 0 4px 0 8px; }
+.xpick-day { display: flex; align-items: center; gap: 8px; }
+.xpick-day > span { width: 32px; }
+.xpick-day .datebox { --datebox: 30px; width: 144px; }
 .xpick-typed input:focus { border-color: var(--accent-line); outline: 0; }
 .xpick-typed .small { margin-left: auto; }
-.xpick-typed:last-child { flex-wrap: wrap; }
 
 /* picker.choose: the one that is on has a check, a new one is first */
 .gear-menu.xpick-choose {

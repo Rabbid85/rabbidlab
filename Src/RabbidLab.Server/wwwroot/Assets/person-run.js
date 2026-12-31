@@ -6,7 +6,7 @@
   const { days, runSteps: S } = P;
 
   const MOST_USERS = 50;
-  const DAY_LABELS = { first: 'Start date', last: 'Last day', hand: 'Run on' };
+  const DAY_LABELS = { first: 'Start date', last: 'Last day', hand: 'When' };
   const RUN_LABELS = { first: 'Create user', last: 'Offboard now', hand: 'Run' };
   // something still has to be filled in, the grey button says enough
   const UNFINISHED = ' ';
@@ -68,20 +68,35 @@
     return row(S.hasSeveral() ? 'Users' : 'User', `<span class="prun-chips">${chips.join('')}${box}</span>`);
   }
 
+  const serverNow = () => days.parse(P.run.about.now);
+  const dayChoices = () => R.runTimes.choices(P.run.kind, serverNow());
+
+  // the day and the time, for one they pick themselves
+  function pickedBoxes() {
+    const { day, date, about } = P.run;
+    if (day !== 'pick') {
+      return '';
+    }
+
+    const [today, now] = about.now.split('T');
+    const [pickedDay, pickedTime] = days.boxText(date).split('T');
+    const isOff = S.hasStarted();
+    const dayBox = R.dateBox({ attributes: 'data-prun-day', value: pickedDay, label: 'Date', min: today, today, isOff });
+    const over = pickedDay === today ? now : '';
+    return dayBox + R.timeBox({ attributes: 'data-prun-time', value: pickedTime, label: 'Time', over, isOff });
+  }
+
   function dayRow() {
     const { kind, day, about } = P.run;
-    const now = days.parse(about.now);
-    const list = days.choices(kind, now).map(({ key, label }) => [key, label]);
-    const isFixed = S.hasStarted();
+    const list = dayChoices().map(({ key, label }) => [key, label]);
     const label = DAY_LABELS[kind];
     const control = `
       <span class="prun-when">
-        <select data-prun-quick aria-label="${label}"${isFixed ? ' disabled' : ''}>${S.choices(list, day)}</select>
-        <input type="datetime-local" data-prun-at aria-label="Date and time" value="${days.boxText(S.startDate())}"
-          min="${about.now}"${day === 'now' || isFixed ? ' disabled' : ''}>
+        <select data-prun-quick aria-label="${label}"${S.hasStarted() ? ' disabled' : ''}>${S.choices(list, day)}</select>
+        <span data-prun="picked">${pickedBoxes()}</span>
       </span>`;
     return `${row(label, control)}
-      <p class="prun-zone">${esc(`Server time, ${about.zone}`)}</p>`;
+      <p class="prun-zone" data-prun="zone"${day === 'now' ? ' hidden' : ''}>${esc(`Server time, ${about.zone}`)}</p>`;
   }
 
   function fieldControl(field, index) {
@@ -105,7 +120,10 @@
         ? `<span class="prun-chips">${P.chip(S.userName(value), `data-prun-unask="${esc(label)}"`)}</span>`
         : R.findadd.box(`data-prun-user-of="${esc(label)}"`, 'Find a user by name');
     }
-    return `<input ${attributes} type="${kind === 'date' ? 'date' : 'text'}" value="${esc(value)}" maxlength="400" autocomplete="off">`;
+    if (kind === 'date') {
+      return R.dateBox({ attributes, value, label, today: P.run.about.now.slice(0, 10), canClear: !field.required });
+    }
+    return `<input ${attributes} value="${esc(value)}" maxlength="400" autocomplete="off">`;
   }
 
   function fieldRow(field, index) {
@@ -115,8 +133,8 @@
   // --- why it can't run yet ---
   // the day can be long gone when an old one is edited, that's fine as long as it stays the same
   function isTooLate() {
-    const { date, plan, about } = P.run;
-    if (S.hasStarted() || S.runsNow() || date > days.parse(about.now)) {
+    const { date, plan } = P.run;
+    if (S.hasStarted() || S.runsNow() || date > serverNow()) {
       return false;
     }
     return !plan || days.boxText(date) !== plan.dayLocal;
@@ -472,30 +490,34 @@
     drawSteps();
   }
 
-  const dayChoices = () => days.choices(P.run.kind, days.parse(P.run.about.now));
-
-  function pickDay(key) {
-    const { run } = P;
-    const tomorrow = days.plusDays(days.parse(run.about.now), 1);
-    run.day = key;
-    run.date = dayChoices().find((choice) => choice.key === key).date || run.date || tomorrow;
-
-    const box = body.querySelector('[data-prun-at]');
-    box.disabled = key === 'now';
-    box.value = days.boxText(S.startDate());
+  function drawDay() {
+    body.querySelector('[data-prun="picked"]').innerHTML = pickedBoxes();
+    body.querySelector('[data-prun="zone"]').hidden = P.run.day === 'now';
     drawSteps();
   }
 
-  function typeDate(text) {
-    // half typed
-    if (!text) {
-      return;
+  function pickDay(key) {
+    const { run } = P;
+    const choices = dayChoices();
+    run.day = key;
+    if (key === 'pick') {
+      run.date = R.runTimes.halfHour(run.date || choices.find(({ date }) => date).date);
+    } else {
+      run.date = choices.find((choice) => choice.key === key).date;
     }
-    const known = dayChoices().find(({ date }) => date && days.boxText(date) === text);
-    P.run.date = days.parse(text);
-    P.run.day = known ? known.key : 'pick';
-    body.querySelector('[data-prun-quick]').value = P.run.day;
-    drawSteps();
+    drawDay();
+    if (key === 'pick') {
+      // the list has to be closed first, or it takes the calendar with it
+      setTimeout(() => R.openDate(body.querySelector('[data-prun-day]')), 60);
+    }
+  }
+
+  function changeDay() {
+    const picked = days.parse(`${body.querySelector('[data-prun-day]').value}T${body.querySelector('[data-prun-time]').value}`);
+    const now = serverNow();
+    // today, and that time is over
+    P.run.date = picked > now ? picked : R.runTimes.halfHour(new Date(now.getTime() + 60000));
+    drawDay();
   }
 
   function pickSource(value) {
@@ -539,7 +561,11 @@
     'select[data-prun-ask]': ({ value, dataset }) => answer(dataset.prunAsk, value),
     '[data-prun-days]': ({ value, dataset }) => changeDays(Number(dataset.prunDays), Number(value)),
     '[data-prun-quick]': ({ value }) => pickDay(value),
-    '[data-prun-at]': ({ value }) => typeDate(value),
+    '[data-prun-day]': () => {
+      changeDay();
+      body.querySelector('[data-date-open]').focus();
+    },
+    '[data-prun-time]': changeDay,
     '[data-prun-what]': ({ value }) => pickSource(value),
   };
 

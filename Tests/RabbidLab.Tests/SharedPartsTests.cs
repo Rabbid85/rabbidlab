@@ -188,4 +188,14 @@ public sealed class SharedPartsTests
 
         Assert.DoesNotContain(Files("*.css"), file => dotted.IsMatch(File.ReadAllText(file)));
     }
+
+    // date-box.js has both, chrome's own are white and look like no other box
+    [Fact]
+    public void Dates_and_times_are_never_the_browsers_own_boxes()
+    {
+        var own = new Regex(@"type=""(date|time|datetime-local|month|week)""");
+        var pages = Directory.GetFiles(Repo.Web, "*.html");
+
+        Assert.DoesNotContain(Files("*.js").Concat(pages), file => own.IsMatch(File.ReadAllText(file)));
+    }
 }

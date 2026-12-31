@@ -191,7 +191,9 @@ button.pj-tok:hover { background: color-mix(in srgb, var(--accent) 34%, transpar
 }
 .prun-body .fadd { flex: 1 1 240px; }
 .prun-names { color: var(--title); line-height: 18px; }
-.prun-when { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 8px; }
+.prun-when { display: grid; gap: 8px; }
+.prun-when:has(.datebox) { grid-template-columns: minmax(0, 1fr) 150px 116px; }
+[data-prun="picked"] { display: contents; }
 .prun-zone { margin: -4px 0 0 162px; color: var(--muted); font-size: 12px; }
 [data-prun="steps"] { display: grid; gap: 14px; }
 .prun-stage { padding-top: 14px; border-top: 1px solid var(--line); }
@@ -289,7 +291,7 @@ button.pj-tok:hover { background: color-mix(in srgb, var(--accent) 34%, transpar
 
 @media (max-width: 720px) {
   .prun-row,
-  .prun-when,
+  .prun-when:has(.datebox),
   .prun-stage > header,
   .prun-step:has(> :is(select, input, .ou-row)),
   .prun-groups {

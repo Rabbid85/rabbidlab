@@ -30,6 +30,12 @@
     return `${date.getFullYear()}-${month}-${dayOfMonth}`;
   }
 
+  function plusDays(date, days) {
+    const later = new Date(date);
+    later.setDate(later.getDate() + days);
+    return later;
+  }
+
   function midnight(date) {
     return new Date(date).setHours(0, 0, 0, 0);
   }
@@ -132,6 +138,7 @@
     stamp,
     when,
     ymd,
+    plusDays,
     daysFromToday,
     shortDate,
     dayWord,

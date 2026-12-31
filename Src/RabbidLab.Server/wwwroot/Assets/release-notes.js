@@ -1,5 +1,8 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.678', [
+    'New user, Offboard and running a job on a user: choose Now, a time that fits such as Monday at 8:00 AM, or pick a date and time. Install software and Reimage computers have the same list.',
+    'Dates open a calendar that looks like the rest of the app, and times are a list of half hours. It is the same box everywhere: jobs, roles, account expiration, the Activity report and date fields on devices.']],
   ['1.1.677', [
     'The client no longer climbs to over 1 GB of memory on computers that have been on for days.',
     'Watched programs are seen about a second after they start. On those computers Windows announced them late, so they were also blocked late. The client has a new version for this, 1.1.677.']],
@@ -2647,6 +2650,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.678': ['2026-12-31', 'update', 'Pick a time that fits, or a date from a calendar', 'date-box.jpg'],
   '1.1.677': ['2026-12-31', 'fix', 'The client uses far less memory and sees programs start sooner'],
   '1.1.676': ['2026-12-30', 'fix', 'The client guard has its own name in Task Manager'],
   '1.1.675': ['2026-12-30', 'feature', 'Activity: everything that happens in one list', 'activity-675.jpg'],

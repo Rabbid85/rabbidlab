@@ -158,10 +158,10 @@
     const choices = dateChoices();
     const { date = '' } = step.values;
     const box = `
-      <label class="so-o">
+      <div class="so-o">
         <span>Date</span>
-        <input type="date" data-pj-v="${index}.date" value="${esc(date.startsWith('{') ? '' : date)}">
-      </label>`;
+        ${R.dateBox({ attributes: `data-pj-v="${index}.date"`, value: date.startsWith('{') ? '' : date, label: 'Date' })}
+      </div>`;
     return {
       right: choicePicker(step, index, 'date', choices, 'Date'),
       under: isOther(step, 'date', choices) ? box : '',

@@ -84,8 +84,7 @@
   }
 
   function dateBox(name, job, label) {
-    const today = R.ymd(new Date());
-    return `<input type="date" data-jb-f="${name}" value="${esc(job[name])}" min="${today}" aria-label="${label}">`;
+    return R.dateBox({ attributes: `data-jb-f="${name}"`, value: job[name], label, min: R.ymd(new Date()) });
   }
 
   const word = (text) => `<span>${text}</span>`;
@@ -120,11 +119,16 @@
     return boxes;
   }
 
+  const timeOf = (date) => date.toTimeString().slice(0, 5);
+
   function timeBox(job) {
     if (job.when !== 'once' && !DAILY.includes(job.when)) {
       return [];
     }
-    return [word('at'), `<input type="time" data-jb-f="at" value="${esc(job.at)}" aria-label="Time">`];
+    const now = new Date();
+    const isToday = job.when === 'once' && job.date === R.ymd(now);
+    const over = isToday ? timeOf(now) : '';
+    return [word('at'), R.timeBox({ attributes: 'data-jb-f="at"', value: job.at, label: 'Time', over })];
   }
 
   function shortTime(date) {
@@ -152,10 +156,29 @@
     return `<span>Next runs</span>${times.map((date) => `<b>${esc(shortTime(date))}</b>`).join('')}`;
   }
 
+  // --- once: now, at a time that fits, or one they pick ---
+  function startBoxes(job) {
+    const choices = R.runTimes.choices('hand').map(({ key, label }) => [key, label]);
+    const isListed = choices.some(([key]) => key === job.start);
+    const start = job.when === 'now' ? 'now' : (isListed && job.start) || 'pick';
+    const list = J.dropdown('start', choices, start, 'Schedule');
+    return start === 'pick' ? [list, ...dayBoxes(job), ...timeBox(job)] : [list];
+  }
+
+  // start is only for the list, the server gets the date and the time
+  function changeStart(job, start) {
+    job.start = start;
+    job.when = start === 'now' ? 'now' : 'once';
+    const { date } = R.runTimes.choices('hand').find(({ key }) => key === start);
+    if (date) {
+      job.date = R.ymd(date);
+      job.at = timeOf(date);
+    }
+  }
+
   function schedulePart(job, form) {
-    const choices = J.CHOICES.when.filter(([when]) => !form.onlyOnce || ['now', 'once'].includes(when));
-    const boxes = [
-      dropdown('when', job, 'Schedule', choices),
+    const boxes = form.onlyOnce ? startBoxes(job) : [
+      dropdown('when', job, 'Schedule'),
       ...dayBoxes(job),
       ...timeBox(job),
       ...endBoxes(job),
@@ -167,6 +190,7 @@
 
   Object.assign(J, {
     schedulePart,
+    changeStart,
     hasTime: (job) => job.when === 'once' || DAILY.includes(job.when),
   });
 })();

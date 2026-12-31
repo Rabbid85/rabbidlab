@@ -462,8 +462,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
   gap: 8px;
 }
 .jb-sentence > span { color: var(--muted); font-size: 13px; }
-.jb-sentence input[type="time"] { width: 124px; color-scheme: dark; }
-.jb-sentence input[type="date"] { width: 152px; color-scheme: dark; }
+.jb-sentence .datebox { width: 152px; }
 .jb-sentence .jb-times { width: 84px; }
 .jb-next {
   display: flex;

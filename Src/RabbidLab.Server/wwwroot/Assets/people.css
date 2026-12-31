@@ -137,7 +137,7 @@
 }
 
 .pp-input:focus { outline: none; border-color: var(--accent-line); }
-.pp-date { width: 190px; color-scheme: dark; }
+#gv-ends .datebox { --datebox: 36px; width: 190px; }
 .pp-ourow select { height: 36px; }
 .pp-ourow button { height: 36px; }
 .pp-ous { display: flex; flex-wrap: wrap; gap: 6px; }

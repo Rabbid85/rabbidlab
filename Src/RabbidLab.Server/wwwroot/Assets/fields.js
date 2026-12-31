@@ -61,9 +61,8 @@
 
   function boxHtml(field, value) {
     const isSecret = field.kind === 'secret';
-    const type = { date: 'date', link: 'url' }[field.kind] || 'text';
     return `
-      <input class="fld-in" data-fld-in="${esc(field.id)}" type="${type}" aria-label="${esc(field.name)}"
+      <input class="fld-in" data-fld-in="${esc(field.id)}" type="${field.kind === 'link' ? 'url' : 'text'}" aria-label="${esc(field.name)}"
         ${field.kind === 'number' ? 'inputmode="decimal"' : ''}
         ${isSecret ? 'placeholder="Type the new value"' : ''}
         value="${isSecret ? '' : esc(value)}"
@@ -128,6 +127,9 @@
     }
     if (field.kind === 'list' || field.kind === 'yesno') {
       return listHtml(field, value);
+    }
+    if (field.kind === 'date') {
+      return R.dateBox({ attributes: `data-fld-set="${esc(field.id)}"`, value, label: field.name, canClear: true });
     }
     return plainHtml(field, value) + iconButton('edit', 'edit', 'Change', field);
   }

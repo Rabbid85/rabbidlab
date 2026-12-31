@@ -354,7 +354,7 @@
       return 'Now';
     }
     const date = startDate();
-    return date ? days.dayAndTime(days.plusDays(date, stage.days)) : '';
+    return date ? R.runTimes.dayAndTime(R.plusDays(date, stage.days)) : '';
   }
 
   // never before the job above it

@@ -49,6 +49,7 @@
 <link rel="stylesheet" href="Assets/list-bar.css">
 <link rel="stylesheet" href="Assets/filter.css">
 <link rel="stylesheet" href="Assets/picker.css">
+<link rel="stylesheet" href="Assets/date-box.css">
 <link rel="stylesheet" href="Assets/parts.css">
 <link rel="stylesheet" href="Assets/people.css">
 <link rel="stylesheet" href="Assets/new-role.css">
@@ -174,6 +175,8 @@
 <script src="Assets/tips.js" defer></script>
 <script src="Assets/picker.js" defer></script>
 <script src="Assets/picker-choose.js" defer></script>
+<script src="Assets/date-box.js" defer></script>
+<script src="Assets/run-times.js" defer></script>
 <script src="Assets/picker-range.js" defer></script>
 <script src="Assets/preview.js" defer></script>
 <script src="Assets/actions.js" defer></script>
@@ -4703,11 +4706,7 @@
         <button type="button" data-r="0">All</button>
         <button type="button" data-r="custom">Custom</button>
       </div>
-      <span class="rp-dates" id="rp-dates" hidden>
-        <input type="date" id="rp-from" aria-label="From">
-        <span>to</span>
-        <input type="date" id="rp-until" aria-label="To">
-      </span>
+      <span class="rp-dates" id="rp-dates" hidden></span>
       <span class="rp-pair">
         <span class="rp-l">User</span>
         <select id="rp-who" aria-label="User">
@@ -6290,8 +6289,8 @@
   <h2 id="exp-title">Set account expiration</h2>
   <p class="dialog-lead" id="exp-lead"></p>
   <div class="form sd-form">
-    <label for="exp-date">End of</label>
-    <input type="date" id="exp-date">
+    <span class="form-label">End of</span>
+    <div id="exp-day"></div>
     <small class="hint">The account expires at the end of this day.</small>
   </div>
   <p class="hint problem" id="exp-problem" hidden></p>

@@ -670,6 +670,9 @@
       case 'alert':
         job.alert = value === 'yes';
         break;
+      case 'start':
+        J.changeStart(job, value);
+        break;
       case 'retry':
       case 'day':
         job[field] = Number(value);
@@ -683,6 +686,10 @@
       drawSide();
     } else {
       drawParts();
+    }
+    if (field === 'start' && value === 'pick') {
+      // the list has to be closed first, or it takes the calendar with it
+      setTimeout(() => R.openDate(J.page.el.querySelector('[data-jb-f="date"]')), 60);
     }
   }
 

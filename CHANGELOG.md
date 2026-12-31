@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.678 (2026-12-31)
+
+- New user, Offboard and running a job on a user: choose Now, a time that fits such as Monday at 8:00 AM, or pick a date and time. Install software and Reimage computers have the same list.
+- Dates open a calendar that looks like the rest of the app, and times are a list of half hours. It is the same box everywhere: jobs, roles, account expiration, the Activity report and date fields on devices.
+
 ## 1.1.677 (2026-12-31)
 
 - The client no longer climbs to over 1 GB of memory on computers that have been on for days.

@@ -1,19 +1,16 @@
 // Roles and people: Give a role, and Edit on an assignment. The window asks who, which role, where in the domain and until when
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, count, day, sameText, initials, people } = R;
+  const { $, esc, svg, say, count, day, sameText, initials, people, ymd, plusDays } = R;
   const { whoName, hasDirectoryTasks, placePath } = people;
 
-  const DAY = 86400000;
   const dialog = $('give-dialog');
 
   // editing is the assignment being changed, nothing when it's a new one
   let form = null;
   let ous = { list: [] };
 
-  const twoDigits = (number) => String(number).padStart(2, '0');
-  const isoDay = (date) => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
-  const inDays = (days) => new Date(Date.now() + days * DAY);
+  const inDays = (days) => plusDays(new Date(), days);
   const roleOf = () => people.role(form.role);
   const pathOf = (dn) => placePath(dn, ous.list);
 
@@ -35,7 +32,7 @@
   // --- opening ---
   // who is a row of the lists or what the search found
   function open({ who = null, role = '' } = {}) {
-    form = { editing: null, who, role, places: 'all', ous: [], ends: 'never', date: isoDay(inDays(30)) };
+    form = { editing: null, who, role, places: 'all', ous: [], ends: 'never', date: ymd(inDays(30)) };
     show('Give a role', 'Choose who gets the role, which role, where in Active Directory it works, and when it ends.', 'Give role');
     if (!who) {
       $('gv-find').focus();
@@ -51,7 +48,7 @@
       places: member.scope.length ? 'ous' : 'all',
       ous: member.scope.map((place) => place.dn),
       ends: member.ends ? 'date' : 'never',
-      date: isoDay(member.ends && !people.isEnded(member) ? new Date(member.ends) : inDays(30)),
+      date: ymd(member.ends && !people.isEnded(member) ? new Date(member.ends) : inDays(30)),
     };
     show('Change the assignment', `${whoName(row)} has ${row.role.name}. Change where it works, when it ends and why.`, 'Save', member.reason);
   }
@@ -160,7 +157,13 @@
 
   function endsHtml() {
     const isDated = form.ends === 'date';
-    const box = `<input type="date" class="pp-input pp-date" id="gv-date" value="${form.date}" min="${isoDay(new Date())}" max="${isoDay(inDays(5 * 365))}" aria-label="Ends on">`;
+    const box = R.dateBox({
+      attributes: 'id="gv-date"',
+      value: form.date,
+      label: 'Ends on',
+      min: ymd(new Date()),
+      max: ymd(inDays(5 * 365)),
+    });
     const ends = isDated
       ? 'The assignment stops working at the end of that day. It is recorded in Activity.'
       : 'The assignment stays until someone removes it.';
