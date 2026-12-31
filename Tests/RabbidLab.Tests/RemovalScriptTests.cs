@@ -9,6 +9,7 @@ public sealed class RemovalScriptTests
     [InlineData("Folder.cs", "Rabbid Lab Client")]
     [InlineData("PreviousClient.cs", "Previous")]
     [InlineData("GuardService.cs", "RabbidLabClientGuard")]
+    [InlineData("GuardService.cs", "RabbidLab-Client-Guard")]
     [InlineData("NetworkFilter.cs", "b0b2a6f4-52c1-4d0e-9c7e-5a1f3c8d7e11")]
     public void The_removal_script_uses_the_names_of_the_client(string file, string name)
     {

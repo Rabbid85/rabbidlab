@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.676 (2026-12-30)
+
+- Task Manager shows the client and its guard by their own names, Rabbid Lab Client and Rabbid Lab Client Guard. Both had the same name before. The client has a new version for this, 1.1.676.
+- Deploy the client: the GPO also lets the guard past Defender attack surface reduction rules. If you deploy with Group Policy, select Deploy again. The Intune path is now two paths.
+
 ## 1.1.675 (2026-12-30)
 
 - New page: Activity, under Overview. Jobs, sign-ins, changes, sensors and computers are in one list that you can filter and group by user, type, target or status. It replaces the Queue and the Activity log in Settings. Old links open it.

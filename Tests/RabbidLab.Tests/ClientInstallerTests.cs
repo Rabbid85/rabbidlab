@@ -2,8 +2,8 @@ using System.Xml.Linq;
 
 namespace RabbidLab.Tests;
 
-/// <summary>nothing the client blocked may stay blocked once it's uninstalled, read from its installer and its source</summary>
-public sealed class ClientUninstallTests
+/// <summary>what the client's installer puts on a computer and takes off again, read from Package.wxs and the source</summary>
+public sealed class ClientInstallerTests
 {
     private static readonly string Client = Path.Combine(ReleaseKeyTests.Root(), "Src", "Client");
 
@@ -32,6 +32,35 @@ public sealed class ClientUninstallTests
         Assert.Equal("ForgetInDefender", unblock.Attribute("Before")?.Value);
         Assert.Equal("RemoveFiles", Named("Custom", "Action", "ForgetInDefender").Attribute("Before")?.Value);
         Assert.Equal("REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE", unblock.Attribute("Condition")?.Value);
+    }
+
+    [Fact]
+    public void The_guard_service_runs_its_own_file_so_Task_Manager_shows_its_name()
+    {
+        // Windows Installer runs a service from its component's KeyPath
+        var guard = Named("Component", "Id", "Guard");
+        var exe = Assert.Single(guard.Elements(), item => item.Attribute("KeyPath")?.Value == "yes");
+        var service = Assert.Single(guard.Elements(), item => item.Name.LocalName == "ServiceInstall");
+        Assert.EndsWith(@"\RabbidLab-Client-Guard.exe", exe.Attribute("Source")?.Value);
+        Assert.Equal("RabbidLabClientGuard", service.Attribute("Name")?.Value);
+        Assert.Same(guard, Named("ServiceControl", "Name", "RabbidLabClientGuard").Parent);
+        Named("ComponentRef", "Id", "Guard");
+
+        var project = XDocument.Load(Path.Combine(Client, "RabbidLab.Client", "RabbidLab.Client.csproj"));
+        var named = Assert.Single(project.Descendants("PropertyGroup"), group => group.Attribute("Condition") is not null);
+        Assert.Equal("'$(Guard)' == 'true'", named.Attribute("Condition")?.Value);
+        Assert.Equal("RabbidLab-Client-Guard", named.Element("AssemblyName")?.Value);
+        Assert.Equal(service.Attribute("DisplayName")?.Value, named.Element("AssemblyTitle")?.Value);
+        Assert.Contains("Program = \"RabbidLab-Client-Guard.exe\"", Source("GuardService.cs"));
+    }
+
+    [Fact]
+    public void Defender_lets_both_files_in_and_forgets_both()
+    {
+        foreach (var name in new[] { "AllowInDefender", "ForgetInDefender" })
+        {
+            Assert.Contains("'[#ClientExe]', '[#GuardExe]'", Named("CustomAction", "Id", name).Attribute("ExeCommand")?.Value);
+        }
     }
 
     [Fact]

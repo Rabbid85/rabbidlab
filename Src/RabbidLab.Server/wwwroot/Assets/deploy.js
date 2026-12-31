@@ -353,8 +353,8 @@
         ${card({
           icon: 'shield',
           title: 'Using Intune for Defender?',
-          text: 'Add this path to your attack surface reduction policy, under Attack Surface Reduction Only Exclusions.',
-          body: copyBox(deployment.clientPath),
+          text: 'Add both paths to your attack surface reduction policy, under Attack Surface Reduction Only Exclusions.',
+          body: deployment.clientPaths.map(copyBox).join(''),
         })}
       </div>`;
 
@@ -422,7 +422,7 @@
   });
 
   // --- Devices ---
-  D.lists.deploy = ['Deploy the client', 'download', 'Install the client on all computers with one GPO, plus the Intune exclusion.'];
+  D.lists.deploy = ['Deploy the client', 'download', 'Install the client on all computers with one GPO, plus the Intune exclusions.'];
   D.more.deploy = {
     table: 'dv-deploy',
     rows: () => [],

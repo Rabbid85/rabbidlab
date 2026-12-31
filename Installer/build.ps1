@@ -43,7 +43,6 @@ else {
 $testBuild = if ($Release) { '-p:TestBuild=false' } else { '-p:TestBuild=true' }
 $publish = Join-Path $artifacts "publish$suffix"
 $clientOut = Join-Path $artifacts "client$suffix"
-$clientExe = Join-Path $clientOut 'RabbidLab-Client.exe'
 $clientMsi = Join-Path $clientOut 'msi\RabbidLab-Client.msi'
 
 if (-not $Preview) {
@@ -102,21 +101,31 @@ function Publish-Console {
 
 function Build-Client {
     Clear-Folder $clientOut
-    Invoke-Dotnet 'Building the client failed.' @(
+    $build = @(
         'build', (Join-Path $client 'RabbidLab.Client\RabbidLab.Client.csproj'), '--no-incremental', '-c', 'Release',
-        "-p:Version=$clientVersion", '-o', $clientOut
+        "-p:Version=$clientVersion"
     )
+    Invoke-Dotnet 'Building the client failed.' ($build + '-o', $clientOut)
+
+    # in a folder of its own, a second build into the same one deletes the first exe
+    $guardOut = Join-Path $clientOut 'guard'
+    Invoke-Dotnet 'Building the client guard failed.' ($build + '-p:Guard=true', '-o', $guardOut)
+    Move-Item (Join-Path $guardOut 'RabbidLab-Client-Guard.exe*') $clientOut
+    Remove-Leftover $guardOut
 }
 
 # an MSI with an old exe in it removes the client when it updates
 function Assert-ClientExe {
-    if (-not (Test-Path $clientExe)) {
-        throw "No client to put in the MSI: build.ps1 -Stage Client first ($clientOut is missing)."
-    }
+    foreach ($program in 'RabbidLab-Client.exe', 'RabbidLab-Client-Guard.exe') {
+        $exe = Join-Path $clientOut $program
+        if (-not (Test-Path $exe)) {
+            throw "No $program to put in the MSI: build.ps1 -Stage Client first."
+        }
 
-    $made = [Diagnostics.FileVersionInfo]::GetVersionInfo($clientExe).FileVersion
-    if ($made -ne "$clientVersion.0") {
-        throw "The client's file version is $made, not $clientVersion.0: it would not replace an older client. Nothing was published."
+        $made = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion
+        if ($made -ne "$clientVersion.0") {
+            throw "The file version of $program is $made, not $clientVersion.0: it would not replace an older one. Nothing was published."
+        }
     }
 }
 
@@ -134,23 +143,32 @@ function Assert-ClientMsi {
     # in a process of its own, or this one keeps the file open and it can't be deleted later
     $reader = Join-Path $PSScriptRoot 'read-msi.ps1'
     $msi = powershell.exe -NoProfile -ExecutionPolicy Bypass -File $reader $clientMsi | ConvertFrom-Json
-    if ($msi.Exe -ne "$clientVersion.0" -or $msi.Product -ne $clientVersion) {
-        throw "The client MSI holds RabbidLab-Client.exe $($msi.Exe) as product $($msi.Product), not ${clientVersion}: " +
-            'it would not replace an older client. Nothing was published.'
+    if ($msi.Exe -ne "$clientVersion.0" -or $msi.GuardExe -ne "$clientVersion.0" -or $msi.Product -ne $clientVersion) {
+        throw "The client MSI holds RabbidLab-Client.exe $($msi.Exe) and RabbidLab-Client-Guard.exe $($msi.GuardExe) " +
+            "as product $($msi.Product), not ${clientVersion}: it would not replace an older client. Nothing was published."
     }
 
     # the old client goes last (Package.wxs). With another id here, removing it deletes the service the new one just installed
-    $program = '{F40E4F28-4A72-5B70-91B4-2ECCE0A41EC2}'
-    if ($msi.Program -ne $program) {
-        throw "The client MSI's Program component is $($msi.Program), not ${program}: " +
-            'an update would remove the client it had just installed. Nothing was published.'
+    $components = @{
+        Program = '{F40E4F28-4A72-5B70-91B4-2ECCE0A41EC2}'
+        Guard = '{5296EBD5-0AA9-5706-8F38-59E9A173C5AC}'
+    }
+    foreach ($name in $components.Keys) {
+        if ($msi.$name -ne $components.$name) {
+            throw "The client MSI's $name component is $($msi.$name), not $($components.$name): " +
+                'an update would remove the client it had just installed. Nothing was published.'
+        }
+    }
+    if ($msi.GuardService -ne 'Guard') {
+        throw "The guard service is in the client MSI's $($msi.GuardService) component, not Guard: " +
+            'it would run RabbidLab-Client.exe. Nothing was published.'
     }
     if ($msi.Execute -le 0 -or $msi.RemoveOld -le $msi.Execute -or $msi.Finalize -le $msi.RemoveOld) {
         throw "The client MSI removes the old client at $($msi.RemoveOld), not between InstallExecute ($($msi.Execute)) " +
             "and InstallFinalize ($($msi.Finalize)): a failed update would leave no client. Nothing was published."
     }
 
-    "Client MSI: RabbidLab-Client.exe $($msi.Exe), product $($msi.Product), old client removed last"
+    "Client MSI: RabbidLab-Client.exe and RabbidLab-Client-Guard.exe $($msi.Exe), product $($msi.Product), old client removed last"
 }
 
 # the console hands these out, and they're on the release page too

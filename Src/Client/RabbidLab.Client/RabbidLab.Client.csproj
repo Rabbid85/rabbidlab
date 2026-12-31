@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The Rabbid Lab client: one RabbidLab-Client.exe that runs as the RabbidLabClient service (joins the server, checks in
-    every five minutes, updates itself) and as the tray icon for whoever is signed in to Windows. .NET Framework 4.6.2
+    The Rabbid Lab client: RabbidLab-Client.exe runs as the RabbidLabClient service (joins the server, checks in every
+    five minutes, updates itself) and as the tray icon for whoever is signed in to Windows. .NET Framework 4.6.2
     because Windows Server 2016 ships with it and every later Windows has it or newer, so the MSI (Src\Client\Installer)
     installs nothing else. (It was 4.7.2 until 1.1.444, and the service would not start on Server 2016: the install
     failed with error 1920.) Compat.cs has the tuples 4.6.2 lacks.
@@ -26,6 +26,12 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- the same program for the RabbidLabClientGuard service. Task Manager names a program by its file, so it has its own -->
+  <PropertyGroup Condition="'$(Guard)' == 'true'">
+    <AssemblyName>RabbidLab-Client-Guard</AssemblyName>
+    <AssemblyTitle>Rabbid Lab Client Guard</AssemblyTitle>
   </PropertyGroup>
 
   <ItemGroup>

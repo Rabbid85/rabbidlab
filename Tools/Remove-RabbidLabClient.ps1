@@ -431,7 +431,7 @@ public static class RabbidLabFile
         }
 
         # the tray icons have the exe open too
-        Get-Process RabbidLab-Client -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process RabbidLab-Client, RabbidLab-Client-Guard -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
 
     # the MSI looks for RemovalAllowed, the rest is what could lock it again

@@ -8,6 +8,7 @@ namespace RabbidLab.Client;
 internal sealed class GuardService : ServiceBase
 {
     public const string Name = "RabbidLabClientGuard";
+    public const string Program = "RabbidLab-Client-Guard.exe";
 
     private readonly CancellationTokenSource stop = new();
 

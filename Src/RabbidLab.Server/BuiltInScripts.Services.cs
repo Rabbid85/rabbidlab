@@ -114,7 +114,7 @@ public static partial class BuiltInScripts
             Options = [Typed("program", "Program", "Teams.exe", @"^[^\\/:*?""<>|]+$")],
             Body = """
                 $name = $program -replace '\.exe$'
-                $keep = 'System', 'Idle', 'Registry', 'Memory Compression', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'svchost', 'dwm', 'fontdrvhost', 'RabbidLab-Client'
+                $keep = 'System', 'Idle', 'Registry', 'Memory Compression', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'svchost', 'dwm', 'fontdrvhost', 'RabbidLab-Client', 'RabbidLab-Client-Guard'
                 if ($keep -contains $name) { "$program is part of Windows or the client, so it was not ended."; exit 1 }
                 $open = @(Get-Process | Where-Object { $_.ProcessName -eq $name -and $_.Id -ne $PID })
                 if (-not $open) { "$program is not running."; exit 0 }

@@ -456,6 +456,8 @@ public sealed class GroupPolicyTests : AppTests
         Assert.Contains(@"runAs=""NT AUTHORITY\System""", task);
         Assert.Contains("ASROnlyExclusions", reg);
         Assert.Contains(DirectoryTools.ClientExe, reg);
+        Assert.Contains(DirectoryTools.GuardExe, reg);
+        Assert.Equal([DirectoryTools.ClientExe, DirectoryTools.GuardExe], deployed.ClientPaths);
         Assert.Contains(
             "[{00000000-0000-0000-0000-000000000000}{BEE07A6A-EC9F-4659-B8C9-0B1937907C83}{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}]",
             (string) ad.Mods.Last(m => m.Dn == dn && m.Mod.Attribute == "gPCMachineExtensionNames").Mod.Values[0]);

@@ -8,7 +8,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Rabbid Lab Client" Manufacturer="Rabbid" Version="$(Version)" UpgradeCode="C344F3AC-01E7-4D01-AB7E-C0BB0DF38689" Scope="perMachine" Compressed="yes">
     <!-- The same version built again replaces the one installed. The old client is removed last, so a failed update
-         rolls back to it. Safe only while the Program component keeps its id: build.ps1 checks both. -->
+         rolls back to it. Safe only while the Program and Guard components keep their ids: build.ps1 checks all three. -->
     <MajorUpgrade Schedule="afterInstallExecute" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of the Rabbid Lab client is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="rabbidlab.ico" SourceFile="$(Icon)" />
@@ -47,18 +47,23 @@
           <ServiceInstall Name="RabbidLabClient" DisplayName="Rabbid Lab Client" Description="Connects this computer to the Rabbid Lab server for management."
                           Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Arguments="--service" Vital="yes" />
           <ServiceControl Id="ClientService" Name="RabbidLabClient" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
-          <!-- The second service: the same program, which keeps the first there and running and is kept by it (Keeper.cs in
-               the client). The client works without it, so the install does not fail over it (not Vital), and does not
-               wait for it to start. Both are stopped for an update and removed by an uninstall. -->
-          <ServiceInstall Id="GuardInstall" Name="RabbidLabClientGuard" DisplayName="Rabbid Lab Client Guard" Description="Keeps the Rabbid Lab Client service running on this computer."
-                          Type="ownProcess" Start="auto" ErrorControl="ignore" Account="LocalSystem" Arguments="--guard" Vital="no" />
-          <ServiceControl Id="GuardService" Name="RabbidLabClientGuard" Start="install" Stop="both" Remove="uninstall" Wait="no" />
           <!-- The tray icon for everyone who signs in. -->
           <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="Rabbid Lab Client" Type="string" Value="&quot;[#ClientExe]&quot; --tray" />
           <!-- This installer's own file name, as it was run. The one a server's console hands out has that server in its
                name; the service reads it once when it starts and, on a computer with no server, connects there
                (Settings.Adopt in the client). No link or web page can start the client: it registers no URL scheme. -->
           <RegistryValue Root="HKLM" Key="SOFTWARE\Rabbid Lab\Client" Name="Package" Type="string" Value="[OriginalDatabase]" />
+        </Component>
+        <!-- The second service: the same program under its own name, which keeps the first there and running and is kept by
+             it (Keeper.cs in the client). The client works without it, so the install does not fail over it (not Vital),
+             and does not wait for it to start. Both are stopped for an update and removed by an uninstall. A component of
+             its own, because a service runs its component's KeyPath. Its id may not change either. -->
+        <Component Id="Guard">
+          <File Id="GuardExe" Source="$(ClientDir)\RabbidLab-Client-Guard.exe" KeyPath="yes" />
+          <File Id="GuardConfig" Source="$(ClientDir)\RabbidLab-Client-Guard.exe.config" />
+          <ServiceInstall Id="GuardInstall" Name="RabbidLabClientGuard" DisplayName="Rabbid Lab Client Guard" Description="Keeps the Rabbid Lab Client service running on this computer."
+                          Type="ownProcess" Start="auto" ErrorControl="ignore" Account="LocalSystem" Arguments="--guard" Vital="no" />
+          <ServiceControl Id="GuardService" Name="RabbidLabClientGuard" Start="install" Stop="both" Remove="uninstall" Wait="no" />
         </Component>
       </Directory>
     </StandardDirectory>
@@ -94,13 +99,13 @@
     <CustomAction Id="RemovalLocked" Error="Uninstall of the Rabbid Lab client is locked on this computer. To uninstall the client, open Rabbid Lab Client from the Start menu, click Uninstall, and enter this computer's uninstall code. Or ask an admin to allow the uninstall in Rabbid Lab: go to Devices, click Uninstall next to this computer, and then click Allow." />
     <!-- The tray icon straight away for whoever installed it by hand; a quiet install shows it at the next sign-in. -->
     <CustomAction Id="StartTray" FileRef="ClientExe" ExeCommand="--tray" Return="asyncNoWait" Impersonate="yes" />
-    <!-- Defender's attack surface reduction rules block new, unsigned programs: this one file is let past them, as SYSTEM
-         before the service starts, until the client is code-signed. Uninstalling takes it out again. Not on a repair,
-         which a standard user can start: it would open PowerShell as SYSTEM on their desktop. -->
+    <!-- Defender's attack surface reduction rules block new, unsigned programs: these two files are let past them, as
+         SYSTEM before the services start, until the client is code-signed. Uninstalling takes them out again. Not on a
+         repair, which a standard user can start: it would open PowerShell as SYSTEM on their desktop. -->
     <CustomAction Id="AllowInDefender" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Add-MpPreference -AttackSurfaceReductionOnlyExclusions '[#ClientExe]'&quot;" />
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Add-MpPreference -AttackSurfaceReductionOnlyExclusions '[#ClientExe]', '[#GuardExe]'&quot;" />
     <CustomAction Id="ForgetInDefender" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
-                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Remove-MpPreference -AttackSurfaceReductionOnlyExclusions '[#ClientExe]'&quot;" />
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Remove-MpPreference -AttackSurfaceReductionOnlyExclusions '[#ClientExe]', '[#GuardExe]'&quot;" />
     <!-- Programs and the network the client had blocked, unblocked before it goes. The services are stopped by then. -->
     <CustomAction Id="Unblock" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
                   ExeCommand="&quot;[INSTALLFOLDER]RabbidLab-Client.exe&quot; --leaving" />
@@ -117,6 +122,7 @@
 
     <Feature Id="Client" Title="Rabbid Lab Client">
       <ComponentRef Id="Program" />
+      <ComponentRef Id="Guard" />
       <ComponentRef Id="Settings" />
       <ComponentRef Id="QuietSetting" />
     </Feature>

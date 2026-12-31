@@ -1,5 +1,8 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.676', [
+    'Task Manager shows the client and its guard by their own names, Rabbid Lab Client and Rabbid Lab Client Guard. Both had the same name before. The client has a new version for this, 1.1.676.',
+    'Deploy the client: the GPO also lets the guard past Defender attack surface reduction rules. If you deploy with Group Policy, select Deploy again. The Intune path is now two paths.']],
   ['1.1.675', [
     'New page: Activity, under Overview. Jobs, sign-ins, changes, sensors and computers are in one list that you can filter and group by user, type, target or status. It replaces the Queue and the Activity log in Settings. Old links open it.',
     'A failed job shows its error, Retry and Mark as resolved in the side panel, not in the list.',
@@ -2641,6 +2644,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.676': ['2026-12-30', 'fix', 'The client guard has its own name in Task Manager'],
   '1.1.675': ['2026-12-30', 'feature', 'Activity: everything that happens in one list', 'activity-675.jpg'],
   '1.1.674': ['2026-12-30', 'update', 'The wiki has 18 new articles', 'wiki-printers.jpg'],
   '1.1.673': ['2026-12-30', 'fix', 'A see-through picture stays see-through', 'own-picture.jpg'],

@@ -169,7 +169,7 @@
     <li>Select <b>Deploy to all computers</b> and verify your identity. <span data-app>Rabbid Lab</span> creates the <b>Rabbid Lab Client</b> GPO, copies the installer to its SYSVOL folder, adds a task that silently installs the client as SYSTEM on computers that do not have it, excludes the client from Defender attack surface reduction rules, and links the GPO to the domain.</li>
     <li>Each computer installs the client at its next Group Policy refresh, within about 90 minutes, with no restart. No installer window opens, and the tray icon shows when it is done. New computers show as Pending approval under Computers.</li>
   </ol>
-  <p><b>Deploy again</b> updates the installer in the GPO after a <span data-app>Rabbid Lab</span> update. <b>Stop deploying</b> stops the GPO from applying to the domain; computers keep the client. If Intune manages Defender, the page shows the exclusion to add to your attack surface reduction policy.</p>
+  <p><b>Deploy again</b> updates the installer in the GPO after a <span data-app>Rabbid Lab</span> update. <b>Stop deploying</b> stops the GPO from applying to the domain; computers keep the client. If Intune manages Defender, the page shows the exclusions to add to your attack surface reduction policy.</p>
   <h3>With your own GPO</h3>
   <ol>
     <li>In <b>Add computers</b>, download the MSI and the Group Policy template.</li>

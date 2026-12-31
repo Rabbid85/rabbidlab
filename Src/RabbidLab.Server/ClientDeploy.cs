@@ -26,7 +26,7 @@ public sealed record ClientDeployView(
     string? Version,
     string? By,
     DateTime? At,
-    string ClientPath,
+    string[] ClientPaths,
     string ThisVersion);
 
 /// <summary>the login is for when the service account can't touch Group Policy, never saved</summary>
@@ -42,6 +42,7 @@ public sealed partial class DirectoryTools
 {
     public const string ClientGpoName = "Rabbid Lab Client";
     public const string ClientExe = @"C:\Program Files\Rabbid Lab Client\RabbidLab-Client.exe";
+    public const string GuardExe = @"C:\Program Files\Rabbid Lab Client\RabbidLab-Client-Guard.exe";
 
     // Preferences for Scheduled Tasks and Registry, each with the GUID of the editor for it
     private static readonly (string Extension, string Editor)[] DeployExtensions =
@@ -78,7 +79,7 @@ public sealed partial class DirectoryTools
             deployed.Version,
             deployed.By,
             deployed.At,
-            ClientExe,
+            [ClientExe, GuardExe],
             Product.ClientVersion);
     }
 
@@ -185,7 +186,7 @@ public sealed partial class DirectoryTools
 
         await Write(msiPath, installer.Msi);
         await Write($@"{files.Folder}\Machine\Preferences\ScheduledTasks\ScheduledTasks.xml", GpoXml.InstallTask(msiPath, installer, now));
-        await Write($@"{files.Folder}\Machine\Preferences\Registry\Registry.xml", GpoXml.AsrExclusion(ClientExe, now));
+        await Write($@"{files.Folder}\Machine\Preferences\Registry\Registry.xml", GpoXml.AsrExclusions([ClientExe, GuardExe], now));
     }
 
     // computers only reread a GPO when its version goes up, in GPT.INI and in AD

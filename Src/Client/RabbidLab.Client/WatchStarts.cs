@@ -107,9 +107,7 @@ internal static class WatchStarts
 
         using var process = RunningProcess.Open(started.Id, toEnd: true);
         var path = process.Path;
-
-        // our own window and tray icon
-        if (string.Equals(path, Watch.OwnProgram, StringComparison.OrdinalIgnoreCase))
+        if (Watch.IsOwnProgram(path))
         {
             return;
         }

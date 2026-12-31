@@ -38,11 +38,11 @@ public static class GpoXml
     }
 
     /// <summary>stops Defender's attack surface rules from blocking the client</summary>
-    public static byte[] AsrExclusion(string path, DateTime now) => Bytes(new XElement(
+    public static byte[] AsrExclusions(string[] paths, DateTime now) => Bytes(new XElement(
         "RegistrySettings",
         new XAttribute("clsid", "{A3CCFC41-DFDB-43a5-8D26-0FE8B954DA51}"),
         RegistryItem(17, now, AsrKey, ("ExploitGuard_ASR_ASROnlyExclusions", "REG_DWORD", "00000001")),
-        RegistryItem(7, now, $@"{AsrKey}\ASROnlyExclusions", (path, "REG_SZ", "0"))));
+        paths.Select(path => RegistryItem(7, now, $@"{AsrKey}\ASROnlyExclusions", (path, "REG_SZ", "0")))));
 
     private static string InstallCommand(string msiPath, ClientInstaller installer)
     {

@@ -21,10 +21,16 @@ internal static class Watch
     public static WatchPlan Now => plan;
 
     public static int OwnId { get; } = OwnProcess(process => process.Id);
-    public static string OwnProgram { get; } = OwnProcess(process => process.MainModule?.FileName ?? "");
+    private static string OwnProgram { get; } = OwnProcess(process => process.MainModule?.FileName ?? "");
+    private static string OwnFolder => Path.GetDirectoryName(OwnProgram) ?? "";
 
     // kept, so a computer that restarts away from its server still looks
     private static string ListFile => Folder.Kept("watch.json");
+
+    /// <summary>our window, tray icon and guard. By full path, so another program with the same name is still looked at</summary>
+    public static bool IsOwnProgram(string? path) =>
+        string.Equals(path, OwnProgram, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(path, Path.Combine(OwnFolder, GuardService.Program), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>after a check-in, null when the server sent no list</summary>
     public static void Follow(WatchList? list)
@@ -71,7 +77,7 @@ internal static class Watch
             return false;
         }
 
-        var isOurs = path.StartsWith(Path.GetDirectoryName(OwnProgram) + @"\", StringComparison.OrdinalIgnoreCase);
+        var isOurs = path.StartsWith(OwnFolder + @"\", StringComparison.OrdinalIgnoreCase);
         return !isOurs && BlockedFiles.Block(new BlockedFile { Program = program.Id, Path = path, Hash = file.Hash });
     }
 

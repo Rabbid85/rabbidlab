@@ -25,8 +25,11 @@ function Read-Step([string] $action) {
 
 @{
     Exe = Read-Value 'File' 'Version' 'File' 'ClientExe'
+    GuardExe = Read-Value 'File' 'Version' 'File' 'GuardExe'
     Product = Read-Value 'Property' 'Value' 'Property' 'ProductVersion'
     Program = Read-Value 'Component' 'ComponentId' 'Component' 'Program'
+    Guard = Read-Value 'Component' 'ComponentId' 'Component' 'Guard'
+    GuardService = Read-Value 'ServiceInstall' 'Component_' 'Name' 'RabbidLabClientGuard'
     Execute = Read-Step 'InstallExecute'
     RemoveOld = Read-Step 'RemoveExistingProducts'
     Finalize = Read-Step 'InstallFinalize'

@@ -15,6 +15,7 @@ internal static class PreviousClient
     private const string Program = "RabbidLab-Client.exe";
     private const string FolderName = "Previous";
     private const int DelayUntilReboot = 0x4;
+    private static readonly string[] Programs = { Program, GuardService.Program };
     private static readonly string[] Services = { GuardService.Name, ClientService.Name };
 
     /// <summary>the kept program of a client installed in this folder</summary>
@@ -142,14 +143,14 @@ internal static class PreviousClient
     // services that didn't stop, and the tray icons. Not the kept copy, that's the one running this
     private static void EndProcesses(string folder)
     {
-        var program = Path.Combine(folder, Program);
-        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Program)))
+        foreach (var process in Programs.SelectMany(program => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(program))))
         {
             using (process)
             {
                 try
                 {
-                    if (string.Equals(TrayStarter.Where(process.Id), program, StringComparison.OrdinalIgnoreCase))
+                    var path = TrayStarter.Where(process.Id);
+                    if (Programs.Any(program => string.Equals(path, Path.Combine(folder, program), StringComparison.OrdinalIgnoreCase)))
                     {
                         process.Kill();
                         process.WaitForExit(10000);
@@ -196,8 +197,19 @@ internal static class PreviousClient
     public static void StartServices(string folder)
     {
         var program = Path.Combine(folder, Program);
-        SetUp(ClientService.Name, "Rabbid Lab Client", "Connects this computer to the Rabbid Lab server for management.", program, "--service");
-        SetUp(GuardService.Name, "Rabbid Lab Client Guard", "Keeps the Rabbid Lab Client service running on this computer.", program, "--guard");
+        var guard = Path.Combine(folder, GuardService.Program);
+        SetUp(
+            ClientService.Name,
+            "Rabbid Lab Client",
+            "Connects this computer to the Rabbid Lab server for management.",
+            program,
+            "--service");
+        SetUp(
+            GuardService.Name,
+            "Rabbid Lab Client Guard",
+            "Keeps the Rabbid Lab Client service running on this computer.",
+            guard,
+            "--guard");
         foreach (var name in Services.Reverse())
         {
             using var service = new ServiceController(name);
