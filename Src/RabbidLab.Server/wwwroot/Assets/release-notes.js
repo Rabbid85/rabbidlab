@@ -1,5 +1,8 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.677', [
+    'The client no longer climbs to over 1 GB of memory on computers that have been on for days.',
+    'Watched programs are seen about a second after they start. On those computers Windows announced them late, so they were also blocked late. The client has a new version for this, 1.1.677.']],
   ['1.1.676', [
     'Task Manager shows the client and its guard by their own names, Rabbid Lab Client and Rabbid Lab Client Guard. Both had the same name before. The client has a new version for this, 1.1.676.',
     'Deploy the client: the GPO also lets the guard past Defender attack surface reduction rules. If you deploy with Group Policy, select Deploy again. The Intune path is now two paths.']],
@@ -2644,6 +2647,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.677': ['2026-12-31', 'fix', 'The client uses far less memory and sees programs start sooner'],
   '1.1.676': ['2026-12-30', 'fix', 'The client guard has its own name in Task Manager'],
   '1.1.675': ['2026-12-30', 'feature', 'Activity: everything that happens in one list', 'activity-675.jpg'],
   '1.1.674': ['2026-12-30', 'update', 'The wiki has 18 new articles', 'wiki-printers.jpg'],

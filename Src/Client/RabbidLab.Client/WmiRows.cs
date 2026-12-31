@@ -31,9 +31,14 @@ internal static class WmiRows
         using var rows = searcher.Get();
         foreach (var row in rows)
         {
-            using (row)
+            try
             {
                 yield return row;
+            }
+            finally
+            {
+                // not using, that calls the Dispose of Component and Windows keeps the row in memory
+                row.Dispose();
             }
         }
     }

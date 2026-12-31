@@ -2,10 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Management;
-using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace RabbidLab.Client;
@@ -16,7 +13,7 @@ internal static class WatchStarts
     private const int MostWaiting = 4000;
     private const int LastSystemId = 4;
 
-    // Windows' management service takes a moment to come back
+    // somebody ended it, and may do that again
     private static readonly TimeSpan AfterStopped = TimeSpan.FromSeconds(15);
 
     private static readonly AutoResetEvent Changed = new(false);
@@ -27,29 +24,29 @@ internal static class WatchStarts
     /// <summary>Windows only tells administrators and SYSTEM what starts</summary>
     public static void Listen(CancellationToken stop)
     {
-        StartEvents? events = null;
+        ProcessStarts? starts = null;
         var stamp = "";
         try
         {
             while (!stop.IsCancellationRequested)
             {
                 var now = Watch.Now;
-                if (events is not null && (events.HaveStopped || !now.LooksAtStarts))
+                if (starts is not null && (starts.HaveStopped || !now.LooksAtStarts))
                 {
-                    if (events.HaveStopped)
+                    if (starts.HaveStopped)
                     {
                         stop.WaitHandle.WaitOne(AfterStopped);
                     }
 
-                    events.Dispose();
-                    events = null;
+                    starts.Dispose();
+                    starts = null;
                     stamp = "";
                     continue;
                 }
 
                 if (now.LooksAtStarts)
                 {
-                    events ??= new StartEvents();
+                    starts ??= new ProcessStarts(started => Waiting.TryAdd(started), LookAgain);
                     if (stamp != now.Stamp)
                     {
                         stamp = now.Stamp;
@@ -62,7 +59,7 @@ internal static class WatchStarts
         }
         finally
         {
-            events?.Dispose();
+            starts?.Dispose();
         }
     }
 
@@ -181,82 +178,6 @@ internal static class WatchStarts
         {
             // it's closed already
             return null;
-        }
-    }
-
-    private sealed class StartedProgram
-    {
-        public int Id { get; set; }
-        public string Name { get; set; } = "";
-        public byte[]? Sid { get; set; }
-        public bool WasRunning { get; set; }
-    }
-
-    private sealed class StartEvents : IDisposable
-    {
-        private readonly ManagementEventWatcher watcher;
-        private volatile bool haveStopped;
-
-        public StartEvents()
-        {
-            watcher = new ManagementEventWatcher(
-                new ManagementScope(@"\\.\root\cimv2"), new WqlEventQuery("SELECT * FROM Win32_ProcessStartTrace"));
-            watcher.EventArrived += Arrived;
-            watcher.Stopped += Stopped;
-            try
-            {
-                watcher.Start();
-            }
-            catch
-            {
-                watcher.Dispose();
-                throw;
-            }
-        }
-
-        public bool HaveStopped => haveStopped;
-
-        public void Dispose()
-        {
-            try
-            {
-                watcher.Stop();
-            }
-            catch (Exception e) when (e is ManagementException or COMException)
-            {
-                // it had stopped by itself
-            }
-            finally
-            {
-                watcher.Dispose();
-            }
-        }
-
-        private static void Arrived(object sender, EventArrivedEventArgs e)
-        {
-            try
-            {
-                using var started = e.NewEvent;
-                Waiting.TryAdd(new StartedProgram
-                {
-                    Id = Convert.ToInt32(started["ProcessID"], CultureInfo.InvariantCulture),
-                    Name = started["ProcessName"] as string ?? "",
-                    Sid = started["Sid"] as byte[],
-                });
-            }
-            catch (Exception)
-            {
-                // it's Windows' own thread, anything that leaves here takes the service down
-            }
-        }
-
-        private void Stopped(object sender, StoppedEventArgs e)
-        {
-            if (e.Status is not (ManagementStatus.NoError or ManagementStatus.OperationCanceled))
-            {
-                haveStopped = true;
-                Changed.Set();
-            }
         }
     }
 }

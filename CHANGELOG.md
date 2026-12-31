@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.677 (2026-12-31)
+
+- The client no longer climbs to over 1 GB of memory on computers that have been on for days.
+- Watched programs are seen about a second after they start. On those computers Windows announced them late, so they were also blocked late. The client has a new version for this, 1.1.677.
+
 ## 1.1.676 (2026-12-30)
 
 - Task Manager shows the client and its guard by their own names, Rabbid Lab Client and Rabbid Lab Client Guard. Both had the same name before. The client has a new version for this, 1.1.676.

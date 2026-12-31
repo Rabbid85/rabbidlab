@@ -45,6 +45,9 @@
     <Compile Include="..\..\Src\Client\RabbidLab.Client\FileOrigin.cs" Link="Client\FileOrigin.cs" />
     <Compile Include="..\..\Src\Client\RabbidLab.Client\AccountNames.cs" Link="Client\AccountNames.cs" />
     <Compile Include="..\..\Src\Client\RabbidLab.Client\NativeFile.cs" Link="Client\NativeFile.cs" />
+    <!-- How the client hears about programs that start. -->
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\ProcessStarts.cs" Link="Client\ProcessStarts.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\ProcessStarts.Native.cs" Link="Client\ProcessStarts.Native.cs" />
     <!-- Blocking a file, the list of blocked ones, and what somebody allowed. -->
     <Compile Include="..\..\Src\Client\RabbidLab.Client\FileBlock.cs" Link="Client\FileBlock.cs" />
     <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchBlocked.cs" Link="Client\WatchBlocked.cs" />
