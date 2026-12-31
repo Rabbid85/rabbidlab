@@ -203,6 +203,32 @@ public sealed class ChannelsTests : AppTests
         Assert.Contains("\"card\":{\"state\":\"down\"", hook);
     }
 
+    [Theory]
+    [InlineData("critical", "down")]
+    [InlineData("warning", "warn")]
+    [InlineData("info", "note")]
+    public async Task An_alert_that_is_not_about_a_sensor_has_the_picture_of_its_severity(string severity, string state)
+    {
+        var admin = await App.SignedIn();
+        var chat = await admin.AddChannel("Lab alerts", "discord", "https://discord.com/api/webhooks/1/abc");
+        await admin.PostAsJsonAsync("/api/event-alerts/rules", new { @event = "signin.fail", times = 1, severity, to = new[] { chat } }).Ok();
+        var fact = new AlertFact("signin.fail", "jsmith failed to sign in", "From 10.0.0.5.", "jsmith");
+
+        await App.Services.GetRequiredService<EventAlerts>().Handle(fact, CancellationToken.None);
+        var note = App.Hooks.Sent.Single(h => h.Kind == "discord").Note;
+
+        Assert.Contains($"Assets/alerts/{severity}.png", JsonSerializer.Serialize(ChannelCards.Discord(note.Card!)));
+        Assert.Contains($"\"card\":{{\"state\":\"{state}\"", JsonSerializer.Serialize(ChannelCards.Body("webhook", note)));
+    }
+
+    [Fact]
+    public void Every_alert_picture_is_there()
+    {
+        string[] pictures = ["down", "up", "warn", "test", "many", "critical", "warning", "info", "offline", "online"];
+
+        Assert.All(pictures, picture => Assert.True(File.Exists(Path.Combine(Repo.Assets, "alerts", $"{picture}.png")), picture));
+    }
+
     [Fact]
     public async Task A_sensor_that_alerts_when_it_answers_is_down_after_one_miss_when_asked()
     {

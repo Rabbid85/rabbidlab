@@ -362,7 +362,7 @@ public sealed partial class EventAlerts
             facts.Add(("About", about));
         }
 
-        var card = new AlertCard(tone, title, text, [new("🔔 Alert", [name, severity])], Product.Lab, at);
+        var card = new AlertCard(tone, title, text, [new("🔔 Alert", [name, severity])], Product.Lab, at, rule.Severity);
         return new MailNote(title, tone, facts, card);
     }
 }

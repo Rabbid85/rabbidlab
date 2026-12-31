@@ -1,5 +1,9 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.679', [
+    'Alerts in Discord, Slack and Teams have their own pictures: Critical, Warning, Info, a computer that is offline and one that is back online. Only sensor alerts show the sensor pictures now.',
+    'Info alerts show a picture. They asked for one that was not there.',
+    'Watched programs: when only the command line matched, the alert says that a command matched the program. It said that the program itself was started.']],
   ['1.1.678', [
     'New user, Offboard and running a job on a user: choose Now, a time that fits such as Monday at 8:00 AM, or pick a date and time. Install software and Reimage computers have the same list.',
     'Dates open a calendar that looks like the rest of the app, and times are a list of half hours. It is the same box everywhere: jobs, roles, account expiration, the Activity report and date fields on devices.']],
@@ -2650,6 +2654,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.679': ['2026-12-31', 'fix', 'Alerts have their own pictures, and the right title'],
   '1.1.678': ['2026-12-31', 'update', 'Pick a time that fits, or a date from a calendar', 'date-box.jpg'],
   '1.1.677': ['2026-12-31', 'fix', 'The client uses far less memory and sees programs start sooner'],
   '1.1.676': ['2026-12-30', 'fix', 'The client guard has its own name in Task Manager'],

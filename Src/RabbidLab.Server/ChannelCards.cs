@@ -15,7 +15,7 @@ public static partial class ChannelCards
     {
         var parts = new List<object>
         {
-            new { type = 12, items = new[] { new { media = new { url = Banner(card.Banner) }, description = card.Title } } },
+            new { type = 12, items = new[] { new { media = new { url = PictureOf(card) }, description = card.Title } } },
             new { type = 10, content = Cut($"## {Plain(card.Title)}\n{DiscordLine(card)}", 1500) },
         };
         if (HasSections(card))
@@ -32,7 +32,7 @@ public static partial class ChannelCards
             flags = 32768,
             components = new object[]
             {
-                new { type = 17, accent_color = CardColor(card.Banner), components = parts },
+                new { type = 17, accent_color = CardColor(card), components = parts },
             },
         };
     }
@@ -72,8 +72,8 @@ public static partial class ChannelCards
             message = text,
             priority = note.Tone == "down" ? 4 : 3,
             tags = new[] { tag },
-            attach = card is null ? null : Banner(card.Banner),
-            filename = card is null ? null : $"{card.Banner}.png",
+            attach = card is null ? null : PictureOf(card),
+            filename = card is null ? null : $"{card.PictureName}.png",
         };
     }
 
@@ -87,8 +87,8 @@ public static partial class ChannelCards
             {
                 title = Cut(card.Title, 250),
                 description = Cut($"{DiscordLine(card)}\n\n{MarkedSections(card, "**", "- ")}".Trim(), 4000),
-                color = CardColor(card.Banner),
-                image = new { url = Banner(card.Banner) },
+                color = CardColor(card),
+                image = new { url = PictureOf(card) },
                 footer = new { text = Cut(card.Footer, 200) },
             },
         },
@@ -118,7 +118,7 @@ public static partial class ChannelCards
     {
         var blocks = new List<object>
         {
-            new { type = "image", image_url = Banner(card.Banner), alt_text = card.Title },
+            new { type = "image", image_url = PictureOf(card), alt_text = card.Title },
             new { type = "header", text = new { type = "plain_text", text = Cut(card.Title, 150) } },
             new { type = "section", text = SlackText(SlackLine.Escape(card.LineWithTime()), 2900) },
         };
@@ -152,7 +152,7 @@ public static partial class ChannelCards
     {
         var body = new List<object>
         {
-            new { type = "Image", url = Banner(card.Banner), size = "Stretch", altText = card.Title },
+            new { type = "Image", url = PictureOf(card), size = "Stretch", altText = card.Title },
             new { type = "TextBlock", text = card.Title, weight = "Bolder", size = "Large", wrap = true },
             new { type = "TextBlock", text = card.LineWithTime(), wrap = true, spacing = "Small" },
         };
@@ -219,7 +219,7 @@ public static partial class ChannelCards
             state = card.Banner,
             title = card.Title,
             line = card.LineWithTime(),
-            banner = Banner(card.Banner),
+            banner = PictureOf(card),
             sections = card.Sections.Select(section => new { heading = section.Heading, items = section.Items }).ToList(),
             footer = card.Footer,
         },
@@ -233,17 +233,21 @@ public static partial class ChannelCards
         _ => 0xE8542F,
     };
 
-    private static int CardColor(string banner) => banner switch
+    private static int CardColor(AlertCard card) => card.PictureName switch
     {
-        "up" => 0x23A55A,
-        "warn" => 0xF0B232,
+        "up" or "online" => 0x23A55A,
+        "warn" or "warning" => 0xF0B232,
         "test" => 0x7B7FFF,
+        "info" => 0x9AA1B5,
         _ => 0xF23F43,
     };
 
     // from github, discord can't reach a lab's own server
-    private static string Banner(string state) =>
-        $"https://raw.githubusercontent.com/Rabbid85/rabbidlab/{(Product.Dev ? "dev" : "main")}/Src/RabbidLab.Server/wwwroot/Assets/alerts/{state}.png";
+    private static string PictureOf(AlertCard card)
+    {
+        var branch = Product.Dev ? "dev" : "main";
+        return $"https://raw.githubusercontent.com/Rabbid85/rabbidlab/{branch}/Src/RabbidLab.Server/wwwroot/Assets/alerts/{card.PictureName}.png";
+    }
 
     // discord shows <t:...> in everyone's own time zone
     private static string DiscordLine(AlertCard card) =>

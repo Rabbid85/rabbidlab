@@ -347,13 +347,21 @@ public sealed partial class Watching
         }
     }
 
-    public static string Title(Sighting seen) => seen.How switch
+    public static string Title(Sighting seen)
     {
-        Installed => $"{seen.ProgramName} was installed on {seen.Computer}",
-        Arrived => $"A file of {seen.ProgramName} arrived on {seen.Computer}",
-        Running => $"{seen.ProgramName} is running on {seen.Computer}",
-        _ => $"{seen.ProgramName} was started on {seen.Computer}",
-    };
+        // the program itself may not even be there, only its text in another program's command
+        var isCommand = seen.By == WatchBy.Command;
+        var what = isCommand ? $"A command that matched {seen.ProgramName}" : seen.ProgramName;
+
+        return seen.How switch
+        {
+            Installed => $"{seen.ProgramName} was installed on {seen.Computer}",
+            Arrived => $"A file of {seen.ProgramName} arrived on {seen.Computer}",
+            Running => $"{what} is running on {seen.Computer}",
+            _ when isCommand => $"{what} was run on {seen.Computer}",
+            _ => $"{what} was started on {seen.Computer}",
+        };
+    }
 
     /// <summary>where, who, how we knew and what the client did about it</summary>
     public static string Text(Sighting seen, WatchedProgram program)

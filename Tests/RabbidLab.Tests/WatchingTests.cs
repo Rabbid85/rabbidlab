@@ -232,6 +232,29 @@ public sealed class WatchingTests : AppTests
         Assert.All(fired, f => Assert.Equal(("critical", "shop"), (f.Text("severity"), f.Text("subject"))));
     }
 
+    [Theory]
+    [InlineData("started", "cmd", "A command that matched Mimikatz was run on PC-SHOP")]
+    [InlineData("running", "cmd", "A command that matched Mimikatz is running on PC-SHOP")]
+    [InlineData("running", "name", "Mimikatz is running on PC-SHOP")]
+    public async Task The_title_says_command_when_only_the_command_line_matched(string how, string by, string title)
+    {
+        var admin = await App.SignedIn();
+        var (pc, _) = await Computer(admin);
+        var program = Program(await admin.GetJson("/api/devices/watch"), "Mimikatz").Text("id");
+
+        await pc.PostAsJsonAsync("/api/clients/seen", new
+        {
+            program,
+            how,
+            path = @"C:\Program Files\Git\usr\bin\bash.exe",
+            user = @"CONTOSO\shop",
+            by,
+            value = "privilege::debug",
+        }).Ok();
+
+        Assert.Equal(title, Assert.Single(App.Services.GetRequiredService<Banners>().Open()).Title);
+    }
+
     [Fact]
     public async Task A_computer_sending_many_new_sightings_in_an_hour_is_counted_after_twenty_not_alerted_on_each()
     {

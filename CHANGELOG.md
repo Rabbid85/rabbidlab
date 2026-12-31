@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.679 (2026-12-31)
+
+- Alerts in Discord, Slack and Teams have their own pictures: Critical, Warning, Info, a computer that is offline and one that is back online. Only sensor alerts show the sensor pictures now.
+- Info alerts show a picture. They asked for one that was not there.
+- Watched programs: when only the command line matched, the alert says that a command matched the program. It said that the program itself was started.
+
 ## 1.1.678 (2026-12-31)
 
 - New user, Offboard and running a job on a user: choose Now, a time that fits such as Monday at 8:00 AM, or pick a date and time. Install software and Reimage computers have the same list.
