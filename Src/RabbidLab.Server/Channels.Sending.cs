@@ -73,7 +73,10 @@ public sealed partial class Channels
             "This notification is working",
             "Alerts will be sent to this notification.",
             sections,
-            "Sent from Settings > Notifications");
+            "Sent from Settings > Notifications")
+        {
+            Page = "settings/notifications",
+        };
         return new MailNote($"Test from {Product.Lab}", "note", [("Message", "This is a test. Alerts will look like this.")], card);
     }
 

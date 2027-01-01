@@ -10,20 +10,20 @@ public static partial class ChannelCards
 
     private static string SentBy => $"Sent by {Product.Lab}";
 
-    /// <summary>discord's new layout, the numbers are their component types</summary>
-    public static object Discord(AlertCard card)
+    /// <summary>discord's new layout, the numbers are their component types. link is where the button goes, null leaves it out</summary>
+    public static object Discord(AlertCard card, string? link)
     {
+        var words = new { type = 10, content = Cut($"## {Plain(card.Title)}\n{DiscordWords(card)}", 3800) };
+        var icon = new { type = 11, media = new { url = IconOf(card) }, description = card.Title };
         var parts = new List<object>
         {
-            new { type = 12, items = new[] { new { media = new { url = PictureOf(card) }, description = card.Title } } },
-            new { type = 10, content = Cut($"## {Plain(card.Title)}\n{DiscordLine(card)}", 1500) },
+            new { type = 9, components = new[] { words }, accessory = icon },
         };
-        if (HasSections(card))
+        if (link is not null)
         {
-            parts.Add(new { type = 14, divider = true, spacing = 1 });
-            parts.Add(new { type = 10, content = Cut(MarkedSections(card, "**", "- "), 2200) });
+            var button = new { type = 2, style = 5, label = $"Open in {Product.Title}", url = link };
+            parts.Add(new { type = 1, components = new[] { button } });
         }
-        parts.Add(new { type = 10, content = Cut($"-# {Plain(card.Footer)}", 200) });
 
         return new
         {
@@ -32,7 +32,7 @@ public static partial class ChannelCards
             flags = 32768,
             components = new object[]
             {
-                new { type = 17, accent_color = CardColor(card), components = parts },
+                new { type = 17, components = parts },
             },
         };
     }
@@ -86,7 +86,7 @@ public static partial class ChannelCards
             new
             {
                 title = Cut(card.Title, 250),
-                description = Cut($"{DiscordLine(card)}\n\n{MarkedSections(card, "**", "- ")}".Trim(), 4000),
+                description = Cut($"{card.LineWithTime(DiscordTime)}\n\n{MarkedSections(card, "**", "- ")}".Trim(), 4000),
                 color = CardColor(card),
                 image = new { url = PictureOf(card) },
                 footer = new { text = Cut(card.Footer, 200) },
@@ -243,15 +243,61 @@ public static partial class ChannelCards
     };
 
     // from github, discord can't reach a lab's own server
-    private static string PictureOf(AlertCard card)
+    private static string PictureFolder
     {
-        var branch = Product.Dev ? "dev" : "main";
-        return $"https://raw.githubusercontent.com/Rabbid85/rabbidlab/{branch}/Src/RabbidLab.Server/wwwroot/Assets/alerts/{card.PictureName}.png";
+        get
+        {
+            var branch = Product.Dev ? "dev" : "main";
+            return $"https://raw.githubusercontent.com/Rabbid85/rabbidlab/{branch}/Src/RabbidLab.Server/wwwroot/Assets/alerts";
+        }
     }
 
+    private static string PictureOf(AlertCard card) => $"{PictureFolder}/{card.PictureName}.png";
+
+    // the same picture as a square, for beside the words
+    private static string IconOf(AlertCard card) => $"{PictureFolder}/icons/{card.PictureName}.png";
+
     // discord shows <t:...> in everyone's own time zone
-    private static string DiscordLine(AlertCard card) =>
-        card.LineWithTime(when => $"<t:{new DateTimeOffset(DateTime.SpecifyKind(when, DateTimeKind.Utc)).ToUnixTimeSeconds()}:t>");
+    private static string DiscordTime(DateTime when) =>
+        $"<t:{new DateTimeOffset(DateTime.SpecifyKind(when, DateTimeKind.Utc)).ToUnixTimeSeconds()}:t>";
+
+    // the line, then the sections in small print
+    private static string DiscordWords(AlertCard card)
+    {
+        var small = SmallPrint(card).Select(line => $"-# {line}");
+        return string.Join("\n", [card.SummaryWithTime(DiscordTime), .. small]);
+    }
+
+    // one line for what reads without a heading, then a line for each section that doesn't
+    private static List<string> SmallPrint(AlertCard card)
+    {
+        var facts = new List<string>();
+        var lists = new List<string>();
+        foreach (var section in SectionsOf(card))
+        {
+            var items = section.Items.Where(item => !card.InSummary.Contains(item)).Select(Plain).ToList();
+            if (section.NeedsHeading && items.Count > 0)
+            {
+                lists.Add($"{Words(section.Heading)}: {string.Join(" · ", items)}");
+            }
+            else
+            {
+                facts.AddRange(items);
+            }
+        }
+
+        List<string> lines = facts.Count > 0 ? [string.Join(" · ", facts), .. lists] : lists;
+
+        // the lab's name is already who posted it
+        if (card.Footer != Product.Lab)
+        {
+            lines.Add(Plain(card.Footer));
+        }
+        return lines;
+    }
+
+    // "🔻 Also down" without its picture
+    private static string Words(string heading) => heading[(heading.IndexOf(' ') + 1)..];
 
     private static List<(string Label, string Value)> FactsOf(MailNote note) => [.. note.Facts.Where(fact => fact.Value.Length > 0)];
 

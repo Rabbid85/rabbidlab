@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.682 (2027-01-01)
+
+- Alerts in Discord are laid out like the honeypot warning: the title, one sentence with how it ended in bold, and a small square icon at the right. The big picture and the lists are gone, and the rest is in small print.
+- Each alert has an Open in Rabbid Lab button that opens the page it is about, such as Sensors or Alerts. It uses a name you added under Settings > Console address, or else the name of the computer.
+
 ## 1.1.681 (2027-01-01)
 
 - Groups: Add members only adds and Remove members only removes, each in its own window. You tick at the left, and the right lists who will be added or removed.

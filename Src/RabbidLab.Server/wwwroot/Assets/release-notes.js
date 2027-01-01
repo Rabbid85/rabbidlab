@@ -1,5 +1,9 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.682', [
+    'Alerts in Discord are laid out like the honeypot warning: the title, one sentence with how it ended in bold, and a small square icon at the right. The big picture and the lists are gone, and the rest is in small print.',
+    'Each alert has an Open in Rabbid Lab button that opens the page it is about, such as Sensors or Alerts. It uses a name you added under Settings > Console address, or else the name of the computer.',
+  ]],
   ['1.1.681', [
     'Groups: Add members only adds and Remove members only removes, each in its own window. You tick at the left, and the right lists who will be added or removed.',
     'View members shows who is in a group, and View groups what somebody is in. Move or add members to other groups from there. The number in the Members column opens it too.',
@@ -2669,6 +2673,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.682': ['2027-01-01', 'update', 'Alerts in Discord with a small icon and a button', 'discord-alert.jpg'],
   '1.1.681': ['2027-01-01', 'feature', 'Add, remove and see the members of a group', 'members.jpg'],
   '1.1.680': ['2026-12-31', 'feature', 'Add a whole OU to a group, and right-click any row', 'place-picker.jpg'],
   '1.1.679': ['2026-12-31', 'fix', 'Alerts have their own pictures, and the right title'],

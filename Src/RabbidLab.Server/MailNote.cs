@@ -26,13 +26,30 @@ public sealed record AlertCard(
 {
     public string PictureName => Picture ?? Banner;
 
+    /// <summary>the line with how it ended in it and ** around that part, for a card with no lists</summary>
+    public string? Summary { get; init; }
+
+    /// <summary>the section items Summary already says</summary>
+    public IReadOnlyList<string> InSummary { get; init; } = [];
+
+    /// <summary>where the console shows it, such as sensors or settings/updates</summary>
+    public string? Page { get; init; }
+
+    /// <summary>the line with ** around these words</summary>
+    public static string Bold(string line, string words) => line.Replace(words, $"**{words}**");
+
     /// <summary>with the time on this server's clock</summary>
     public string LineWithTime() =>
         LineWithTime(when => TimeZoneInfo.Local.ToLocal(when).ToString("h:mm tt", CultureInfo.InvariantCulture));
 
-    public string LineWithTime(Func<DateTime, string> timeOf) => When is { } when
-        ? Line.Replace("{when}", timeOf(when))
-        : Line.Replace(" {when}", "").Replace("{when}", "");
+    public string LineWithTime(Func<DateTime, string> timeOf) => WithTime(Line, timeOf);
+
+    public string SummaryWithTime(Func<DateTime, string> timeOf) => WithTime(Summary ?? Line, timeOf);
+
+    private string WithTime(string text, Func<DateTime, string> timeOf) => When is { } when
+        ? text.Replace("{when}", timeOf(when))
+        : text.Replace(" {when}", "").Replace("{when}", "");
 }
 
-public sealed record AlertSection(string Heading, IReadOnlyList<string> Items);
+/// <summary>NeedsHeading: the items say nothing without it, such as a list of names</summary>
+public sealed record AlertSection(string Heading, IReadOnlyList<string> Items, bool NeedsHeading = false);

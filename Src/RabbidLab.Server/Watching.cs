@@ -35,6 +35,16 @@ public sealed partial class Watching
     /// <summary>new sightings from one computer</summary>
     public const int MostAnHour = 20;
 
+    // what the client did, as Text words it
+    private static readonly string[] Outcomes =
+    [
+        "ended it",
+        "could not end it",
+        "did not end it",
+        "blocked the file",
+        "blocked the computer's network",
+    ];
+
     /// <summary>seen again this soon, it's still the same one</summary>
     public static readonly TimeSpan Same = TimeSpan.FromMinutes(2);
 
@@ -403,6 +413,9 @@ public sealed partial class Watching
         }
         return string.Join(" ", parts);
     }
+
+    /// <summary>Text with ** around what the client did</summary>
+    public static string Marked(string text) => Outcomes.Aggregate(text, AlertCard.Bold);
 
     private static string WhoseText(Sighting seen) => seen.How switch
     {

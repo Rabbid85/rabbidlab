@@ -230,6 +230,7 @@ public static class ServerServices
             : new NoNamesCertificate());
         services.AddSingleton<IInstallName, RegistryInstallName>();
         services.AddSingleton<ConsoleNames>();
+        services.AddSingleton<ConsoleLinks>();
     }
 
     [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]

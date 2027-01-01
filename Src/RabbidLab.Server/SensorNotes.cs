@@ -11,6 +11,8 @@ public sealed class SensorNotes(
 {
     private const int MostNames = 8;
     private const int MostListed = 15;
+    private const string SensorsPage = "sensors";
+    private const string BackAfter = "Back up after ";
 
     /// <summary>down by itself, not because of what it depends on</summary>
     public List<Sensor> AllDown { get; } =
@@ -25,6 +27,8 @@ public sealed class SensorNotes(
         var behind = NamesBehind(sensor);
         var others = NamesOf(AllDown.Where(other => other != sensor));
         var title = isRepeat ? $"{sensor.Name} is still down" : $"{sensor.Name} is down";
+        var soFar = isRepeat ? "" : " so far";
+        var downFor = $"Down for {lasted}{soFar}";
 
         List<(string, string)> facts =
         [
@@ -36,22 +40,28 @@ public sealed class SensorNotes(
         ];
         List<AlertSection> sections =
         [
-            new("🔴 What happened", [result, SensorKinds.Describe(sensor), $"Down for {lasted}{(isRepeat ? "" : " so far")}"]),
+            new("🔴 What happened", [result, SensorKinds.Describe(sensor), downFor]),
         ];
         if (behind.Count > 0)
         {
             var verb = behind.Count == 1 ? "does" : "do";
             facts.Add(("Dependent sensors", Few(behind)));
-            sections.Add(new("⏳ Dependent sensors", [$"{Few(behind)} {verb} not alert while this sensor is down"]));
+            sections.Add(new("⏳ Dependent sensors", [$"{Few(behind)} {verb} not alert while this sensor is down"], NeedsHeading: true));
         }
         if (others.Count > 0)
         {
-            sections.Add(new("🔻 Also down", [Few(others)]));
+            sections.Add(new("🔻 Also down", [Few(others)], NeedsHeading: true));
         }
         sections.Add(new("📍 Where", [Where(sensor)]));
 
         var line = isRepeat ? "Down since {when}." : "Stopped responding at {when}.";
-        return new MailNote(title, "down", facts, new AlertCard("down", title, line, sections, Product.Lab, since));
+        var card = new AlertCard("down", title, line, sections, Product.Lab, since)
+        {
+            Summary = $"{line} **Down for {lasted}**{soFar}.",
+            InSummary = [downFor],
+            Page = SensorsPage,
+        };
+        return new MailNote(title, "down", facts, card);
     }
 
     /// <summary>several that went down around the same time</summary>
@@ -81,21 +91,26 @@ public sealed class SensorNotes(
             if (behind.Count > 0)
             {
                 facts.Add(($"Dependent on {sensor.Name}", Few(behind)));
-                sections.Add(new($"⏳ Dependent on {sensor.Name}", [Few(behind)]));
+                sections.Add(new($"⏳ Dependent on {sensor.Name}", [Few(behind)], NeedsHeading: true));
             }
         }
         facts.Add(("Since", $"{Local(first)} ({(isAtOnce ? "all at once" : $"all within {Span(spread)}")})"));
         if (others.Count > 0)
         {
             facts.Add(("Also down", Few(others)));
-            sections.Add(new("🔻 Also down", [Few(others)]));
+            sections.Add(new("🔻 Also down", [Few(others)], NeedsHeading: true));
         }
         facts.Add(("Still up", stillUp));
-        sections.Add(new("🟢 Still up", [stillUp]));
+        sections.Add(new("🟢 Still up", [stillUp], NeedsHeading: true));
 
         var title = $"{sensors.Count} sensors are down";
         var line = isAtOnce ? "All went down at {when}." : $"All went down within {Span(spread)} of {{when}}.";
-        return new MailNote(title, "down", facts, new AlertCard("many", title, line, sections, Product.Lab, first));
+        var card = new AlertCard("many", title, line, sections, Product.Lab, first)
+        {
+            Summary = AlertCard.Bold(line, "All went down"),
+            Page = SensorsPage,
+        };
+        return new MailNote(title, "down", facts, card);
     }
 
     public static MailNote BackUp(Sensor sensor, SensorState state, DateTime now)
@@ -115,7 +130,13 @@ public sealed class SensorNotes(
             new("🟢 Now", [state.Ms is null ? "Responding" : $"Response time {state.Ms} ms", outage]),
             new("📍 Where", [what, Where(sensor)]),
         ];
-        var card = new AlertCard("up", title, "Responding again since {when}.", sections, Product.Lab, state.Since ?? now);
+        const string line = "Responding again since {when}.";
+        var card = new AlertCard("up", title, line, sections, Product.Lab, state.Since ?? now)
+        {
+            Summary = $"{line} {BoldTime(outage)}.",
+            InSummary = [outage],
+            Page = SensorsPage,
+        };
         return new MailNote(title, "up", facts, card);
     }
 
@@ -124,7 +145,11 @@ public sealed class SensorNotes(
         const string line = "The sensor is still responding. This is a warning only.";
         var title = $"{sensor.Name}: {state.Note}";
         var what = SensorKinds.Describe(sensor);
-        var card = new AlertCard("warn", title, line, [new("🟡 Details", [what, Where(sensor)])], Product.Lab);
+        var card = new AlertCard("warn", title, line, [new("🟡 Details", [what, Where(sensor)])], Product.Lab)
+        {
+            Summary = AlertCard.Bold(line, "still responding"),
+            Page = SensorsPage,
+        };
         return new MailNote(title, "warn", [("Sensor", what), ("Group", GroupOf(sensor))], card);
     }
 
@@ -140,9 +165,18 @@ public sealed class SensorNotes(
         ];
         List<AlertSection> sections = [new("📍 Sensor", [what, Where(sensor)])];
         var foot = $"{Product.Lab} · sent by {PersonName.Shown(by)}";
-        var card = new AlertCard("test", $"Test alert for {sensor.Name}", line, sections, foot);
+        var card = new AlertCard("test", $"Test alert for {sensor.Name}", line, sections, foot)
+        {
+            Summary = AlertCard.Bold(line, "Nothing is down"),
+            Page = SensorsPage,
+        };
         return new MailNote($"Test: {sensor.Name} is down", "down", facts, card);
     }
+
+    // "Back up after 11 minutes down", the time is what matters
+    private static string BoldTime(string outage) => outage.StartsWith(BackAfter, StringComparison.Ordinal)
+        ? $"{BackAfter}**{outage[BackAfter.Length..]}**"
+        : $"**{outage}**";
 
     public static string Span(TimeSpan time)
     {

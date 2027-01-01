@@ -362,7 +362,11 @@ public sealed partial class EventAlerts
             facts.Add(("About", about));
         }
 
-        var card = new AlertCard(tone, title, text, [new("🔔 Alert", [name, severity])], Product.Lab, at, rule.Severity);
+        var card = new AlertCard(tone, title, text, [new("🔔 Alert", [name, severity])], Product.Lab, at, rule.Severity)
+        {
+            Summary = rule.Event == Watching.Event ? Watching.Marked(text) : null,
+            Page = "alerts",
+        };
         return new MailNote(title, tone, facts, card);
     }
 }

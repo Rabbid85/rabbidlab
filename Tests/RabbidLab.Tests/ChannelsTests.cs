@@ -184,7 +184,7 @@ public sealed class ChannelsTests : AppTests
         await App.Minutes(3);
         var note = App.Hooks.Sent.Single(h => h.Kind == "discord").Note;
 
-        var discord = JsonSerializer.Serialize(ChannelCards.Discord(note.Card!));
+        var discord = JsonSerializer.Serialize(ChannelCards.Discord(note.Card!, null));
         var embed = JsonSerializer.Serialize(ChannelCards.Body("discord", note));
         var slack = JsonSerializer.Serialize(ChannelCards.Body("slack", note));
         var teams = JsonSerializer.Serialize(ChannelCards.Body("teams", note));
@@ -193,7 +193,7 @@ public sealed class ChannelsTests : AppTests
         Assert.Equal("down", note.Card!.Banner);
         Assert.Contains("\"flags\":32768", discord);
         Assert.Contains("\"type\":17", discord);
-        Assert.Contains("Assets/alerts/down.png", discord);
+        Assert.Contains("Assets/alerts/icons/down.png", discord);
         // a _ in a name is not formatting, and Discord shows t:...:t in each reader's own time zone
         Assert.Contains("## Gate\\\\_way is down", discord);
         Assert.Matches("t:[0-9]+:t", discord);
@@ -217,16 +217,71 @@ public sealed class ChannelsTests : AppTests
         await App.Services.GetRequiredService<EventAlerts>().Handle(fact, CancellationToken.None);
         var note = App.Hooks.Sent.Single(h => h.Kind == "discord").Note;
 
-        Assert.Contains($"Assets/alerts/{severity}.png", JsonSerializer.Serialize(ChannelCards.Discord(note.Card!)));
+        Assert.Contains($"Assets/alerts/icons/{severity}.png", JsonSerializer.Serialize(ChannelCards.Discord(note.Card!, null)));
         Assert.Contains($"\"card\":{{\"state\":\"{state}\"", JsonSerializer.Serialize(ChannelCards.Body("webhook", note)));
+        Assert.Equal("alerts", note.Card!.Page);
     }
 
     [Fact]
-    public void Every_alert_picture_is_there()
+    public void Every_alert_picture_is_there_wide_and_as_a_square_icon()
     {
         string[] pictures = ["down", "up", "warn", "test", "many", "critical", "warning", "info", "offline", "online"];
 
         Assert.All(pictures, picture => Assert.True(File.Exists(Path.Combine(Repo.Assets, "alerts", $"{picture}.png")), picture));
+        Assert.All(pictures, picture => Assert.True(File.Exists(Path.Combine(Repo.Assets, "alerts", "icons", $"{picture}.png")), picture));
+    }
+
+    [Fact]
+    public async Task In_Discord_an_alert_is_a_sentence_with_its_icon_beside_it_and_a_button_to_its_page()
+    {
+        var admin = await App.SignedIn();
+        await admin.SetAlerts(0, await admin.AddChannel("Lab", "discord", "https://discord.com/api/webhooks/1302/secrettoken"));
+        await admin.PostAsJsonAsync("/api/sensors", new { kind = "ping", target = "192.0.2.1", name = "Gateway" }).Ok();
+        App.Probe.Finds["192.0.2.1"] = new Probe(false, Note: "No reply");
+        await App.Minutes(3);
+        var card = App.Hooks.Sent.Single(h => h.Kind == "discord").Note.Card!;
+
+        var linked = JsonSerializer.SerializeToElement(ChannelCards.Discord(card, "https://lab.contoso.com/#sensors"));
+        var bare = JsonSerializer.Serialize(ChannelCards.Discord(card, null));
+        var parts = linked.GetProperty("components")[0].GetProperty("components");
+        var words = parts[0].GetProperty("components")[0].GetProperty("content").GetString()!.Split('\n');
+        var button = parts[1].GetProperty("components")[0];
+
+        Assert.Equal("sensors", card.Page);
+        Assert.Equal("## Gateway is down", words[0]);
+
+        // how long it has been down is in the sentence, so the small print leaves it out
+        Assert.Matches(@"^Stopped responding at <t:[0-9]+:t>\. \*\*Down for [0-9]+ \w+\*\* so far\.$", words[1]);
+        Assert.StartsWith("-# No reply · ", words[2]);
+        Assert.EndsWith("checked every minute", words[2]);
+        Assert.DoesNotContain("Down for", words[2]);
+        Assert.Equal(3, words.Length);
+
+        Assert.Equal(11, parts[0].GetProperty("accessory").GetProperty("type").GetInt32());
+        Assert.Equal("Open in Rabbid Lab", button.GetProperty("label").GetString());
+        Assert.Equal("https://lab.contoso.com/#sensors", button.GetProperty("url").GetString());
+        Assert.DoesNotContain("accent_color", bare);
+        Assert.DoesNotContain("\"style\":5", bare);
+    }
+
+    [Fact]
+    public void What_the_client_did_about_a_watched_program_is_in_bold()
+    {
+        Assert.Equal("Run by CONTOSO\\kim. The client **ended it**.", Watching.Marked("Run by CONTOSO\\kim. The client ended it."));
+        Assert.Equal("The client **could not end it**: Access is denied.", Watching.Marked("The client could not end it: Access is denied."));
+        Assert.Equal("Nothing was done on the computer.", Watching.Marked("Nothing was done on the computer."));
+    }
+
+    [Fact]
+    public void A_link_to_the_console_is_https_when_there_is_one_and_has_no_port_when_443_answers()
+    {
+        Assert.Equal("https://lab.contoso.com", ConsoleLinks.Address(["https://*:8420", "https://*:443", "http://*:80"], "lab.contoso.com"));
+        Assert.Equal("https://lab.contoso.com:8420", ConsoleLinks.Address(["http://*:80", "https://*:8420"], "lab.contoso.com"));
+        Assert.Equal("http://lab01:8421", ConsoleLinks.Address(["http://+:8421"], "lab01"));
+        Assert.Null(ConsoleLinks.Address([], "lab01"));
+
+        // an alert with no page gets no button
+        Assert.Null(App.Services.GetRequiredService<ConsoleLinks>().To(null));
     }
 
     [Fact]

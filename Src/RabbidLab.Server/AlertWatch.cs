@@ -16,6 +16,9 @@ public sealed class AlertWatch(
 {
     private const int SignInMinutes = 10;
     private const string NoAddress = "Unknown address";
+    private const string DevicesPage = "seats";
+    private const string UpdatesPage = "settings/updates";
+    private const string SignInPage = "settings/signin";
 
     private readonly DateTime started = clock.GetUtcNow().UtcDateTime;
 
@@ -133,24 +136,36 @@ public sealed class AlertWatch(
     {
         var title = $"{client.Computer} stopped checking in";
         var minutes = Math.Round((Now - client.LastSeen).TotalMinutes);
+        var silent = $"No check-in for {minutes} minutes";
         List<AlertSection> sections =
         [
             new("🔴 What happened",
             [
-                $"No check-in for {minutes} minutes",
+                silent,
                 client.User is null ? "No user signed in" : $"Signed-in user: {client.User}",
             ]),
             new("📍 Where", [client.Address ?? "Address unknown", client.Os ?? "Windows"]),
         ];
-        var card = new AlertCard("down", title, "The client last checked in at {when}.", sections, Product.Lab, client.LastSeen, "offline");
+        const string line = "The client last checked in at {when}.";
+        var card = new AlertCard("down", title, line, sections, Product.Lab, client.LastSeen, "offline")
+        {
+            Summary = $"{line} **{silent}**.",
+            InSummary = [silent],
+            Page = DevicesPage,
+        };
         return new MailNote(title, "down", [("Computer", client.Computer), ("Last checked in", client.LastSeen.ToString("u"))], card);
     }
 
     private static MailNote BackNote(Client client)
     {
+        const string line = "The client checked in again at {when}.";
         var title = $"{client.Computer} is checking in again";
         List<AlertSection> sections = [new("🟢 Now", ["Online", client.Address ?? "Address unknown"])];
-        var card = new AlertCard("up", title, "The client checked in again at {when}.", sections, Product.Lab, client.LastSeen, "online");
+        var card = new AlertCard("up", title, line, sections, Product.Lab, client.LastSeen, "online")
+        {
+            Summary = AlertCard.Bold(line, "checked in again"),
+            Page = DevicesPage,
+        };
         return new MailNote(title, "up", [("Computer", client.Computer)], card);
     }
 
@@ -186,15 +201,24 @@ public sealed class AlertWatch(
             new("🆕 What's new", [$"Version {version}", "Release notes are under What's new in the console"]),
         ];
         var line = $"Installed version: {installed}. Install the update in Settings > Updates.";
-        var card = new AlertCard("up", title, line, sections, Product.Lab, Picture: "info");
+        var card = new AlertCard("up", title, line, sections, Product.Lab, Picture: "info")
+        {
+            Summary = AlertCard.Bold(line, "Settings > Updates"),
+            Page = UpdatesPage,
+        };
         return new MailNote(title, "note", [("Installed version", installed), ("Available version", version)], card);
     }
 
     private static MailNote FailedNote(UpdateState state)
     {
         var title = $"{Product.Title} {state.Available} failed to install";
-        List<AlertSection> sections = [new("🔴 Error", [state.Message])];
-        var card = new AlertCard("down", title, $"Version {state.Version} is still installed.", sections, Product.Lab, Picture: "critical");
+        var line = $"Version {state.Version} is still installed.";
+        List<AlertSection> sections = [new("🔴 Error", [state.Message], NeedsHeading: true)];
+        var card = new AlertCard("down", title, line, sections, Product.Lab, Picture: "critical")
+        {
+            Summary = AlertCard.Bold(line, "still installed"),
+            Page = UpdatesPage,
+        };
         return new MailNote(title, "down", [("Installed version", state.Version), ("Error", state.Message)], card);
     }
 
@@ -261,9 +285,14 @@ public sealed class AlertWatch(
 
     private MailNote LockedNote(FailedSignIn signIn)
     {
+        const string line = "Unlock the account in Settings > Sign-in.";
         var title = $"{signIn.Account} is locked out after too many failed sign-ins";
-        List<AlertSection> sections = [new("🔐 Last attempt from", [signIn.From])];
-        var card = new AlertCard("down", title, "Unlock the account in Settings > Sign-in.", sections, Product.Lab, Now, "critical");
+        List<AlertSection> sections = [new("🔐 Last attempt from", [signIn.From], NeedsHeading: true)];
+        var card = new AlertCard("down", title, line, sections, Product.Lab, Now, "critical")
+        {
+            Summary = AlertCard.Bold(line, "Settings > Sign-in"),
+            Page = SignInPage,
+        };
         return new MailNote(title, "down", [("Account", signIn.Account), ("Last attempt from", signIn.From)], card);
     }
 
@@ -271,8 +300,14 @@ public sealed class AlertWatch(
     {
         var title = $"{signIns.Count} failed sign-ins for {account}";
         var from = signIns.Select(signIn => signIn.From).Distinct().ToList();
-        List<AlertSection> sections = [new("🔐 From", [.. from.Take(8)])];
-        var card = new AlertCard("warn", title, "In the 10 minutes before {when}.", sections, Product.Lab, Now, "warning");
+        List<string> listed = [.. from.Take(8)];
+        List<AlertSection> sections = [new("🔐 From", listed, NeedsHeading: true)];
+        var card = new AlertCard("warn", title, "In the 10 minutes before {when}.", sections, Product.Lab, Now, "warning")
+        {
+            Summary = $"In the 10 minutes before {{when}}, from {PlainText.Listed([.. listed.Select(address => $"**{address}**")])}.",
+            InSummary = listed,
+            Page = SignInPage,
+        };
         return new MailNote(title, "warn", [("Account", account), ("From", string.Join(", ", from))], card);
     }
 

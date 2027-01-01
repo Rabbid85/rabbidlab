@@ -3,7 +3,7 @@ using System.Net;
 namespace RabbidLab.Server;
 
 /// <summary>posts to discord, teams, slack, ntfy or a webhook</summary>
-public sealed class ChannelSender : IChannelSender
+public sealed class ChannelSender(ConsoleLinks links) : IChannelSender
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(5);
@@ -25,7 +25,7 @@ public sealed class ChannelSender : IChannelSender
         }
     }
 
-    private static async Task<HttpResponseMessage> Post(string kind, string url, MailNote note, CancellationToken stop)
+    private async Task<HttpResponseMessage> Post(string kind, string url, MailNote note, CancellationToken stop)
     {
         if (kind == "ntfy")
         {
@@ -37,7 +37,17 @@ public sealed class ChannelSender : IChannelSender
         if (kind == "discord" && note.Card is { } card)
         {
             var separator = url.Contains('?') ? "&" : "?";
-            var answer = await Post($"{url}{separator}with_components=true", ChannelCards.Discord(card), stop);
+            var withCards = $"{url}{separator}with_components=true";
+            var link = links.To(card.Page);
+            var answer = await Post(withCards, ChannelCards.Discord(card, link), stop);
+
+            // a webhook that may not send a button still gets the card
+            if (answer.StatusCode == HttpStatusCode.BadRequest && link is not null)
+            {
+                answer.Dispose();
+                answer = await Post(withCards, ChannelCards.Discord(card, null), stop);
+            }
+
             if (answer.StatusCode != HttpStatusCode.BadRequest)
             {
                 return answer;
