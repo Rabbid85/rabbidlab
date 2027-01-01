@@ -196,6 +196,35 @@ public sealed class DirectoryChangesTests : DirectoryToolsTestsBase
     }
 
     [Fact]
+    public async Task One_member_AD_refuses_does_not_stop_the_others_but_no_rights_on_the_group_does()
+    {
+        await Connect();
+        var none = CancellationToken.None;
+        const string staff = $"CN=Lab Staff,{Lab}";
+        string[] people = [$"CN=Avery Cole,{Lab}", $"CN=Jordan Reyes,{Lab}", $"CN=Boss,{Lab}"];
+        var tries = 0;
+        var code = LdapRefused.Unwilling;
+        ad.Fail = operation => operation == $"modify {staff} member" && ++tries == 2 ? new LdapRefused(code, "Not this one") : null;
+
+        var one = await tools.ChangeMembers(staff, people, [], none);
+        var added = ad.Mods.Where(change => change.Dn == staff).Select(change => change.Mod.Values.Single()).ToList();
+
+        tries = 0;
+        code = LdapRefused.InsufficientRights;
+        var noRights = await tools.ChangeMembers(staff, [], people, none);
+
+        ad.Fail = operation => operation == $"modify {staff} member" ? new LdapRefused(LdapRefused.Unwilling, "no") : null;
+        string[] many = [.. Enumerable.Range(1, 7).Select(number => $"CN=Person {number},{Lab}")];
+        var all = await tools.ChangeMembers(staff, many, [], none);
+
+        Assert.Equal("Jordan Reyes: Not this one.", one);
+        Assert.Equal([people[0], people[2]], added);
+        Assert.EndsWith("does not have permission to change Lab Staff.", noRights);
+        Assert.Equal(2, tries);
+        Assert.Equal("Person 1: no; Person 2: no; Person 3: no; Person 4: no; Person 5: no; and 2 more.", all);
+    }
+
+    [Fact]
     public async Task An_account_that_was_only_half_made_is_taken_away_again_whatever_stopped_it()
     {
         await Connect();

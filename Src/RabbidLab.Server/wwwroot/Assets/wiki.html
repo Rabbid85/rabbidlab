@@ -614,12 +614,13 @@
   <ol>
     <li>To change several objects at once, tick them on the left (Shift-click selects a range), then select <b>Actions</b> in the toolbar, or right-click one of them. The bar shows how many are selected, and <b>Clear</b> beside it unticks them all. A right-click on a row that is not ticked opens the menu for that row only.</li>
     <li>Select a category: <b>Account</b> (enable, disable, unlock, expiration), <b>Password</b>, <b>Groups</b>, <b>Security</b> or <b>Organization</b> (edit properties, rename, move).</li>
-    <li>Groups have <b>Members</b> (add, remove, copy from or to another group) and <b>Member of</b>. Computers have <b>Account</b>, <b>Groups</b> and <b>Organization</b>.</li>
+    <li>Groups have <b>View members</b>, <b>Add members</b>, <b>Remove members</b>, <b>Copy members</b> (from or to another group) and <b>Member of</b>. Users and computers have <b>View groups</b>, <b>Add to groups</b>, <b>Remove from groups</b> and <b>Copy groups</b>. Computers have <b>Account</b>, <b>Groups</b> and <b>Organization</b>.</li>
     <li>The menu lists only the actions that apply. With several objects selected, each item shows how many of them it applies to.</li>
     <li>The panel's <b>Attributes</b> tab lists every attribute of the user, group or computer in Active Directory, as ADSI Edit shows them. Search filters the list, <b>Show empty</b> adds attributes with no value, and <b>Export</b> saves them as a CSV file. Each row's <b>⋯</b> (or a right-click) copies the attribute and, with the Edit attributes permission, edits or clears it. <b>Attribute browser</b> opens the same object in the Attribute browser.</li>
     <li>In the panel, <b>Member of</b> and a group's <b>Members</b> have a tick on each row and <b>Select all</b> above them. Tick some, then select <b>Remove</b> to remove them all at once; you are asked to confirm when more than one is selected. The cross on a row removes only that one.</li>
-    <li><b>Add to groups</b> and <b>Add members</b> show the OUs of the domain with what is in them. Tick users, groups or computers one by one, or tick an OU to select everything in it and then untick the ones you do not want. Members the group already has are ticked and cannot be changed. The bottom of the window shows who is selected.</li>
-    <li>The remove and copy actions show a list with a tick on each item. Search to filter it, and tick as many items as you need. <b>Select all shown</b> ticks every item in the filtered list.</li>
+    <li><b>Add members</b> and <b>Add to groups</b> only add. The left shows the OUs of the domain with everybody who is not in the group yet: tick them one by one, or tick an OU to select everything in it. The right lists who will be added, and unticking somebody there leaves them out.</li>
+    <li><b>Remove members</b> and <b>Remove from groups</b> only remove. The left lists the members, and the right lists who will be removed.</li>
+    <li>Nothing changes until you select the button at the bottom, which says how many it adds or removes. Every change has <b>Undo</b>.</li>
   </ol>
   <p>Protected and built-in accounts and groups can also be changed; Active Directory rejects any change the service account does not have permission to make. Some actions are never offered: changing the password or sign-in settings of the <span data-app>Rabbid Lab</span> service account, or deleting it (it would lock itself out); disabling, moving or deleting a domain controller; and deleting a built-in group. Every change is recorded in Activity.</p>
 </article>
@@ -687,9 +688,17 @@
   </ol>
   <h3>Add or remove members</h3>
   <ol>
-    <li>Select the group. Its panel lists its members under Members.</li>
-    <li>Select <b>Add members</b> and tick the users, groups or computers to add. Tick an OU to select everything in it. Then select the button at the bottom, which says how many members it adds.</li>
-    <li>To remove a member, select the cross beside it.</li>
+    <li>Right-click the group, or tick it and select <b>Actions</b>. Then select <b>Add members</b> or <b>Remove members</b>.</li>
+    <li>Tick who to add or remove at the left. When you add, tick an OU to select everything in it.</li>
+    <li>Check the list at the right, then select the button at the bottom.</li>
+  </ol>
+  <p>To add or remove many at once, select <b>Paste a list</b> and paste names, logon names or email addresses, such as a column from Excel. It is under <b>More ways to add</b> when you add, together with <b>Copy from another group</b>. Both only tick the ones they find, so you can check them first.</p>
+  <p>If Active Directory refuses one member, the others are still added, and the message says who was refused and why. Adding somebody to a privileged group, such as Domain Admins, asks you to confirm.</p>
+  <h3>See who is in a group</h3>
+  <ol>
+    <li>Select the number in the <b>Members</b> column, or <b>View members</b> in the group's menu.</li>
+    <li>Tick members to move them to other groups, add them to other groups, copy their names or export them.</li>
+    <li>Select a member to see their groups. <b>Back to</b> at the top returns to the list.</li>
   </ol>
   <h3>Several members and several groups</h3>
   <ol>
@@ -697,7 +706,7 @@
     <li>Tick the groups in <a href="#ad/groups">Groups</a>. You can also choose the members and the groups in the strip itself.</li>
     <li>Select <b>Add</b> or <b>Remove</b> in the strip. It says how many of them are in those groups already.</li>
   </ol>
-  <p>You can also change a user's group memberships from their panel in <a href="#ad/users">Users</a>.</p>
+  <p><b>Add members</b>, <b>Remove members</b> and <b>View members</b> also work for several groups at once: tick the groups first. A user's groups work the same way, with <b>View groups</b>, <b>Add to groups</b> and <b>Remove from groups</b> in <a href="#ad/users">Users</a>.</p>
   <p class="tip"><a href="#ad/groups/empty">Empty groups</a> lists groups with no members, for cleanup.</p>
 </article>
 

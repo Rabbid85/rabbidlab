@@ -394,6 +394,16 @@
     reload();
   };
 
+  // after who is in what changed and nobody knows how much of it: every other list is stale
+  async function readAfterMembers(page) {
+    for (const other of ['users', 'groups', 'computers'].filter((one) => one !== open.page)) {
+      delete lists[other];
+    }
+    if (open.page !== page) {
+      await reload();
+    }
+  }
+
   // --- export ---
   function exportCsv(page, rows, name) {
     const { csv } = pages[page];
@@ -419,7 +429,12 @@
 
     const dots = event.target.closest('[data-row-menu]');
     const row = event.target.closest('[data-i]');
-    if (dots) {
+    const number = event.target.closest('[data-view]');
+    if (number) {
+      const key = keyOf(open.page, shown[Number(row.dataset.i)]);
+      const keys = ticked[open.page].has(key) ? ticked[open.page] : new Set([key]);
+      R.directoryCommands.run(number.dataset.view, open.page, rowsOf(keys));
+    } else if (dots) {
       openActions(dots, new Set([keyOf(open.page, shown[Number(dots.dataset.rowMenu)])]));
     } else if (row) {
       R.directoryPanel.toggle(open.page, shown[Number(row.dataset.i)]);
@@ -500,5 +515,5 @@
     }
   });
 
-  Object.assign(directory, { read, reload, draw, drawTicks, drawBanner, exportCsv, openWhenRead });
+  Object.assign(directory, { read, reload, readAfterMembers, draw, drawTicks, drawBanner, exportCsv, openWhenRead });
 })();

@@ -182,6 +182,7 @@
 .xact-item small + .xact-more { margin-left: 8px; }
 .xact-item.out { color: #FF8A97; }
 .xact-item:disabled { opacity: .45; cursor: default; }
+.xact-item:disabled small { color: var(--title); } /* it says why */
 .xact-item:disabled:hover { background: none; }
 .xact hr { margin: 6px -6px; border: 0; border-top: 1px solid var(--line); }
 

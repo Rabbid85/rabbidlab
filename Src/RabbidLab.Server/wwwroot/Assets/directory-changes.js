@@ -39,12 +39,6 @@
     return rows.length === 1 ? displayName(rows[0]) : count(rows.length, ...pages[page].nouns);
   }
 
-  // only the ones it isn't in yet, and never itself
-  function notIn(row, groups) {
-    const isIn = (group) => (row.groups || []).some((one) => sameText(one.dn, group.dn));
-    return groups.filter((group) => !isIn(group) && !sameText(group.dn, row.dn)).map((group) => group.dn);
-  }
-
   // one user is quick to read, anything else needs the whole list
   async function readAgain(page, row) {
     const index = page === 'users' && row ? (lists.users || []).findIndex((user) => sameText(user.username, row.username)) : -1;
@@ -59,15 +53,32 @@
     }
   }
 
-  function undoAction(ids, host = null) {
-    return ids.length ? { label: 'Undo', run: () => R.undo(ids, { host }), changes: ids } : null;
+  // where the work and what came of it are shown. clear is for an Undo that was cancelled
+  const thePage = { host: $('dir-lib'), tell: R.toast, clear: R.toasts.closeWorking };
+  let shownIn = thePage;
+
+  // a window that's open over the page shows it itself, nothing gives it back to the page
+  function showIn(place = thePage) {
+    shownIn = place;
   }
 
-  async function sendAll(rows, doing, request) {
+  const tell = (...words) => shownIn.tell(...words);
+
+  function undoAction(ids, place = {}) {
+    return ids.length ? { label: 'Undo', run: () => R.undo(ids, place), changes: ids } : null;
+  }
+
+  async function sendAll(rows, { doing, request, isInOrder }) {
+    const { host } = shownIn;
     const result = { answers: [], failed: [], warnings: [], undoable: [] };
     for (const [index, row] of rows.entries()) {
+      const isStuck = result.failed.length + result.warnings.length > 0;
+      if (isInOrder && isStuck) {
+        break;
+      }
+
       const name = displayName(row);
-      R.busy($('dir-lib'), doing, rows.length > 1 ? `${index + 1} of ${rows.length}: ${name}` : name);
+      R.busy(host, doing, rows.length > 1 ? `${index + 1} of ${rows.length}: ${name}` : name);
       try {
         const answer = await R.send(...request(row));
         result.answers.push([row, answer]);
@@ -84,23 +95,26 @@
     return result;
   }
 
-  function sayResult(rows, done, { failed, warnings, undoable }) {
-    const action = undoAction(undoable, $('dir-lib'));
-    if (!failed.length) {
-      R.toast(done, warnings[0] || '', { tone: warnings.length ? 'warn' : '', action });
+  function sayResult(rows, done, { answers, failed, warnings, undoable }) {
+    const action = undoAction(undoable, shownIn);
+    const problems = [...failed, ...warnings];
+    if (!problems.length) {
+      tell(done, '', { action });
       return;
     }
 
-    const worked = rows.length - failed.length;
-    const title = worked ? `Completed for ${worked} of ${rows.length}.` : 'The operation failed.';
-    R.toast(title, failed[0], { tone: 'warn', action });
-    if (failed.length > 1) {
-      say('dir-problem', failed.join(' '));
+    let title = 'Some changes failed.';
+    if (failed.length) {
+      title = answers.length ? `Completed for ${answers.length} of ${rows.length}.` : 'The operation failed.';
+    }
+    tell(title, problems[0], { tone: 'warn', action });
+    if (problems.length > 1) {
+      say('dir-problem', problems.join(' '));
     }
   }
 
-  // done is what the toast says when it all worked. answers [row, answer] for each one that did
-  async function run(page, rows, { doing, done, request, isDelete = false }) {
+  // done is what it says when it all worked. isInOrder stops at the first one that didn't. answers [row, answer] for each one that did
+  async function run(page, rows, { doing, done, request, isDelete = false, isInOrder = false }) {
     if (!rows.length) {
       // nothing to change, so the switch goes back
       R.directoryPanel.draw();
@@ -109,13 +123,14 @@
 
     say('dir-problem', '');
     say('dir-note', '');
-    const result = await sendAll(rows, doing, request);
+    const { host } = shownIn;
+    const result = await sendAll(rows, { doing, request, isInOrder });
     try {
       await readAgain(page, rows.length === 1 && !isDelete ? rows[0] : null);
     } catch (error) {
       say('dir-problem', error.message);
     }
-    R.busy($('dir-lib'), '');
+    R.busy(host, '');
 
     R.directoryMembership.forget();
     directory.draw();
@@ -124,5 +139,5 @@
     return result.answers;
   }
 
-  R.directoryChanges = { requests, run, who, notIn, readAgain, undoAction };
+  R.directoryChanges = { requests, run, who, readAgain, undoAction, showIn, tell };
 })();

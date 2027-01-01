@@ -114,7 +114,7 @@
     return `Find a ${words.join(', ')} or OU`;
   }
 
-  // answer is a promise of { things, there, note }. button gets how many are ticked for its words, pick gets those
+  // answer is a promise of { things, there, on, note }. button gets how many are ticked for its words, pick gets those
   async function openMany(what) {
     show(what, findHint(what.kinds));
     $('place-names').textContent = '';

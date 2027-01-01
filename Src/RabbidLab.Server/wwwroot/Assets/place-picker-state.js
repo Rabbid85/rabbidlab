@@ -40,15 +40,16 @@
   }
 
   // places: { dn, name, fixed }, to pick one of them. things: { dn, name, kind, about, row }, to tick as many as you want
-  // there are the DNs of the things that are ticked already and stay that way. at is the line it opens on
-  function makeState({ places = [], things = null, there = [], at = '' }) {
+  // there are the DNs of the things that are ticked already and stay that way, and on the ones that start with a tick
+  // at is the line it opens on. A thing's note is the small text at the end of its line
+  function makeState({ places = [], things = null, there = [], on = [], at = '' }) {
     const isMany = Boolean(things);
     const allPlaces = new Map();
     const allThings = new Map((things || []).toSorted(byName).map((thing) => [keyOf(thing.dn), thing]));
     const already = new Set(there.map(keyOf));
     const kinds = KINDS.filter(({ key }) => things?.some((thing) => thing.kind === key));
     const shown = new Set(kinds.map(({ key }) => key));
-    const picked = new Set();
+    const picked = new Set(on.map(keyOf));
     const unfolded = new Set();
     const [first] = isMany ? allThings.values() : places;
     const domain = first ? chainOf(first.dn)[0] : '';
@@ -190,6 +191,7 @@
       names,
       unfold,
       placeAt,
+      things: () => [...allThings.values()],
       pickedThings: () => [...picked].map((key) => allThings.get(key)),
     };
 

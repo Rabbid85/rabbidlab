@@ -34,6 +34,9 @@
       return item(command, label, { hint: number < total ? `${number} of ${total}` : '' });
     }
 
+    // there's nothing for it to do, and the hint says why
+    const off = (command, label, hint) => item(command, label, { disabled: true, hint });
+
     function toggle(flag, onLabel, offLabel) {
       const isOn = (user) => Boolean(user[FLAGS[flag].field]);
       return [
@@ -53,11 +56,15 @@
 
     // --- groups ---
     const isInGroup = (row) => row.groups?.length > 0;
+    const hasMembers = (group) => group.members > 0 || group.moreMembers;
     const addTo = item('groups-add', 'Add to groups…');
-    const removeFrom = some(isInGroup, 'groups-remove', 'Remove from groups…');
+    const removeFrom = some(isInGroup, 'groups-remove', 'Remove from groups…')
+      || off('groups-remove', 'Remove from groups…', 'In no groups');
+    const viewGroups = item('groups-view', 'View groups');
     const removeFromAll = some(isInGroup, 'groups-remove-all', 'Remove from all groups…');
 
     const ownGroups = () => [
+      viewGroups,
       addTo,
       removeFrom,
       removeFromAll,
@@ -65,10 +72,12 @@
     ];
 
     const ownMembers = () => [
+      item('members-view', 'View members'),
       item('members-add', 'Add members…'),
-      item('members-remove', 'Remove members…'),
+      some(hasMembers, 'members-remove', 'Remove members…') || off('members-remove', 'Remove members…', 'No members'),
       subMenu('Copy members', [item('members-copy', 'From another group…'), forOne('members-copy-to', 'To other groups…')]),
       subMenu('Member of', [
+        viewGroups,
         addTo,
         removeFrom,
         removeFromAll,

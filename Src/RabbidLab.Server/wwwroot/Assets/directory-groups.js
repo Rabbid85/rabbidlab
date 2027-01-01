@@ -4,7 +4,7 @@
   const { badge, fld, nameCell } = R;
   const { directory } = R;
   const {
-    NOTHING, groupType,
+    NOTHING, groupType, membersCell,
     column, dateColumn, monoColumn, yesColumn, whereColumn, memberOfColumn, whereField, membershipFields,
   } = R.directoryParts;
 
@@ -16,8 +16,6 @@
 
   // Domain Users and the like count members by primary group, so AD says they have none
   const isEmpty = (group) => group.members === 0 && !group.moreMembers && !group.system;
-
-  const membersCell = (group) => `<span class="num">${group.moreMembers ? '1,500+' : group.members.toLocaleString()}</span>`;
 
   const views = [
     ['Type', [

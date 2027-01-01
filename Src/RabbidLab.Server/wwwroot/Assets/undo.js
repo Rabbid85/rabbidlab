@@ -17,25 +17,25 @@
     };
   }
 
-  function sayResult({ said, done, problem }, count) {
+  function sayResult({ said, done, problem }, count, tell) {
     if (!problem) {
-      toast('Undo completed.', said || '');
+      tell('Undo completed.', said || '');
       return;
     }
     const title = done.length ? `Undid ${done.length} of ${count} changes.` : 'Could not undo the changes.';
-    toast(title, problem, { tone: 'warn' });
+    tell(title, problem, { tone: 'warn' });
   }
 
-  function sayProblem(error, count) {
+  function sayProblem(error, count, { tell, clear }) {
     if (error.cancelled) {
-      R.toasts.closeWorking();
+      clear();
       return;
     }
-    toast(count === 1 ? 'Could not undo the change.' : 'Could not undo the changes.', error.message, { tone: 'warn' });
+    tell(count === 1 ? 'Could not undo the change.' : 'Could not undo the changes.', error.message, { tone: 'warn' });
   }
 
-  // one id or several, null when nothing was undone
-  async function undo(changes, { host = null } = {}) {
+  // one id or several, null when nothing was undone. tell and clear are for a window that says it itself
+  async function undo(changes, { host = null, tell = toast, clear = R.toasts.closeWorking } = {}) {
     const ids = [...new Set([changes].flat().filter(Boolean))];
     if (!ids.length) {
       return null;
@@ -44,7 +44,7 @@
     const { panel } = R;
     const cover = host || (panel.el.open && !panel.tucked ? panel.body : null);
     const words = ids.length === 1 ? 'Undoing the change.' : `Undoing ${ids.length} changes.`;
-    toast(words, '', { stay: true });
+    tell(words, '', { stay: true });
     if (cover) {
       busy(cover, words);
     }
@@ -52,9 +52,9 @@
     let result = null;
     try {
       result = await askServer(ids);
-      sayResult(result, ids.length);
+      sayResult(result, ids.length, tell);
     } catch (error) {
-      sayProblem(error, ids.length);
+      sayProblem(error, ids.length, { tell, clear });
     } finally {
       if (cover) {
         busy(cover, '');

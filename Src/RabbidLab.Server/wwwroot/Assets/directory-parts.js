@@ -55,10 +55,14 @@
   const monoCell = (value) => (value ? `<span class="mono ell">${esc(value)}</span>` : '');
   const mutedCell = (value) => R.ell(value, 'muted');
 
-  function groupsCell(row) {
-    const names = groupNames(row);
-    return names.length ? `<span class="num" data-tip="${esc(names.join(', '))}">${names.length}</span>` : muted('0');
+  // a number opens the window with who or what it counts
+  function countCell(command, text, tip = '') {
+    return `<button type="button" class="count-link" data-view="${command}" data-tip="${esc(tip)}">${text}</button>`;
   }
+
+  const groupsCell = (row) => countCell('groups-view', groupNames(row).length.toLocaleString(), groupNames(row).join(', '));
+  const membersText = (group) => (group.moreMembers ? '1,500+' : group.members.toLocaleString());
+  const membersCell = (group) => countCell('members-view', membersText(group));
 
   // --- columns. w is in pixels ---
   const column = (key, label, w, get, options = {}) => ({ key, label, w, get, ...options });
@@ -103,6 +107,8 @@
     passwordWords,
     monoCell,
     mutedCell,
+    membersText,
+    membersCell,
     column,
     dateColumn,
     monoColumn,

@@ -26,15 +26,15 @@
     }
   }
 
-  function sayHow() {
-    toast('Could not copy to the clipboard.', 'Select the text and press Ctrl+C.', { tone: 'warn' });
+  function sayHow(tell = toast) {
+    tell('Could not copy to the clipboard.', 'Select the text and press Ctrl+C.', { tone: 'warn' });
   }
 
-  async function copyText(text, what, next = '') {
+  async function copyText(text, what, next = '', tell = toast) {
     if (await isCopied(text)) {
-      toast(`Copied ${what}.`, next);
+      tell(`Copied ${what}.`, next);
     } else {
-      sayHow();
+      sayHow(tell);
     }
   }
 

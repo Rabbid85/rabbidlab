@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.681 (2027-01-01)
+
+- Groups: Add members only adds and Remove members only removes, each in its own window. You tick at the left, and the right lists who will be added or removed.
+- View members shows who is in a group, and View groups what somebody is in. Move or add members to other groups from there. The number in the Members column opens it too.
+- Paste a list of names, logon names or email addresses to tick them all at once, or copy the members of another group.
+- If Active Directory refuses one member, the others are still added, and the message says who was refused and why.
+- Adding somebody to a privileged group asks you to confirm.
+
 ## 1.1.680 (2026-12-31)
 
 - Active Directory: Add members and Add to groups open a window with your OUs and what is in them. Tick an OU to select everything in it, then untick anybody you do not want.

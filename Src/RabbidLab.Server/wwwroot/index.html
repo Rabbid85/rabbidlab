@@ -60,8 +60,9 @@
 <link rel="stylesheet" href="Assets/lists.css">
 <link rel="stylesheet" href="Assets/filter-window.css">
 <link rel="stylesheet" href="Assets/side-panel.css">
-<link rel="stylesheet" href="Assets/object-picker.css">
+<link rel="stylesheet" href="Assets/pick-list.css">
 <link rel="stylesheet" href="Assets/directory.css">
+<link rel="stylesheet" href="Assets/members.css">
 <link rel="stylesheet" href="Assets/directory-strip.css">
 <link rel="stylesheet" href="Assets/org-chart.css">
 <link rel="stylesheet" href="Assets/attribute-browser.css">
@@ -271,8 +272,13 @@
 <script src="Assets/directory-attributes.js" defer></script>
 <script src="Assets/directory-details.js" defer></script>
 <script src="Assets/directory-panel.js" defer></script>
-<script src="Assets/object-picker.js" defer></script>
 <script src="Assets/directory-edit.js" defer></script>
+<script src="Assets/members-data.js" defer></script>
+<script src="Assets/members-list.js" defer></script>
+<script src="Assets/members-paste.js" defer></script>
+<script src="Assets/members-add.js" defer></script>
+<script src="Assets/members-remove.js" defer></script>
+<script src="Assets/members-view.js" defer></script>
 <script src="Assets/directory-group-commands.js" defer></script>
 <script src="Assets/directory-commands.js" defer></script>
 <script src="Assets/directory-menu.js" defer></script>
@@ -6420,23 +6426,134 @@
     <button type="button" class="primary" id="ren-save">Rename</button>
   </div>
 </dialog>
-<!-- object-picker.js -->
-<dialog class="dialog wide" id="gp-dialog" aria-labelledby="gp-title">
-  <h2 id="gp-title">Add to groups</h2>
-  <p class="dialog-lead" id="gp-lead"></p>
-  <div class="pk-bar">
-    <label class="side-find pk-find">
-      <svg><use href="#i-search"/></svg>
-      <input type="search" id="gp-find" placeholder="Find" aria-label="Find" autocomplete="off" spellcheck="false">
-    </label>
-    <button type="button" class="linkish" id="gp-all" hidden>Select all shown</button>
+<!-- members-add.js -->
+<dialog class="dialog members-win" id="addm-dialog" aria-labelledby="addm-title">
+  <h2 id="addm-title"></h2>
+  <p class="dialog-lead" id="addm-lead"></p>
+  <div class="members-two for-adding">
+    <section>
+      <h3><span id="addm-left"></span><small id="addm-total"></small></h3>
+      <label class="place-find">
+        <svg><use href="#i-search"/></svg>
+        <input type="text" id="addm-find" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="place-tree" id="addm-tree" role="tree" tabindex="0" aria-label="Active Directory"></div>
+      <div class="members-do">
+        <button type="button" id="addm-more" aria-haspopup="menu">
+          More ways to add
+          <svg><use href="#i-chevron-down"/></svg>
+        </button>
+        <button type="button" class="word-link" id="addm-clear" hidden>Clear</button>
+      </div>
+    </section>
+    <section>
+      <h3><span id="addm-right"></span><small id="addm-number"></small></h3>
+      <div class="gcard">
+        <div class="table adt drows picks" id="addm-table"></div>
+      </div>
+    </section>
   </div>
-  <div class="pk-list" id="gp-list"></div>
-  <p class="hint problem" id="gp-problem" hidden></p>
+  <p class="hint" id="addm-note" hidden></p>
+  <p class="hint problem" id="addm-problem" role="alert" hidden></p>
   <div class="dialog-foot">
-    <span class="pk-count" id="gp-count"></span>
-    <button type="button" id="gp-cancel">Cancel</button>
-    <button type="button" class="primary" id="gp-save">Add</button>
+    <button type="button" id="addm-cancel">Cancel</button>
+    <button type="button" class="primary" id="addm-use"></button>
+  </div>
+</dialog>
+
+<!-- members-remove.js -->
+<dialog class="dialog members-win" id="remm-dialog" aria-labelledby="remm-title">
+  <h2 id="remm-title"></h2>
+  <p class="dialog-lead" id="remm-lead"></p>
+  <div class="members-two">
+    <section>
+      <h3><span id="remm-left"></span><small id="remm-total"></small></h3>
+      <label class="place-find">
+        <svg><use href="#i-search"/></svg>
+        <input type="text" id="remm-find" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="gcard">
+        <div class="table adt drows picks" id="remm-table"></div>
+      </div>
+      <div class="members-do">
+        <button type="button" id="remm-paste">Paste a list…</button>
+        <button type="button" class="word-link" id="remm-clear" hidden>Clear</button>
+      </div>
+    </section>
+    <section>
+      <h3><span id="remm-right"></span><small id="remm-number"></small></h3>
+      <div class="gcard">
+        <div class="table adt drows picks" id="remm-picked"></div>
+      </div>
+    </section>
+  </div>
+  <p class="hint" id="remm-note" hidden>Only the first 1,000 members of a group are listed.</p>
+  <p class="hint problem" id="remm-problem" role="alert" hidden></p>
+  <div class="dialog-foot">
+    <button type="button" id="remm-cancel">Cancel</button>
+    <button type="button" class="primary" id="remm-use"></button>
+  </div>
+</dialog>
+
+<!-- members-view.js -->
+<dialog class="dialog members-win" id="viewm-dialog" aria-labelledby="viewm-title">
+  <header class="members-head">
+    <div>
+      <button type="button" class="backlink" id="viewm-back" hidden>
+        <svg><use href="#i-back"/></svg>
+        <span></span>
+      </button>
+      <h2 id="viewm-title"></h2>
+      <p class="dialog-lead" id="viewm-lead"></p>
+    </div>
+    <label class="place-find">
+      <svg><use href="#i-search"/></svg>
+      <input type="text" id="viewm-find" autocomplete="off" spellcheck="false">
+    </label>
+  </header>
+  <div class="gcard" id="viewm-card">
+    <div class="gbar">
+      <button type="button" class="small" id="viewm-add"></button>
+      <button type="button" class="small" id="viewm-remove"></button>
+      <button type="button" class="small" id="viewm-act" aria-haspopup="menu" disabled>
+        Actions<b class="cnt" hidden></b>
+        <svg class="chev"><use href="#i-chevron-down"/></svg>
+      </button>
+      <div id="viewm-tools"></div>
+      <div class="bar-end">
+        <span id="viewm-rows"></span>
+        <div class="gdock">
+          <button type="button" id="viewm-refresh" data-tip="Refresh" aria-label="Refresh">
+            <svg><use href="#i-refresh"/></svg>
+          </button>
+          <button type="button" class="gexp" id="viewm-export" data-tip="Export" aria-label="Export">
+            <svg><use href="#i-download"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="table adt drows picks" id="viewm-table"></div>
+  </div>
+  <p class="hint" id="viewm-note" hidden>Only the first 1,000 members of a group are listed.</p>
+  <p class="hint problem" id="viewm-problem" role="alert" hidden></p>
+  <div class="dialog-foot">
+    <p class="members-said" id="viewm-said" role="status"></p>
+    <button type="button" class="primary" id="viewm-done">Done</button>
+  </div>
+</dialog>
+
+<!-- members-paste.js -->
+<dialog class="dialog members-paste" id="pastem-dialog" aria-labelledby="pastem-title">
+  <h2 id="pastem-title">Paste a list</h2>
+  <p class="dialog-lead" id="pastem-lead"></p>
+  <div class="paste-two">
+    <textarea id="pastem-text" aria-label="The list" spellcheck="false"></textarea>
+    <div id="pastem-found"></div>
+  </div>
+  <div class="dialog-foot">
+    <p class="paste-missing" id="pastem-missing"></p>
+    <button type="button" id="pastem-cancel">Cancel</button>
+    <button type="button" class="primary" id="pastem-use"></button>
   </div>
 </dialog>
 

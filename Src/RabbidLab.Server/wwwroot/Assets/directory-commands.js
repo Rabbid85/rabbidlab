@@ -154,6 +154,8 @@
     attrs: free((page, rows) => openAttributes(rows[0])),
     copy: free(copy),
     export: free(exportRows),
+    'members-view': free((page, groups) => R.members.openView(page, groups, true)),
+    'groups-view': free((page, rows) => R.members.openView(page, rows, false)),
 
     offboard: command('ad.change', (page, users) => R.offboard.open(users.map((user) => user.username))),
     runflow: command('ad.change', (page, users) => R.personRun.runFor(users[0])),

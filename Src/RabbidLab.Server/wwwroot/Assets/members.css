@@ -1,0 +1,201 @@
+/* the windows for who is in a group: adding and removing have two sides, showing them has one list */
+.dialog.members-win { width: min(1120px, calc(100vw - 32px)); }
+
+/* a word you click */
+.word-link, .word-link:hover:not(:disabled) {
+  flex: none;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--title);
+  font: inherit;
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.word-link:hover:not(:disabled) { text-decoration-thickness: 2px; }
+.word-link[hidden] { display: none; }
+
+/* --- you tick at the left, and the right is what comes of it --- */
+.members-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+  height: min(600px, 62vh);
+  margin-top: 18px;
+}
+.members-two.for-adding { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.members-two > section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.members-two > section + section::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -20px;
+  border-left: 1px solid var(--line);
+}
+.members-two h3 {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--title);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.members-two h3 small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.members-two .place-find { flex: none; }
+.members-two .place-tree { flex: 1; padding-right: 0; border-right: 0; }
+/* the domain is only where the arrow keys start */
+.members-two .place-line:first-child[aria-selected="true"]:not(:hover) { background: none; }
+
+.members-do {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.members-do > button:not(.word-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.members-do svg { width: 12px; height: 12px; }
+
+/* --- the list scrolls, its headings, its bar and its pages stay --- */
+.members-win .gcard { display: flex; flex-direction: column; margin: 0; }
+.members-win section > .gcard { flex: 1; min-height: 0; }
+.members-win .gcard > :is(.gbar, .gpager) { flex: none; }
+.members-win .gcard > .table.adt {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+.members-win section > .gcard > .table.adt { border-top: 0; }
+/* what an empty list says is in the middle of it */
+.members-win .gcard > .table.adt:has(> .empty) { display: flex; flex-direction: column; }
+.members-win .adt > .empty {
+  position: sticky;
+  left: 0;
+  display: grid;
+  flex: 1;
+  border: 0;
+  place-items: center;
+}
+
+/* --- showing them --- */
+#viewm-card { height: min(620px, 54vh); margin-top: 16px; }
+.members-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.members-head > div { min-width: 0; }
+.members-head .backlink { margin: 0 0 12px; }
+.members-head .backlink[hidden] { display: none; }
+.members-head h2 { display: flex; align-items: center; gap: 12px; }
+.members-head > .place-find { flex: 0 0 280px; }
+
+.members-said {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.members-said b { color: var(--title); font-weight: 600; }
+.members-win .dialog-foot { align-items: center; }
+
+/* a number in a list that opens the window with who or what it counts */
+.count-link, .count-link:hover {
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--title);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.count-link:hover { text-decoration-color: currentColor; }
+
+/* --- a pasted list --- */
+.dialog.members-paste { width: min(720px, calc(100vw - 32px)); }
+.paste-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  height: min(340px, 44vh);
+  margin-top: 16px;
+}
+.paste-two textarea {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  outline: 0;
+  background: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 24px;
+  resize: none;
+}
+.paste-two textarea:focus { border-color: var(--accent-line); }
+.paste-two > div { min-height: 0; overflow-y: auto; }
+.paste-two > div > p {
+  display: grid;
+  height: 100%;
+  margin: 0;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.place-item.missing :is(svg, small) { color: var(--amber); }
+.members-paste .dialog-foot { align-items: center; }
+.paste-missing { flex: 1; margin: 0; color: var(--amber); font-size: 13.5px; }
+
+@media (max-width: 760px) {
+  .members-two, .members-two.for-adding { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .members-two > section { height: 340px; }
+  .members-two > section + section::before { display: none; }
+  .members-head { flex-wrap: wrap; }
+}

@@ -5,6 +5,7 @@ namespace RabbidLab.Server;
 public sealed partial class DirectoryTools
 {
     private const string NoGroupRights = "does not have permission to change";
+    private const int MostProblems = 5; // named in one answer
 
     // everyone's primary group is one of these, unless somebody changed it
     private static readonly long[] DefaultPrimaryGroups =
@@ -152,7 +153,7 @@ public sealed partial class DirectoryTools
     private static AdGroup WithPrimaryMembers(AdGroup group, int count) =>
         group with { Members = group.Members + count, MoreMembers = group.MoreMembers || count >= Limit };
 
-    // stops at the first no, AD gives the same answer for the rest
+    // no rights on the group is the answer for all of them, any other no is about that one member
     private static async Task<(List<string> Changed, string? Problem)> ChangeMembersOf(
         AdSession ad,
         string group,
@@ -160,22 +161,35 @@ public sealed partial class DirectoryTools
         IReadOnlyList<string> members)
     {
         var changed = new List<string>();
+        var problems = new List<string>();
         foreach (var name in CleanNames(members))
         {
             var member = CheckDomain(name, ad.BaseDn);
             var (isChanged, refused) = await SetMember(ad, group, member, change);
-            if (refused is not null)
-            {
-                return (changed, DescribeRefusal(refused, $"{ad.Account} {NoGroupRights} {Ldap.Name(group)}", member));
-            }
-
             if (isChanged)
             {
                 changed.Add(member);
             }
+
+            if (refused is not null)
+            {
+                problems.Add(DescribeRefusal(refused, $"{ad.Account} {NoGroupRights} {Ldap.Name(group)}", member));
+            }
+
+            if (refused is { Code: LdapRefused.InsufficientRights })
+            {
+                break;
+            }
         }
 
-        return (changed, null);
+        return (changed, FirstOf(problems));
+    }
+
+    private static string? FirstOf(List<string> problems)
+    {
+        var more = problems.Count - MostProblems;
+        var text = string.Join("; ", problems.Take(MostProblems));
+        return problems.Count == 0 ? null : text + (more > 0 ? $"; and {more} more" : "");
     }
 
     private static string DescribeRefusal(LdapRefused refused, string noRights, string dn) =>

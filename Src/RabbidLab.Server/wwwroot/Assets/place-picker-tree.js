@@ -10,7 +10,8 @@
 
   // moved: another line was clicked. ticked: a tick changed. use: Enter, or a double-click on the one to pick
   // create makes the OU that was typed and gives back its DN, or nothing when it couldn't
-  function makeTree(host, find, { moved, ticked, use, create }) {
+  // clickTicks: nothing beside the tree is about the line that was clicked, so a name gets its tick and an OU opens
+  function makeTree(host, find, { moved = () => {}, ticked, use, create, clickTicks = false }) {
     let state = null;
 
     // --- the lines ---
@@ -90,7 +91,7 @@
 
     function countWords({ all, on, free }, thing) {
       if (thing) {
-        return free ? '' : 'Already in it';
+        return free ? thing.note || '' : 'Already in it';
       }
       if (on && on < free) {
         return `${on.toLocaleString()} of ${free.toLocaleString()}`;
@@ -103,7 +104,8 @@
         return '<span class="place-arrow"></span>';
       }
       return `
-        <button type="button" class="place-arrow" tabindex="-1" data-place-fold aria-label="${isOpen ? 'Close' : 'Open'} ${esc(place.name)}">
+        <button type="button" class="place-arrow" tabindex="-1" data-place-fold
+          aria-label="${isOpen ? 'Close' : 'Open'} ${esc(place.name)}">
           ${svg('chevron-down')}
         </button>`;
     }
@@ -126,14 +128,15 @@
       count.free = count.all - count.there;
       const words = state.isMany ? countWords(count, thing) : '';
       const icon = key === state.top ? 'globe' : 'folder';
+      const isFixed = place?.fixed && !state.isMany;
       return `
-        <div class="place-line${isFaint ? ' faint' : ''}${place?.fixed && !state.isMany ? ' fixed' : ''}" role="treeitem" data-place="${esc(key)}"
+        <div class="place-line${isFaint ? ' faint' : ''}${isFixed ? ' fixed' : ''}" role="treeitem" data-place="${esc(key)}"
           aria-selected="${key === state.at}"${canOpen ? ` aria-expanded="${isOpen}"` : ''}>
           ${stepsHtml(depth)}${place ? arrowHtml(line) : '<span class="place-arrow"></span>'}
           ${state.isMany ? tickHtml(name, count) : ''}
           ${svg(thing ? ICONS[thing.kind] : icon)}
           <b>${esc(name)}</b>
-          ${words ? `<small>${words}</small>` : ''}
+          ${words ? `<small>${esc(words)}</small>` : ''}
         </div>`;
     }
 
@@ -325,6 +328,19 @@
       }
     });
 
+    function clickLine(key) {
+      if (!clickTicks) {
+        select(key);
+        return;
+      }
+      state.at = key;
+      if (state.thingOf(key)) {
+        tick(key);
+      } else if (key !== state.top) {
+        fold(key);
+      }
+    }
+
     host.addEventListener('click', ({ target }) => {
       const key = target.closest('[data-place]')?.dataset.place;
       if (!key) {
@@ -335,13 +351,13 @@
       } else if (target.matches('[data-place-tick]')) {
         tick(key);
       } else if (!target.closest('.place-tick')) {
-        select(key);
+        clickLine(key);
       }
     });
 
     host.addEventListener('dblclick', ({ target }) => {
       const line = target.closest('[data-place]');
-      if (!line || target.closest('button, label')) {
+      if (!line || clickTicks || target.closest('button, label')) {
         return;
       }
       if (!state.isMany) {

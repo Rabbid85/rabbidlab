@@ -1,5 +1,12 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.681', [
+    'Groups: Add members only adds and Remove members only removes, each in its own window. You tick at the left, and the right lists who will be added or removed.',
+    'View members shows who is in a group, and View groups what somebody is in. Move or add members to other groups from there. The number in the Members column opens it too.',
+    'Paste a list of names, logon names or email addresses to tick them all at once, or copy the members of another group.',
+    'If Active Directory refuses one member, the others are still added, and the message says who was refused and why.',
+    'Adding somebody to a privileged group asks you to confirm.',
+  ]],
   ['1.1.680', [
     'Active Directory: Add members and Add to groups open a window with your OUs and what is in them. Tick an OU to select everything in it, then untick anybody you do not want.',
     'Move, New user, the default OUs and every other Browse button use the same window to select an OU. New OU creates one there.',
@@ -2662,6 +2669,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.681': ['2027-01-01', 'feature', 'Add, remove and see the members of a group', 'members.jpg'],
   '1.1.680': ['2026-12-31', 'feature', 'Add a whole OU to a group, and right-click any row', 'place-picker.jpg'],
   '1.1.679': ['2026-12-31', 'fix', 'Alerts have their own pictures, and the right title'],
   '1.1.678': ['2026-12-31', 'update', 'Pick a time that fits, or a date from a calendar', 'date-box.jpg'],

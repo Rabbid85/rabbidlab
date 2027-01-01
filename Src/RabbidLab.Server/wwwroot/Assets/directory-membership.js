@@ -28,12 +28,14 @@
 
   async function read(group) {
     const answer = await R.get(`/api/ad/groups/members?dn=${encodeURIComponent(group.dn)}`);
-    return answer.map((member) => ({
+    const found = answer.map((member) => ({
       dn: member.dn,
       name: member.name,
       kind: member.kind,
+      where: member.where,
       sub: member.username || member.where || '',
     }));
+    return Object.assign(found, { more: answer.more });
   }
 
   async function readOpen(group) {

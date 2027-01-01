@@ -1,10 +1,9 @@
 // the strip under the Users, Groups and Computers lists: the ticked users and computers go in the ticked groups, or out of them
 (() => {
   const R = window.RabbidLab;
-  const { $, count, sameText } = R;
+  const { $, sameText } = R;
   const { directory } = R;
   const { lists, open, ticked, keyOf } = directory;
-  const { requests, run } = R.directoryChanges;
   const { displayName } = R.directoryParts;
 
   const PAGES = ['users', 'groups', 'computers'];
@@ -16,7 +15,7 @@
   const members = () => [...rowsIn('users', ticked.users), ...rowsIn('computers', ticked.computers), ...rowsIn('groups', pickedGroups)];
   const groups = () => rowsIn('groups', ticked.groups);
 
-  const isIn = (member, group) => (member.groups || []).some((one) => sameText(one.dn, group.dn));
+  const { isIn, linkedTo } = R.members;
   const isOther = (member, group) => !sameText(member.dn, group.dn);
 
   function canUse() {
@@ -135,33 +134,12 @@
     directory.drawTicks();
   }
 
-  const namesOf = (rows, one) => (rows.length === 1 ? displayName(rows[0]) : count(rows.length, one));
-
   async function change(isAdding) {
-    const memberRows = members();
-    const dnsFor = (group) => memberRows
-      .filter((member) => isOther(member, group) && isIn(member, group) !== isAdding)
-      .map((member) => member.dn);
-    const changed = groups().filter((group) => dnsFor(group).length);
-    const who = namesOf(memberRows, 'member');
-    const where = namesOf(changed, 'group');
-
-    const answers = await run('groups', changed, {
-      doing: isAdding ? 'Adding members' : 'Removing members',
-      done: isAdding ? `Added ${who} to ${where}.` : `Removed ${who} from ${where}.`,
-      request: (group) => requests.members(group, { [isAdding ? 'add' : 'remove']: dnsFor(group) }),
-    });
-    if (!answers.length) {
-      return;
-    }
-
-    clear();
-    // who is in what changed on the other lists too
-    for (const page of PAGES.filter((one) => one !== open.page)) {
-      delete lists[page];
-    }
-    if (open.page !== 'groups') {
-      directory.reload();
+    const rows = groups();
+    const items = linkedTo(members().map((row) => ({ dn: row.dn, name: displayName(row), row })), rows, true);
+    const answers = await R.members.change({ page: 'groups', rows, isMembers: true }, items, isAdding);
+    if (answers.length) {
+      clear();
     }
   }
 
