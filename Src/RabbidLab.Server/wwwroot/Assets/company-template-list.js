@@ -47,6 +47,8 @@
     empty: () => (templates().length ? 'No matching templates.' : 'No templates yet. Select New template to make one.'),
     loading: () => !T.data(),
     redraw: drawList,
+    picked: () => list.rows().length,
+    clear: () => list.clear(),
   });
 
   const filter = R.filter.bar({
@@ -64,7 +66,9 @@
     attr: 'ctTick',
     grid: () => grid,
     rows: templates,
-    changed: () => R.grid.actions($('ct-act'), list.rows().length, 'Select templates first'),
+    button: $('ct-act'),
+    tip: 'Select templates first',
+    menu: openActions,
     open: (id) => {
       if (panel.shows('templates', id)) {
         panel.close();
@@ -152,7 +156,7 @@
       lead,
       sendOne: (template) => send(T.urlOf(template, '/delete')),
       after: async () => {
-        list.clear();
+        list.untick(ticked);
         closePanel();
         await T.load().catch(() => {});
         drawList();
@@ -164,26 +168,23 @@
     edit: ([template]) => T.go(`/${encoded(template)}`),
     export: ([template]) => T.go(`/${encoded(template)}/export`),
     copy: duplicate,
-    clear: () => list.clear(),
     delete: deleteTemplates,
   };
 
-  $('ct-act').addEventListener('click', () => {
-    const ticked = list.rows();
+  function openActions(place, ticked) {
     const isOne = ticked.length === 1;
-    R.actions.open($('ct-act'), {
+    R.actions.open(place, {
       items: [
         { act: 'edit', label: 'Edit', disabled: !isOne },
         { act: 'export', label: 'Export', disabled: !isOne },
         { act: 'copy', label: 'Duplicate' },
-        { act: 'clear', label: 'Clear selection' },
         '-',
         { act: 'delete', label: 'Delete…', hint: String(ticked.length), danger: true },
       ],
       note: isOne ? '' : 'Edit or export one template at a time.',
       pick: (action) => ACTIONS[action](ticked),
     });
-  });
+  }
 
   panel.el.addEventListener('click', ({ target }) => {
     const action = target.closest('[data-ct-do]')?.dataset.ctDo;

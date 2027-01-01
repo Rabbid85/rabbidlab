@@ -1,4 +1,4 @@
-// the grid's part of a list bar: Group by, the count, and compact or relaxed rows
+// the grid's part of a list bar: Group by, the count with Clear, and compact or relaxed rows
 (() => {
   const R = window.RabbidLab;
   const G = R.gridParts;
@@ -16,7 +16,11 @@
 
     const items = count(grid.total, 'item');
     const ticked = G.valueOf(grid.options.picked);
-    return ticked ? `${ticked.toLocaleString()} of ${items} selected` : items;
+    if (!ticked) {
+      return items;
+    }
+    // the filter can hide some of them
+    return ticked > grid.total ? `${ticked.toLocaleString()} selected` : `${ticked.toLocaleString()} of ${items} selected`;
   }
 
   function rowSizeButton({ size, tip, icon }) {
@@ -35,7 +39,8 @@
         <span>Group by</span>
       </label>
       <button type="button" class="gby-pick" data-grid-group-pick>${esc(names || 'Select a column')}${svg('chevron-down', 'chev')}</button>
-      <span class="gcount"></span>`;
+      <span class="gcount"></span>
+      ${grid.options.clear ? '<button type="button" class="linkish gclear" data-grid-clear hidden>Clear</button>' : ''}`;
   }
 
   function drawTools(grid) {
@@ -53,8 +58,13 @@
   }
 
   function drawCount(grid) {
-    if (grid.bar && gridOn.get(grid.bar) === grid) {
-      grid.bar.querySelector('.gcount').textContent = countText(grid);
+    if (!grid.bar || gridOn.get(grid.bar) !== grid) {
+      return;
+    }
+    grid.bar.querySelector('.gcount').textContent = countText(grid);
+    const clear = grid.bar.querySelector('[data-grid-clear]');
+    if (clear) {
+      clear.hidden = !G.valueOf(grid.options.picked);
     }
   }
 
@@ -82,6 +92,11 @@
   }
 
   function toolClicked(grid, target) {
+    if (target.closest('[data-grid-clear]')) {
+      grid.options.clear();
+      return;
+    }
+
     const size = target.closest('[data-density]');
     if (size) {
       G.setRowSize(size.dataset.density);

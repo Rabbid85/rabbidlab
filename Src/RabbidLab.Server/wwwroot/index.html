@@ -56,11 +56,13 @@
 <link rel="stylesheet" href="Assets/device-panel.css">
 <link rel="stylesheet" href="Assets/service-account.css">
 <link rel="stylesheet" href="Assets/ou-picker.css">
+<link rel="stylesheet" href="Assets/place-picker.css">
 <link rel="stylesheet" href="Assets/lists.css">
 <link rel="stylesheet" href="Assets/filter-window.css">
 <link rel="stylesheet" href="Assets/side-panel.css">
 <link rel="stylesheet" href="Assets/object-picker.css">
 <link rel="stylesheet" href="Assets/directory.css">
+<link rel="stylesheet" href="Assets/directory-strip.css">
 <link rel="stylesheet" href="Assets/org-chart.css">
 <link rel="stylesheet" href="Assets/attribute-browser.css">
 <link rel="stylesheet" href="Assets/viewmenu.css">
@@ -247,6 +249,10 @@
 <script src="Assets/service-account-card.js" defer></script>
 <script src="Assets/service-account-repair.js" defer></script>
 <script src="Assets/directory-settings.js" defer></script>
+<script src="Assets/place-picker-state.js" defer></script>
+<script src="Assets/place-picker-tree.js" defer></script>
+<script src="Assets/place-picker-about.js" defer></script>
+<script src="Assets/place-picker.js" defer></script>
 <script src="Assets/ou-picker.js" defer></script>
 <script src="Assets/directory-parts.js" defer></script>
 <script src="Assets/directory-changes.js" defer></script>
@@ -272,6 +278,7 @@
 <script src="Assets/directory-menu.js" defer></script>
 <script src="Assets/directory-views.js" defer></script>
 <script src="Assets/directory-top.js" defer></script>
+<script src="Assets/directory-strip.js" defer></script>
 <script src="Assets/directory-page.js" defer></script>
 <script src="Assets/new-account-window.js" defer></script>
 <script src="Assets/new-group-window.js" defer></script>
@@ -2154,29 +2161,24 @@
       </section>
       <!-- people.js, one of its lists at a time -->
       <section class="sub people-sub" data-sub="people" data-title="Roles and people" id="set-people" hidden>
-        <div class="pp-cmds">
-          <button type="button" class="primary" id="ppl-give" data-can="access.members">
-            <svg><use href="#i-user-plus"/></svg>
-            Give a role
-          </button>
-          <button type="button" id="role-new" data-can="access.roles"><svg><use href="#i-plus"/></svg>New role</button>
-          <button type="button" id="ppl-local" data-can="access.local"><svg><use href="#i-key"/></svg>New local account</button>
+        <div class="pp-top">
+          <p class="pp-rule">
+            <svg><use href="#i-shield"/></svg>
+            <span id="pp-rule">
+              A role can be changed only by someone in a higher tier. The same goes for giving the role to someone, and for resetting the
+              passwords and MFA of the people who have it.
+            </span>
+          </p>
           <button type="button" id="ppl-preview" aria-haspopup="listbox" data-previews>
             <svg><use href="#i-eye"/></svg>
             Preview as
             <svg class="chev"><use href="#i-chevron-down"/></svg>
           </button>
         </div>
-        <p class="pp-rule">
-          <svg><use href="#i-shield"/></svg>
-          <span id="pp-rule">
-            A role can be changed only by someone in a higher tier. The same goes for giving the role to someone, and for resetting the
-            passwords and MFA of the people who have it.
-          </span>
-        </p>
         <div id="pp-fbar"></div>
         <div class="gcard" id="pp-roles-card" data-pppane="roles">
           <div class="gbar">
+            <button type="button" class="small" id="role-new" data-can="access.roles"><svg><use href="#i-plus"/></svg>New role</button>
             <button type="button" class="small" id="pp-roles-act" aria-haspopup="menu" disabled data-tip="Select roles first">
               Actions<b class="cnt" hidden></b>
               <svg class="chev"><use href="#i-chevron-down"/></svg>
@@ -2188,6 +2190,10 @@
         </div>
         <div class="gcard" id="ppl-card" data-pppane="assignments" hidden>
           <div class="gbar">
+            <button type="button" class="small" data-give-role data-can="access.members">
+              <svg><use href="#i-user-plus"/></svg>
+              Give a role
+            </button>
             <button type="button" class="small" id="ppl-act" aria-haspopup="menu" disabled data-tip="Select assignments first">
               Actions<b class="cnt" hidden></b>
               <svg class="chev"><use href="#i-chevron-down"/></svg>
@@ -2203,6 +2209,10 @@
         </div>
         <div class="gcard" id="pp-people-card" data-pppane="people" hidden>
           <div class="gbar">
+            <button type="button" class="small" data-give-role data-can="access.members">
+              <svg><use href="#i-user-plus"/></svg>
+              Give a role
+            </button>
             <button type="button" class="small" id="pp-people-act" aria-haspopup="menu" disabled data-tip="Select people first">
               Actions<b class="cnt" hidden></b>
               <svg class="chev"><use href="#i-chevron-down"/></svg>
@@ -2214,6 +2224,10 @@
         </div>
         <div class="gcard" id="pp-local-card" data-pppane="local" hidden>
           <div class="gbar">
+            <button type="button" class="small" id="ppl-local" data-can="access.local">
+              <svg><use href="#i-key"/></svg>
+              New local account
+            </button>
             <div id="pp-local-tools"></div>
             <span id="pp-local-rows"></span>
           </div>
@@ -2324,6 +2338,7 @@
           <div id="ct-fbar"></div>
           <div class="gcard">
             <div class="gbar">
+              <button type="button" class="small" id="ct-new"><svg><use href="#i-plus"/></svg>New template</button>
               <button type="button" class="small" id="ct-act" aria-haspopup="menu" disabled data-tip="Select templates first">
                 Actions<b class="cnt" hidden></b>
                 <svg class="chev"><use href="#i-chevron-down"/></svg>
@@ -2332,7 +2347,6 @@
               <span id="ct-rows"></span>
               <span class="grow"></span>
               <button type="button" class="small" id="ct-import" hidden><svg><use href="#i-upload"/></svg>Import</button>
-              <button type="button" class="small primary" id="ct-new"><svg><use href="#i-plus"/></svg>New template</button>
             </div>
             <div class="table adt drows" id="ct-table" data-skel="rows:3"></div>
           </div>
@@ -2441,15 +2455,15 @@
             <input type="search" id="nt-find" placeholder="Find a channel" aria-label="Find a channel" autocomplete="off"
               spellcheck="false">
           </label>
-          <span class="grow"></span>
-          <button type="button" class="primary" id="nt-add"><svg><use href="#i-plus"/></svg>Add channel</button>
         </div>
         <div class="gcard" id="nt-card">
           <div class="gbar">
+            <button type="button" class="small" id="nt-add"><svg><use href="#i-plus"/></svg>Add channel</button>
             <button type="button" class="small" id="nt-act" aria-haspopup="menu" disabled data-tip="Select channels first">
               Actions<b class="cnt" hidden></b>
               <svg class="chev"><use href="#i-chevron-down"/></svg>
             </button>
+            <div id="nt-tools"></div>
           </div>
           <div class="table adt drows" id="nt-list" data-skel="rows:3"></div>
         </div>
@@ -2667,7 +2681,7 @@
                 Actions<b class="cnt" hidden></b>
                 <svg class="chev"><use href="#i-chevron-down"/></svg>
               </button>
-              <span class="gcount" id="rp-count"></span>
+              <div id="rp-tools"></div>
             </div>
             <div class="table adt drows" id="rp-sent"></div>
           </div>
@@ -3100,7 +3114,7 @@
               <span>New user creates users in this OU. Changes are saved immediately.</span>
             </div>
             <div class="ds-r">
-              <select id="adset-ou" aria-label="Default OU for new users"></select>
+              <select id="adset-ou" data-can-make aria-label="Default OU for new users"></select>
               <button type="button" class="ds-btn" data-browse-ou="adset-ou"><svg><use href="#i-folder"/></svg>Browse…</button>
             </div>
           </div>
@@ -3117,7 +3131,7 @@
               <span>New group creates groups in this OU.</span>
             </div>
             <div class="ds-r">
-              <select id="adset-gou" aria-label="Default OU for new groups"></select>
+              <select id="adset-gou" data-can-make aria-label="Default OU for new groups"></select>
               <button type="button" class="ds-btn" data-browse-ou="adset-gou"><svg><use href="#i-folder"/></svg>Browse…</button>
             </div>
           </div>
@@ -3127,7 +3141,7 @@
               <span>New computer creates pre-staged computer accounts in this OU.</span>
             </div>
             <div class="ds-r">
-              <select id="adset-cou" aria-label="Default OU for new computers"></select>
+              <select id="adset-cou" data-can-make aria-label="Default OU for new computers"></select>
               <button type="button" class="ds-btn" data-browse-ou="adset-cou"><svg><use href="#i-folder"/></svg>Browse…</button>
             </div>
           </div>
@@ -3141,7 +3155,7 @@
               <span>Offboard moves the account to this OU when the job does not name one.</span>
             </div>
             <div class="ds-r">
-              <select id="adset-lou" aria-label="OU for offboarded users"></select>
+              <select id="adset-lou" data-can-make aria-label="OU for offboarded users"></select>
               <button type="button" class="ds-btn" data-browse-ou="adset-lou"><svg><use href="#i-folder"/></svg>Browse…</button>
             </div>
           </div>
@@ -3300,20 +3314,6 @@
     <header class="ptop" id="dv-top">
       <h1>Devices</h1>
       <div class="ptop-nums" id="dv-stats"></div>
-      <div class="cmdbar tl-cmds" id="dv-cmd" role="toolbar" aria-label="Devices">
-        <!-- the arrow offers only what this person may add (devices.js) -->
-        <div class="cmd-pair" id="dv-new-pair" data-can="seats.view seats.add seats.installs seats.scripts.edit seats.workflows" hidden>
-          <button type="button" class="cmd" id="dv-new" data-tip="Add computers">
-            <svg><use href="#i-plus"/></svg>
-            <span>New</span>
-          </button>
-          <i class="cmd-rule"></i>
-          <button type="button" class="cmd cmd-arrow" id="dv-new-more" aria-haspopup="menu" data-tip="More options"
-            aria-label="More options">
-            <svg class="chev"><use href="#i-chevron-down"/></svg>
-          </button>
-        </div>
-      </div>
     </header>
     <div class="dir-area">
       <nav class="dnav lists" id="dv-rail" aria-label="Devices">
@@ -3367,19 +3367,6 @@
           <div class="lib-body">
             <div class="dbar">
               <div class="tabs2" id="dv-tabs"></div>
-              <span class="grow"></span>
-              <div class="cmd-side" id="dv-side">
-                <span class="cmd-l">View</span>
-                <span id="dv-rows"></span>
-                <div class="gdock">
-                  <button type="button" id="dv-refresh" data-tip="Refresh" aria-label="Refresh">
-                    <svg><use href="#i-refresh"/></svg>
-                  </button>
-                  <button type="button" class="gexp" id="dv-export" data-tip="Export" aria-label="Export">
-                    <svg><use href="#i-download"/></svg>
-                  </button>
-                </div>
-              </div>
             </div>
             <!-- wmi.js -->
             <div class="wq" id="dv-wq" hidden>
@@ -3415,11 +3402,27 @@
             <div class="dv-deploy" id="dv-deploy" hidden></div>
             <div class="gcard" id="dv-card">
               <div class="gbar">
+                <!-- the arrow offers only what this person may add (devices.js) -->
+                <button type="button" class="small pair-l" id="dv-new" hidden></button>
+                <button type="button" class="small pair-r" id="dv-new-more" aria-haspopup="menu" aria-label="Everything you can add" hidden>
+                  <svg class="chev"><use href="#i-chevron-down"/></svg>
+                </button>
                 <button type="button" class="small" id="dv-act" aria-haspopup="menu" disabled data-tip="Select computers first">
                   Actions<b class="cnt" hidden></b>
                   <svg class="chev"><use href="#i-chevron-down"/></svg>
                 </button>
                 <div id="dv-tools"></div>
+                <div class="bar-end">
+                  <span id="dv-rows"></span>
+                  <div class="gdock">
+                    <button type="button" id="dv-refresh" data-tip="Refresh" aria-label="Refresh">
+                      <svg><use href="#i-refresh"/></svg>
+                    </button>
+                    <button type="button" class="gexp" id="dv-export" data-tip="Export" aria-label="Export">
+                      <svg><use href="#i-download"/></svg>
+                    </button>
+                  </div>
+                </div>
               </div>
               <div class="table adt drows" id="seats-table" data-can="seats.view" data-skel="rows:4"></div>
               <div class="table adt drows" id="dv-gplocal" hidden></div>
@@ -3487,16 +3490,16 @@
     <div class="net-body">
       <section class="gcard net-sby" id="net-sby" hidden>
         <div class="gbar">
+          <b class="net-sbyh">Scanned by</b>
+          <button type="button" class="small" id="net-newjob" hidden><svg><use href="#i-plus"/></svg>New scan job</button>
           <button type="button" class="small" id="net-jact" aria-haspopup="menu" disabled data-tip="Select jobs first">
             Actions<b class="cnt" hidden></b>
             <svg class="chev"><use href="#i-chevron-down"/></svg>
           </button>
-          <b class="net-sbyh">Scanned by</b>
           <div id="net-jtools"></div>
           <span id="net-jrows"></span>
           <span class="grow"></span>
           <button type="button" class="small" id="net-alljobs" data-can="jobs.view jobs.manage">All jobs</button>
-          <button type="button" class="small primary" id="net-newjob" hidden><svg><use href="#i-plus"/></svg>New scan job</button>
         </div>
         <div class="table adt drows" id="net-jobs"></div>
       </section>
@@ -3651,6 +3654,11 @@
             <!-- the List view (link-list.js) -->
             <div class="gcard" id="ln-card" hidden>
               <div class="gbar">
+                <button type="button" class="small pair-l" id="ln-new" data-can="links.edit links.own"><svg><use href="#i-plus"/></svg>Add a link</button>
+                <button type="button" class="small pair-r" id="ln-new-more" data-can="links.edit links.own" aria-haspopup="menu"
+                  aria-label="More ways to add">
+                  <svg class="chev"><use href="#i-chevron-down"/></svg>
+                </button>
                 <button type="button" class="small" id="ln-act" aria-haspopup="menu" disabled data-tip="Select links first">
                   Actions<b class="cnt" hidden></b>
                   <svg class="chev"><use href="#i-chevron-down"/></svg>
@@ -3873,16 +3881,19 @@
         <a href="#ad/users" data-adpage="users" data-can="ad.view ad.connect">
           <svg><use href="#i-user"/></svg>
           <span>Users</span>
+          <b data-ticked="users" hidden></b>
           <small data-n="users"></small>
         </a>
         <a href="#ad/groups" data-adpage="groups" data-can="ad.view ad.connect">
           <svg><use href="#i-users"/></svg>
           <span>Groups</span>
+          <b data-ticked="groups" hidden></b>
           <small data-n="groups"></small>
         </a>
         <a href="#ad/computers" data-adpage="computers" data-can="ad.view ad.connect">
           <svg><use href="#i-laptop"/></svg>
           <span>Computers</span>
+          <b data-ticked="computers" hidden></b>
           <small data-n="computers"></small>
         </a>
         <a href="#ad/domain" data-adpage="domain" data-can="ad.view ad.connect" data-whole>
@@ -3925,33 +3936,56 @@
           <div class="lib-body">
             <div class="dbar">
               <div class="tabs2" id="dir-tabs"></div>
-              <span class="grow"></span>
-              <div class="cmd-side">
-                <span class="cmd-l">View</span>
-                <span id="dir-rows"></span>
-                <div class="gdock">
-                  <button type="button" id="dir-refresh" data-tip="Refresh" aria-label="Refresh">
-                    <svg><use href="#i-refresh"/></svg>
-                  </button>
-                  <button type="button" class="gexp" id="dir-export" data-tip="Export" aria-label="Export">
-                    <svg><use href="#i-download"/></svg>
-                  </button>
-                </div>
-              </div>
             </div>
             <div id="dir-fbar"></div>
             <div class="dir-banner" id="dir-banner" hidden></div>
             <div class="gcard">
               <div class="gbar">
+                <button type="button" class="small pair-l" id="dir-add" hidden></button>
+                <button type="button" class="small pair-r" id="dir-add-more" aria-haspopup="menu" aria-label="New user, group or computer" hidden>
+                  <svg class="chev"><use href="#i-chevron-down"/></svg>
+                </button>
                 <button type="button" class="small" id="dir-act" aria-haspopup="menu" disabled>
                   Actions<b class="cnt" hidden></b>
                   <svg class="chev"><use href="#i-chevron-down"/></svg>
                 </button>
                 <div id="dir-tools"></div>
+                <div class="bar-end">
+                  <span id="dir-rows"></span>
+                  <div class="gdock">
+                    <button type="button" id="dir-refresh" data-tip="Refresh" aria-label="Refresh">
+                      <svg><use href="#i-refresh"/></svg>
+                    </button>
+                    <button type="button" class="gexp" id="dir-export" data-tip="Export" aria-label="Export">
+                      <svg><use href="#i-download"/></svg>
+                    </button>
+                  </div>
+                </div>
               </div>
               <div class="table" id="dir-table"></div>
             </div>
             <p class="hint" id="dir-more" hidden>Only the first 1,000 results are shown.</p>
+            <!-- directory-strip.js -->
+            <div class="dir-strip" id="dir-strip" role="toolbar" aria-label="Members and groups" hidden>
+              <button type="button" class="strip-box" id="strip-members">
+                <svg><use href="#i-user"/></svg>
+                <span></span>
+                <b hidden></b>
+                <svg><use href="#i-chevron-down"/></svg>
+              </button>
+              <span class="strip-in">in</span>
+              <button type="button" class="strip-box" id="strip-groups">
+                <svg><use href="#i-users"/></svg>
+                <span></span>
+                <b hidden></b>
+                <svg><use href="#i-chevron-down"/></svg>
+              </button>
+              <small id="strip-effect"></small>
+              <span class="grow"></span>
+              <button type="button" id="strip-remove">Remove</button>
+              <button type="button" class="primary" id="strip-add">Add</button>
+              <button type="button" class="linkish" id="strip-clear">Clear</button>
+            </div>
           </div>
         </div>
         <p class="hint problem" id="dir-problem" hidden></p>
@@ -3965,9 +3999,6 @@
     <header class="ptop" id="gpo-top">
       <h1>Group Policy</h1>
       <div class="ptop-nums" id="gpo-stats"></div>
-      <div class="cmdbar tl-cmds" id="gpo-cmdbar" role="toolbar" aria-label="Group Policy">
-        <span class="cmd-set" id="gpo-cmd"></span>
-      </div>
     </header>
     <div class="dir-area">
       <div class="dgate" id="gpo-setup" hidden></div>
@@ -4035,31 +4066,30 @@
       <div class="dmain">
         <div class="lib" id="gpo-lib">
           <div class="lib-body">
-            <div class="dbar">
-              <div class="tabs2" id="gpo-tabs"></div>
-              <span class="grow"></span>
-              <div class="cmd-side">
-                <span class="cmd-l">View</span>
-                <span id="gpo-rows"></span>
-                <div class="gdock">
-                  <button type="button" id="gpo-refresh" data-tip="Refresh" aria-label="Refresh">
-                    <svg><use href="#i-refresh"/></svg>
-                  </button>
-                  <button type="button" class="gexp" id="gpo-export" data-tip="Export" aria-label="Export">
-                    <svg><use href="#i-download"/></svg>
-                  </button>
-                </div>
-              </div>
-            </div>
             <div id="gpo-fbar"></div>
             <p class="hint note" id="gpo-note" hidden></p>
             <div class="gcard">
               <div class="gbar">
+                <button type="button" class="small pair-l" id="gpo-new" hidden></button>
+                <button type="button" class="small pair-r" id="gpo-new-more" aria-haspopup="menu" aria-label="New GPO, link, WMI filter or backup" hidden>
+                  <svg class="chev"><use href="#i-chevron-down"/></svg>
+                </button>
                 <button type="button" class="small" id="gpo-act" aria-haspopup="menu" disabled data-tip="Select GPOs first">
                   Actions<b class="cnt" hidden></b>
                   <svg class="chev"><use href="#i-chevron-down"/></svg>
                 </button>
                 <div id="gpo-tools"></div>
+                <div class="bar-end">
+                  <span id="gpo-rows"></span>
+                  <div class="gdock">
+                    <button type="button" id="gpo-refresh" data-tip="Refresh" aria-label="Refresh">
+                      <svg><use href="#i-refresh"/></svg>
+                    </button>
+                    <button type="button" class="gexp" id="gpo-export" data-tip="Export" aria-label="Export">
+                      <svg><use href="#i-download"/></svg>
+                    </button>
+                  </div>
+                </div>
               </div>
               <div class="table adt drows" id="gpo-table" data-skel="rows:6"></div>
             </div>
@@ -4141,17 +4171,16 @@
         <div id="wf-fbar"></div>
         <div class="gcard wf-card">
           <div class="gbar">
+            <button type="button" class="small" id="wf-new" data-can="seats.workflows ad.workflows">
+              <svg><use href="#i-plus"/></svg>
+              New workflow
+            </button>
             <button type="button" class="small" id="wf-act" aria-haspopup="menu" disabled data-tip="Select workflows first">
               Actions<b class="cnt" hidden></b>
               <svg class="chev"><use href="#i-chevron-down"/></svg>
             </button>
             <div id="wf-tools"></div>
             <span id="wf-rows"></span>
-            <span class="grow"></span>
-            <button type="button" class="small primary" id="wf-new" data-can="seats.workflows ad.workflows">
-              <svg><use href="#i-plus"/></svg>
-              New workflow
-            </button>
           </div>
           <div class="table adt drows" id="wf-table" data-skel="rows:4"></div>
         </div>
@@ -4197,14 +4226,13 @@
         <div id="jb-fbar"></div>
         <div class="gcard jb-card">
           <div class="gbar">
+            <button type="button" class="small" id="jb-new" hidden><svg><use href="#i-plus"/></svg>New job</button>
             <button type="button" class="small" id="jb-act" aria-haspopup="menu" disabled data-tip="Select jobs first">
               Actions<b class="cnt" hidden></b>
               <svg class="chev"><use href="#i-chevron-down"/></svg>
             </button>
             <div id="jb-tools"></div>
             <span id="jb-rows"></span>
-            <span class="grow"></span>
-            <button type="button" class="small primary" id="jb-new" hidden><svg><use href="#i-plus"/></svg>New job</button>
           </div>
           <div class="table adt drows" id="jb-table" data-skel="rows:6"></div>
         </div>
@@ -4268,14 +4296,13 @@
             <div id="im-fbar"></div>
             <div class="gcard jb-card">
               <div class="gbar">
+                <button type="button" class="small" id="im-new" hidden><svg><use href="#i-plus"/></svg>New setup</button>
                 <button type="button" class="small" id="im-act" aria-haspopup="menu" disabled data-tip="Select setups first">
                   Actions<b class="cnt" hidden></b>
                   <svg class="chev"><use href="#i-chevron-down"/></svg>
                 </button>
                 <div id="im-tools"></div>
                 <span id="im-rows"></span>
-                <span class="grow"></span>
-                <button type="button" class="small primary" id="im-new" hidden><svg><use href="#i-plus"/></svg>New setup</button>
               </div>
               <div class="table adt drows" id="im-table" data-skel="rows:4"></div>
             </div>
@@ -4290,7 +4317,6 @@
                 </button>
                 <div id="im-pc-tools"></div>
                 <span id="im-pc-rows"></span>
-                <span class="grow"></span>
               </div>
               <div class="table adt drows" id="im-pc-table" data-skel="rows:3"></div>
             </div>
@@ -4301,6 +4327,7 @@
           <div class="im-list" id="im-images" hidden>
             <div class="gcard jb-card">
               <div class="gbar">
+                <button type="button" class="small" id="im-img-new" hidden><svg><use href="#i-disk"/></svg>Capture an image</button>
                 <button type="button" class="small" id="im-img-act" aria-haspopup="menu" disabled data-tip="Select images first">
                   Actions<b class="cnt" hidden></b>
                   <svg class="chev"><use href="#i-chevron-down"/></svg>
@@ -4309,7 +4336,6 @@
                 <span id="im-img-rows"></span>
                 <span class="grow"></span>
                 <button type="button" class="small" id="im-img-folder" hidden>Image folder…</button>
-                <button type="button" class="small primary" id="im-img-new" hidden><svg><use href="#i-disk"/></svg>Capture an image</button>
               </div>
               <div class="table adt drows" id="im-img-table" data-skel="rows:3"></div>
             </div>
@@ -4362,6 +4388,7 @@
       <div id="sp-fbar"></div>
       <div class="gcard sp-card">
         <div class="gbar">
+          <button type="button" class="small" id="sp-new" data-can="seats.scripts.edit"><svg><use href="#i-plus"/></svg>New script</button>
           <button type="button" class="small" id="sp-act" aria-haspopup="menu" disabled data-tip="Select scripts first">
             Actions<b class="cnt" hidden></b>
             <svg class="chev"><use href="#i-chevron-down"/></svg>
@@ -4369,7 +4396,6 @@
           <div id="sp-tools"></div>
           <span id="sp-rows"></span>
           <span class="grow"></span>
-          <button type="button" class="small" id="sp-new" data-can="seats.scripts.edit"><svg><use href="#i-plus"/></svg>New script</button>
           <button type="button" class="small primary" id="sp-run" hidden><svg><use href="#i-play"/></svg>Run scripts</button>
         </div>
         <div class="table adt drows" id="dv-scripts" data-skel="rows:6"></div>
@@ -4418,22 +4444,24 @@
           <a role="tab" data-ap-tab="rules"><svg><use href="#i-link"/></svg>Access rules <small id="ap-t-rules"></small></a>
         </div>
       </div>
-      <div class="dbar">
-        <button type="button" class="small primary" id="ap-new" hidden><svg><use href="#i-plus"/></svg>Connect an app</button>
-        <button type="button" class="small primary" id="ap-rule" hidden><svg><use href="#i-plus"/></svg>Add a rule</button>
-        <button type="button" class="small" id="ap-acts" disabled hidden>
-          Actions<span class="cnt" hidden></span>
-          <svg><use href="#i-chevron-down"/></svg>
-        </button>
-        <button type="button" class="small" id="ap-review" hidden>
-          <svg><use href="#i-list"/></svg>
-          Review changes<span class="cnt" hidden></span>
-        </button>
-        <span class="grow"></span>
-        <span class="bar-note" id="ap-count"></span>
+      <div class="gcard">
+        <div class="gbar">
+          <button type="button" class="small" id="ap-new" hidden><svg><use href="#i-plus"/></svg>Connect an app</button>
+          <button type="button" class="small" id="ap-rule" hidden><svg><use href="#i-plus"/></svg>Add a rule</button>
+          <button type="button" class="small" id="ap-acts" aria-haspopup="menu" disabled hidden data-tip="Select rows first">
+            Actions<b class="cnt" hidden></b>
+            <svg class="chev"><use href="#i-chevron-down"/></svg>
+          </button>
+          <div id="ap-tools"></div>
+          <span id="ap-rows"></span>
+          <button type="button" class="small" id="ap-review" hidden>
+            <svg><use href="#i-list"/></svg>
+            Review changes<b class="cnt" hidden></b>
+          </button>
+        </div>
+        <div class="table adt drows" id="ap-list"></div>
+        <div class="table adt drows" id="ap-rules" hidden></div>
       </div>
-      <div class="table adt drows" id="ap-list"></div>
-      <div class="table adt drows" id="ap-rules" hidden></div>
       <p class="hint problem" id="ap-problem" hidden></p>
     </div>
   </section>
@@ -4468,14 +4496,13 @@
         <div id="bt-fbar"></div>
         <div class="gcard">
           <div class="gbar">
+            <button type="button" class="small" id="bt-new" hidden><svg><use href="#i-plus"/></svg>Add bot</button>
             <button type="button" class="small" id="bt-act" aria-haspopup="menu" disabled data-tip="Select rows first">
               Actions<b class="cnt" hidden></b>
               <svg class="chev"><use href="#i-chevron-down"/></svg>
             </button>
             <div id="bt-tools"></div>
             <span id="bt-rows"></span>
-            <span class="grow"></span>
-            <button type="button" class="small primary" id="bt-new" hidden><svg><use href="#i-plus"/></svg>Add bot</button>
           </div>
           <div class="table adt drows" id="bt-table" data-skel="rows:4"></div>
         </div>
@@ -4601,14 +4628,6 @@
       <div class="dbar">
         <div class="tabs2" id="ea-tabs" role="tablist"></div>
       </div>
-      <div class="dbar">
-        <button type="button" class="small primary" id="ea-new"><svg><use href="#i-plus"/></svg>New alert</button>
-        <button type="button" class="small" id="ea-acts" disabled>
-          Actions<span class="cnt" hidden></span>
-          <svg><use href="#i-chevron-down"/></svg>
-        </button>
-        <button type="button" class="small" id="ea-ackall" hidden><svg><use href="#i-check"/></svg>Acknowledge all</button>
-      </div>
       <div class="ea-split">
         <nav class="ea-areas" id="ea-areas" aria-label="Areas" hidden></nav>
         <div class="ea-main">
@@ -4626,7 +4645,19 @@
             <button type="button" class="small" id="ea-type-new"><svg><use href="#i-plus"/></svg>New alert type</button>
           </div>
           <div id="ea-fbar"></div>
-          <div class="table adt drows" id="ea-list"></div>
+          <div class="gcard">
+            <div class="gbar" id="ea-bar">
+              <button type="button" class="small" id="ea-new"><svg><use href="#i-plus"/></svg>New alert</button>
+              <button type="button" class="small" id="ea-acts" aria-haspopup="menu" disabled data-tip="Select alerts first">
+                Actions<b class="cnt" hidden></b>
+                <svg class="chev"><use href="#i-chevron-down"/></svg>
+              </button>
+              <div id="ea-tools"></div>
+              <span id="ea-rows"></span>
+              <button type="button" class="small" id="ea-ackall" hidden><svg><use href="#i-check"/></svg>Acknowledge all</button>
+            </div>
+            <div class="table adt drows" id="ea-list"></div>
+          </div>
         </div>
       </div>
       <p class="hint problem" id="ea-problem" hidden></p>
@@ -5104,26 +5135,31 @@
   </div>
 </dialog>
 
-<!-- ou-picker.js -->
-<dialog class="dialog oupick" id="oupick-dialog" aria-labelledby="oupick-title">
-  <button type="button" class="oupick-x" id="oupick-x" aria-label="Close">
-    <svg><use href="#i-x"/></svg>
-  </button>
-  <h2 id="oupick-title">Select an OU</h2>
-  <p class="dialog-lead" id="oupick-lead"></p>
-  <div class="oupick-grid">
-    <nav class="dnav lists oupick-rail" aria-label="OUs">
-      <label class="side-find">
-        <svg><use href="#i-search"/></svg>
-        <input type="search" id="oupick-find" placeholder="Find an OU" aria-label="Find an OU" autocomplete="off" spellcheck="false">
-      </label>
-      <div id="oupick-list"></div>
-    </nav>
-    <div class="oupick-page" id="oupick-page"></div>
+<!-- place-picker.js -->
+<dialog class="dialog place-win" id="place-dialog" aria-labelledby="place-title">
+  <h2 id="place-title"></h2>
+  <p class="dialog-lead" id="place-lead"></p>
+  <div class="place-bar">
+    <label class="place-find">
+      <svg><use href="#i-search"/></svg>
+      <input type="text" id="place-find" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="place-kinds" id="place-kinds"></div>
   </div>
+  <div class="place-grid">
+    <div class="place-tree" id="place-tree" role="tree" tabindex="0" aria-label="Active Directory"></div>
+    <div class="place-about" id="place-about"></div>
+  </div>
+  <p class="hint" id="place-note" hidden></p>
+  <p class="hint problem" id="place-problem" role="alert" hidden></p>
   <div class="dialog-foot">
-    <button type="button" id="oupick-cancel">Cancel</button>
-    <button type="button" class="primary" id="oupick-use">Use this OU</button>
+    <button type="button" id="place-make"><svg><use href="#i-plus"/></svg>New OU</button>
+    <p id="place-names"></p>
+    <small id="place-count"></small>
+    <button type="button" class="linkish" id="place-clear" hidden>Clear</button>
+    <span class="grow"></span>
+    <button type="button" id="place-cancel">Cancel</button>
+    <button type="button" class="primary" id="place-use"></button>
   </div>
 </dialog>
 
@@ -5187,7 +5223,7 @@
     <div class="dir-only wide">
       <label for="new-ou">OU</label>
       <div class="ou-row">
-        <select id="new-ou"></select>
+        <select id="new-ou" data-can-make></select>
         <button type="button" data-browse-ou="new-ou"><svg><use href="#i-folder"/></svg>Browse…</button>
       </div>
     </div>
@@ -5441,7 +5477,7 @@
     <input id="pcnew-about" maxlength="200" autocomplete="off">
     <label for="pcnew-ou">OU</label>
     <div class="ou-row">
-      <select id="pcnew-ou"></select>
+      <select id="pcnew-ou" data-can-make></select>
       <button type="button" data-browse-ou="pcnew-ou"><svg><use href="#i-folder"/></svg>Browse…</button>
     </div>
   </div>
@@ -5464,7 +5500,7 @@
     <input id="grp-about" maxlength="200" autocomplete="off">
     <label for="grp-ou">OU</label>
     <div class="ou-row">
-      <select id="grp-ou"></select>
+      <select id="grp-ou" data-can-make></select>
       <button type="button" data-browse-ou="grp-ou"><svg><use href="#i-folder"/></svg>Browse…</button>
     </div>
     <label for="grp-scope">Group scope</label>
@@ -6242,9 +6278,6 @@
   </button>
   <span class="dw-tab" aria-hidden="true"></span>
 </dialog>
-<!-- directory-menu.js -->
-<div class="gear-menu cmd-menu" id="cmd-menu" popover role="menu"></div>
-
 <!-- filter-window.js -->
 <dialog class="dialog wide" id="flt-dialog" aria-labelledby="flt-title">
   <h2 id="flt-title">Filter</h2>
@@ -6283,7 +6316,6 @@
     <button type="button" class="primary" id="fsave-go">Save filter</button>
   </div>
 </dialog>
-<select id="mv-ou" hidden aria-hidden="true" tabindex="-1" data-always></select>
 <!-- directory-edit.js -->
 <dialog class="dialog" id="exp-dialog" aria-labelledby="exp-title">
   <h2 id="exp-title">Set account expiration</h2>
@@ -7052,7 +7084,6 @@
     <button type="button" class="primary" id="gpo-l-go">Sign in</button>
   </div>
 </dialog>
-<div class="gear-menu" id="gpo-menu" popover role="menu"></div>
 
 <!-- company.js -->
 <dialog class="dialog co-dialog" id="co-dialog" aria-labelledby="co-title">

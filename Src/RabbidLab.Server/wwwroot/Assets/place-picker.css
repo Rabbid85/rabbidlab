@@ -1,0 +1,275 @@
+/* the window for picking from Active Directory: the tree, what was clicked at the right, and what's picked at the foot */
+.dialog.place-win { width: min(920px, calc(100vw - 32px)); }
+
+.place-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-top: 16px;
+}
+
+.place-find {
+  display: flex;
+  flex: 0 1 340px;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--field);
+  color: #8B90A5;
+  cursor: text;
+}
+.place-find:focus-within { border-color: var(--accent-line); }
+.place-find svg { flex: none; width: 14px; height: 14px; }
+.dialog .place-find input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--title);
+  font: inherit;
+  font-size: 13.5px;
+}
+.place-find input::placeholder { color: #8B90A5; }
+
+.place-kinds {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.dialog .place-kinds label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--title);
+  font-size: 13.5px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.place-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  height: min(440px, 50vh);
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* --- the tree --- */
+.place-tree {
+  min-height: 0;
+  padding-right: 10px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  outline: 0;
+}
+
+.place-line {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px 0 2px;
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.place-line:not(.naming):hover { background: #1A1D2B; }
+.place-line[aria-selected="true"] { background: #262A3C; }
+.place-tree:focus-visible .place-line[aria-selected="true"] { box-shadow: inset 0 0 0 1px var(--accent-line); }
+
+/* what an open OU holds hangs from a line */
+.place-line > i { flex: none; align-self: stretch; width: 20px; }
+.place-line > i:first-child { width: 0; }
+.place-line > i + i { width: 9px; margin-left: 11px; border-left: 1px solid var(--line); }
+
+.place-line b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--title);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place-line[aria-expanded] b { font-weight: 600; }
+.place-line:is(.faint, .fixed) b { color: var(--muted); }
+.place-line small {
+  flex: none;
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.place-line > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-right: 8px;
+  color: #8B90A5;
+}
+
+.place-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.place-arrow svg { width: 12px; height: 12px; transform: rotate(-90deg); }
+.place-line[aria-expanded="true"] > .place-arrow svg { transform: none; }
+.place-arrow:hover { background: none; color: var(--title); }
+.place-line:first-child > .place-arrow { width: 6px; }
+
+.dialog .place-tick {
+  display: grid;
+  flex: none;
+  align-self: stretch;
+  place-items: center;
+  width: 26px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.dialog .place-line.naming input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid var(--accent-line);
+  border-radius: 5px;
+  outline: 0;
+  background: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13px;
+}
+.place-none { margin: 0; padding: 8px 10px; color: var(--muted); font-size: 13px; }
+
+/* --- what was clicked --- */
+.place-about { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.place-about h3 { margin: 2px 0 0; overflow-wrap: anywhere; color: var(--title); font-size: 16px; line-height: 22px; }
+.place-about > p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 19px; }
+.place-about h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 16px 0 4px;
+  color: var(--title);
+  font-size: 13px;
+  font-weight: 700;
+}
+.place-about h4 small { color: var(--muted); font-size: 12px; font-weight: 500; }
+
+.place-dn {
+  align-self: flex-start;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 12px/18px "Cascadia Mono", Consolas, monospace;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+.place-dn:hover { background: none; color: var(--title); }
+
+.place-about > .place-fixed { display: flex; gap: 8px; margin-top: 12px; color: #E6C98F; }
+.place-fixed svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--amber);
+}
+
+.place-list { flex: 1; min-height: 0; overflow-y: auto; }
+.place-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px 0 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+}
+button.place-item:hover { background: #1A1D2B; }
+.place-item svg { flex: none; width: 14px; height: 14px; color: #8B90A5; }
+.place-item b {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  color: var(--title);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place-item small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place-sk { height: 18px; margin: 5px 0; }
+
+/* --- the foot --- */
+.place-win .dialog-foot { align-items: center; gap: 10px; }
+.place-win .dialog-foot button { flex: none; margin: 0; }
+.place-win .dialog-foot p {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--title);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place-win .dialog-foot p.blank { color: var(--muted); font-weight: 400; }
+.place-win .dialog-foot small { flex: none; color: var(--muted); font-size: 13px; }
+.place-win .dialog-foot .grow { flex: 1; }
+#place-make { display: inline-flex; align-items: center; gap: 7px; }
+#place-make svg { width: 14px; height: 14px; }
+#place-make[hidden] { display: none; }
+
+@media (max-width: 760px) {
+  .place-grid { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .place-tree { height: 300px; border-right: 0; }
+  .place-about { max-height: 240px; }
+  .place-win .dialog-foot { flex-wrap: wrap; }
+}

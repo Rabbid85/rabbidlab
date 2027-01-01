@@ -120,6 +120,8 @@
     const links = shownLinks();
     listArea.hidden = isTable();
     $('ln-card').hidden = !isTable();
+    // the list has it beside its Actions
+    $('ln-add-pair').hidden = isTable();
     listArea.classList.remove(...VIEWS.map(([view]) => `lv-${view}`));
     if (!L.mode) {
       listArea.classList.add(`lv-${L.view}`);

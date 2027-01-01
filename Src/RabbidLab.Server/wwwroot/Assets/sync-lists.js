@@ -165,6 +165,10 @@
       row: (row) => ` data-sy-open="${esc(row.key)}"`,
       redraw: () => sync.draw(),
       picked: () => list.ticked.size,
+      clear() {
+        list.ticked.clear();
+        drawTicks(list);
+      },
       ...options,
     });
   }
@@ -222,21 +226,16 @@
     }
   }
 
-  function openActions(list) {
-    R.actions.open($(list.button), {
-      items: [
-        { act: 'export', label: 'Export selected' },
-        { act: 'clear', label: 'Clear selection' },
-      ],
-      pick: (act) => {
-        if (act === 'export') {
-          list.grid.csv(list.grid.sorted(list.rows().filter((row) => list.ticked.has(row.key))), list.file);
-        } else {
-          list.ticked.clear();
-          drawTicks(list);
-        }
-      },
+  function openActions(list, place, keys) {
+    R.actions.open(place, {
+      items: [{ act: 'export', label: 'Export to CSV' }],
+      pick: () => list.grid.csv(list.grid.sorted(list.rows().filter((row) => keys.has(row.key))), list.file),
     });
+  }
+
+  // the tables are made later, the page is always there
+  for (const list of LISTS) {
+    R.grid.rightClick($('page-sync'), list.attr, () => list.ticked, (place, keys) => openActions(list, place, keys));
   }
 
   // true when it was a tick or the Actions button, so nothing else opens
@@ -251,7 +250,7 @@
         return true;
       }
       if (event.target.closest(`#${list.button}`)) {
-        openActions(list);
+        openActions(list, $(list.button), list.ticked);
         return true;
       }
     }

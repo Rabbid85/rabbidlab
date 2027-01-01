@@ -1,4 +1,4 @@
-// the top of the Active Directory pages: the numbers and the New button. The Org chart and the Attribute browser have it too
+// the numbers at the top of the Active Directory pages, and New: over a list, or at the top where there is none, like on the Org chart
 (() => {
   const R = window.RabbidLab;
   const { $, esc } = R;
@@ -17,11 +17,8 @@
   const isNotSetUp = () => Boolean(directory.info) && !directory.info.state;
   const canMake = () => Boolean(directory.info?.state) && !directory.info.state.readOnly;
 
-  // what the open list has, or a user where it's something else
-  function newButton() {
-    const isListed = R.where()[0] === 'ad' && open.page in NEW;
-    return NEW[isListed ? open.page : 'users'];
-  }
+  const isOnList = () => R.where()[0] === 'ad' && open.page in NEW;
+  const newThing = () => NEW[isOnList() ? open.page : 'users'];
 
   // null while it's being read
   function numberHtml([number, label]) {
@@ -59,23 +56,33 @@
       return;
     }
     const isReadOnly = Boolean(directory.info?.state?.readOnly);
-    $('dir-cmd').hidden = isNotSetUp();
-    $('dir-new-split').hidden = isReadOnly;
-    for (const button of $('dir-new-split').querySelectorAll('button')) {
-      button.disabled = !directory.info?.state;
+    $('dir-cmd').hidden = isNotSetUp() || isReadOnly || isOnList();
+    for (const id of ['dir-add', 'dir-add-more']) {
+      $(id).hidden = isReadOnly || !isOnList();
     }
-    R.newLabel($('dir-new'), newButton().icon, newButton().label);
+    for (const id of ['dir-new', 'dir-new-more', 'dir-add', 'dir-add-more']) {
+      $(id).disabled = !directory.info?.state;
+    }
+    const { icon, label } = newThing();
+    R.newLabel($('dir-new'), icon, label);
+    R.newLabel($('dir-add'), icon, label);
     $('dir-stats').innerHTML = (page === 'ad' ? pageNumbers() : toolNumbers(page)).map(numberHtml).join('');
   }
 
-  $('dir-new').addEventListener('click', () => {
-    if (canMake()) {
-      newButton().run();
-    }
-  });
-  $('dir-new-more').addEventListener('click', () => {
-    if (canMake()) {
-      R.picker.menu($('dir-new-split'), Object.values(NEW), { key: 'dir.new' });
+  for (const id of ['dir-new', 'dir-add']) {
+    $(id).addEventListener('click', () => newThing().run());
+    $(`${id}-more`).addEventListener('click', () => R.picker.menu($(id), Object.values(NEW), { key: 'dir.new' }));
+  }
+
+  // a right-click on Users, Groups or Computers at the left makes one of those
+  $('dir-rail').addEventListener('contextmenu', (event) => {
+    const link = event.target.closest('[data-adpage]');
+    const thing = NEW[link?.dataset.adpage];
+    if (thing && canMake()) {
+      event.preventDefault();
+      const { left, bottom } = link.getBoundingClientRect();
+      const place = { x: event.clientX || left + 40, y: event.clientY || bottom, row: link };
+      R.actions.open(place, { items: [{ label: `${thing.label}…` }], pick: thing.run });
     }
   });
 

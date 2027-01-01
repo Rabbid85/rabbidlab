@@ -23,8 +23,8 @@ public static partial class Themes
         "section-layout.css", "service-account-cover.css", "drop-list.css", "inputs.css", "toasts.css", "console-address.css",
         "deploy.css", "printers.css", "dock.css", "alarm.css",
         "grid.css", "grid-columns.css", "row-arrive.css", "list-bar.css", "filter.css", "picker.css", "date-box.css",
-        "parts.css", "people.css", "new-role.css", "device-panel.css", "service-account.css", "ou-picker.css",
-        "lists.css", "filter-window.css", "side-panel.css", "object-picker.css", "directory.css", "links.css", "sensors.css", "alerts.css",
+        "parts.css", "people.css", "new-role.css", "device-panel.css", "service-account.css", "ou-picker.css", "place-picker.css",
+        "lists.css", "filter-window.css", "side-panel.css", "object-picker.css", "directory.css", "directory-strip.css", "links.css", "sensors.css", "alerts.css",
         "wiki.css", "notes.css", "signin.css", "signin-form.css", "signin-where.css", "signin-look.css", "signin-notice.css",
         "edition.css", "edition-dev.css",
     ];

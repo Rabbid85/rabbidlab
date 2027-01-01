@@ -1,4 +1,4 @@
-// Devices: ticks on computers, the Actions menu and what it does, and New at the top of the page
+// Devices: ticks on computers, the Actions menu and what it does, and New over the list
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -18,7 +18,7 @@
     block: ['seats.block'],
     unblock: ['seats.block'],
   };
-  const NEEDS_NOTHING = ['approve', 'export', 'clear', 'here'];
+  const NEEDS_NOTHING = ['approve', 'export', 'here'];
   const canRunScripts = () => has('seats.scripts.run') || has('seats.scripts.edit');
   const canTick = () => canRunScripts() || ['seats.actions', 'seats.installs', 'seats.approve', 'seats.remove'].some((p) => has(p));
 
@@ -178,19 +178,19 @@
     return notes.join(' ');
   }
 
-  function openServerMenu(button) {
+  function openServerMenu(place) {
     const isInstalling = !!D.hooks.hereStarted?.();
     const label = isInstalling ? 'Installing client…' : 'Install client on this server';
 
-    R.actions.open(button, {
+    R.actions.open(place, {
       items: [{ act: 'here', label, disabled: isInstalling }],
       pick: () => D.hooks.installHere?.(),
     });
   }
 
-  function openMenu(button, computers, inPanel) {
+  function openMenu(place, computers, inPanel) {
     if (computers.length === 1 && computers[0].server) {
-      openServerMenu(button);
+      openServerMenu(place);
       return;
     }
 
@@ -201,11 +201,11 @@
       if (pending && has('seats.approve')) {
         items.push(item('approve', 'Approve', pending));
       }
-      items.push(item('export', 'Export selected'), item('clear', 'Clear selection'));
+      items.push(item('export', 'Export to CSV'));
     }
     items.push('-', ...leaveItems(computers));
 
-    R.actions.open(button, {
+    R.actions.open(place, {
       items: greyOut(items, computers),
       note: menuNote(computers),
       pick: (act) => doAction(act, computers, inPanel),
@@ -217,9 +217,6 @@
     const ready = computers.filter(isReady);
 
     switch (act) {
-      case 'clear':
-        clearTicks();
-        break;
       case 'export':
         D.grid().csv(D.grid().sorted(computers), 'devices-ticked');
         break;
@@ -242,7 +239,7 @@
         break;
       }
       case 'wmi':
-        D.wmi.open(inPanel ? computers[0] : null);
+        D.wmi.open(computers);
         break;
       default: {
         const added = addedActions.find((action) => action.act === act);
@@ -270,11 +267,12 @@
     toast(`Could not ${verb} ${which}.`, problem, { tone: 'warn' });
   }
 
-  function leave(inPanel) {
+  function leave(computers, inPanel) {
     if (inPanel) {
       panel.close();
-    } else {
-      D.picked.clear();
+    }
+    for (const { id } of computers) {
+      D.picked.delete(id);
     }
   }
 
@@ -295,7 +293,7 @@
 
     sure(`Remove ${nameOrCount(computers)}?`, lead, 'Remove', async () => {
       const result = await sendToEach(computers, 'remove');
-      leave(inPanel);
+      leave(computers, inPanel);
 
       if (result.problem) {
         sayFailed('remove', computers, result);
@@ -321,7 +319,7 @@
 
     sure(`Decommission ${nameOrCount(computers)}?`, lead, 'Decommission', async () => {
       const result = await sendToEach(computers, 'decommission');
-      leave(inPanel);
+      leave(computers, inPanel);
       D.hooks.goneChanged?.();
 
       if (result.problem) {
@@ -445,6 +443,8 @@
     R.grid.ticks($('seats-table'), 'tick', D.picked);
   }
 
+  const computersOf = (ids) => D.computers().filter((computer) => ids.has(computer.id));
+
   function clearTicks() {
     D.picked.clear();
     drawPicked();
@@ -461,9 +461,10 @@
     if (own) {
       own.open($('dv-act'));
     } else {
-      openMenu($('dv-act'), D.computers().filter((computer) => D.picked.has(computer.id)), false);
+      openMenu($('dv-act'), computersOf(D.picked), false);
     }
   });
+  R.grid.rightClick($('seats-table'), 'tick', () => D.picked, (place, ids) => openMenu(place, computersOf(ids), false));
 
   // --- a computer's panel ---
   D.hooks.seatBar = (computer) => {
@@ -498,7 +499,7 @@
 
   panel.el.addEventListener('close', markOpenRow);
 
-  // --- New, at the top of the page ---
+  // --- New, over the list ---
   const NEW_THINGS = [
     { list: 'computers', icon: 'monitor', label: 'Add computers', can: () => has('seats.add'), run: () => D.hooks.addComputers() },
     { list: 'installs', icon: 'box', label: 'New software', can: () => has('seats.installs'), run: () => D.hooks.addApp() },
@@ -509,14 +510,10 @@
 
   const newThings = () => NEW_THINGS.filter((thing) => thing.can());
 
-  // what the open list holds, or the first thing they can add
-  function newThingHere() {
-    const things = newThings();
-    return things.find((thing) => thing.list === D.at()) || things[0];
-  }
+  const newThingHere = () => newThings().find((thing) => thing.list === D.at());
 
   $('dv-new').addEventListener('click', () => newThingHere().run());
-  $('dv-new-more').addEventListener('click', () => R.picker.menu($('dv-new-pair'), newThings(), { key: 'dv.new' }));
+  $('dv-new-more').addEventListener('click', () => R.picker.menu($('dv-new'), newThings(), { key: 'dv.new' }));
 
   const redraws = [];
 
@@ -527,7 +524,8 @@
     drawPicked();
 
     const thing = newThingHere();
-    $('dv-new-pair').hidden = !thing;
+    $('dv-new').hidden = !thing;
+    $('dv-new-more').hidden = !thing;
     if (thing) {
       R.newLabel($('dv-new'), thing.icon, thing.label);
     }
@@ -563,5 +561,5 @@
   }
 
   D.hooks.waking = isWaking;
-  Object.assign(D, { reaches, drawPicked, mark: markOpenRow, openPage, closePage, wake, approve });
+  Object.assign(D, { reaches, drawPicked, clearTicks, mark: markOpenRow, openPage, closePage, wake, approve });
 })();

@@ -132,6 +132,8 @@ public sealed class DirectoryScopeTests : DirectoryToolsTestsBase
             "New pass 1",
             none);
 
+        var madeOu = await Refused(() => tools.CreateOu(new NewAdOu("Berlin", Lab), none));
+
         // no caller means Rabbid Lab itself, only the service account's scope counts
         Caller.Set(null);
         await tools.Password("jreyes", "New pass 1", false, none);
@@ -139,7 +141,7 @@ public sealed class DirectoryScopeTests : DirectoryToolsTestsBase
         Assert.Equal(["nhire"], users.Select(u => u.Username));
         Assert.Equal(["People Team"], groups.Select(g => g.Name));
         Assert.Equal(["Lab / People"], places.Select(p => p.Path));
-        Assert.All(new[] { hidden, above, reset, moved, made }, problem =>
+        Assert.All(new[] { hidden, above, reset, moved, made, madeOu }, problem =>
         {
             Assert.Contains("outside the scope of your roles", problem.Message);
             Assert.Equal(StatusCodes.Status403Forbidden, problem.Status);

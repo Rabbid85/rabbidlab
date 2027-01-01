@@ -1,4 +1,4 @@
-/* the card a list sits in, and the bar over it: Actions, Group by, the count, compact or relaxed, Refresh and Export */
+/* the card a list sits in, and the bar over it: New, Actions, Group by, the count, compact or relaxed, Refresh and Export */
 .gcard {
   margin-top: 12px;
   overflow: hidden;
@@ -54,20 +54,31 @@
 }
 .gbar .cnt[hidden] { display: none; }
 .gbar > .gcols, .fbar > .gcols { width: 32px; height: 32px; border-radius: 8px; }
+/* goes on a line of its own when it doesn't fit beside the buttons */
 .gbar .gtools {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 8px;
-  min-width: 0;
 }
 .gtools .grow { flex: 1; }
+.bar-end {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
 .gbar .gcount {
   margin-left: 4px;
   color: #8B90A5;
   font-size: 12.5px;
   white-space: nowrap;
 }
+.gbar .gclear { font-size: 12.5px; }
+.gbar .gclear[hidden] { display: none; }
+
+/* New, with an arrow for everything else the page can make */
+.gbar > .small.pair-l { border-radius: 8px 0 0 8px; }
+.gbar > .small.pair-r { margin-left: -8px; padding: 0 8px; border-left-color: var(--line-strong); border-radius: 0 8px 8px 0; }
 
 /* Group by. on, it reads x Group by: Department: the left half turns it off, the right half picks the columns */
 .gbar .gby {
@@ -138,8 +149,8 @@
 .gby-pick .chev { width: 13px; height: 13px; }
 .gbar .gby-pick .chev { stroke: var(--accent-soft); }
 
-/* two views, or Refresh and Export, in one box. the bar over Links and Sensors and the end of a list's tabs have it too */
-:is(.gbar, .cmdbar, .cmd-side) .vswitch, .gdock {
+/* two views, or Refresh and Export, in one box. the bar over Links and Sensors has it too */
+:is(.gbar, .cmdbar) .vswitch, .gdock {
   display: inline-flex;
   flex: none;
   gap: 2px;
@@ -148,7 +159,7 @@
   border-radius: 8px;
   background: #1A1D2B;
 }
-:is(.gbar, .cmdbar, .cmd-side) .vswitch button, .gdock > button {
+:is(.gbar, .cmdbar) .vswitch button, .gdock > button {
   display: grid;
   place-items: center;
   width: 30px;
@@ -160,9 +171,9 @@
   color: #8B90A5;
 }
 .gdock > button { color: #B8BCCB; }
-:is(.gbar, .cmdbar, .cmd-side) .vswitch button:hover, .gdock > button:hover:not(:disabled) { background: #2C3046; color: var(--title); }
-:is(.gbar, .cmdbar, .cmd-side) .vswitch button[aria-pressed="true"] { background: #2C3046; color: var(--title); }
-:is(.gbar, .cmdbar, .cmd-side) .vswitch svg, .gdock svg { width: 15px; height: 15px; }
+:is(.gbar, .cmdbar) .vswitch button:hover, .gdock > button:hover:not(:disabled) { background: #2C3046; color: var(--title); }
+:is(.gbar, .cmdbar) .vswitch button[aria-pressed="true"] { background: #2C3046; color: var(--title); }
+:is(.gbar, .cmdbar) .vswitch svg, .gdock svg { width: 15px; height: 15px; }
 .gdock > .turning { color: var(--title); }
 .gdock > .turning svg { animation: spin .8s linear infinite; }
 

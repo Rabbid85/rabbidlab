@@ -1,5 +1,13 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.680', [
+    'Active Directory: Add members and Add to groups open a window with your OUs and what is in them. Tick an OU to select everything in it, then untick anybody you do not want.',
+    'Move, New user, the default OUs and every other Browse button use the same window to select an OU. New OU creates one there.',
+    'The Create users, groups and computers permission now also allows creating OUs, within the same scope as before.',
+    'Tick users, then groups: the ticks stay when you go to another list, and a strip under the list adds them to those groups or removes them.',
+    'Right-click a row in any list with tick boxes for its Actions menu. On a ticked row it applies to everything that is ticked. Clear, beside the number of selected rows, unticks them all.',
+    'New and Actions are side by side above every list, in the same grey.',
+  ]],
   ['1.1.679', [
     'Alerts in Discord, Slack and Teams have their own pictures: Critical, Warning, Info, a computer that is offline and one that is back online. Only sensor alerts show the sensor pictures now.',
     'Info alerts show a picture. They asked for one that was not there.',
@@ -2654,6 +2662,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.680': ['2026-12-31', 'feature', 'Add a whole OU to a group, and right-click any row', 'place-picker.jpg'],
   '1.1.679': ['2026-12-31', 'fix', 'Alerts have their own pictures, and the right title'],
   '1.1.678': ['2026-12-31', 'update', 'Pick a time that fits, or a date from a calendar', 'date-box.jpg'],
   '1.1.677': ['2026-12-31', 'fix', 'The client uses far less memory and sees programs start sooner'],

@@ -59,7 +59,7 @@
       key: 'pqueue',
       sort: { key: 'position', dir: 1 },
       cols: P.jobs.queueColumns,
-      lead: R.grid.tickColumn('pqTick'),
+      lead: () => (canManage() ? R.grid.tickColumn('pqTick') : null),
       tail: { w: 100, cell: P.jobs.rowButtons },
       empty: () => 'No jobs in the queue.',
       loading: () => !queueOf(drawn),
@@ -237,6 +237,11 @@
     } else if (button) {
       P.jobs.askChange([queue.jobs.find((job) => job.id === button.dataset.pqId)], button.dataset.pqAct, panel.body);
     }
+  });
+
+  // the panel draws the table again, so this listens on the panel
+  R.grid.rightClick(panel.el, 'pqTick', () => picked, (place, keys) => {
+    P.jobs.openMenu(place, queue.jobs.filter((job) => keys.has(job.id)), panel.body);
   });
 
   P.queue = {

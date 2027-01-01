@@ -114,6 +114,8 @@
 .table.dgrid.relaxed .tr:not(.th) { min-height: 48px; }
 .table.dgrid .tr:not(.th):last-child { border-bottom: 0; }
 .table.dgrid .tr:not(.th):hover { background: #151827; }
+/* its menu is open at the pointer. some lists have a hover colour of their own */
+.table.dgrid .tr.menu-for { background: #1F2335 !important; }
 .table.dgrid > .grid-loading { position: sticky; left: 0; }
 
 /* off is grey, but its tick and Waking stay bright. a pinned cell fades only what is in it, or the row shows through */

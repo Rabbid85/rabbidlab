@@ -16,14 +16,9 @@
   const roleNames = (row) => [...new Set(row.held.map((given) => given.role.name))].join(', ');
   const named = (row) => R.pictureCell(face(row), whoName(row));
 
-  function ticks(name, picked, canTick) {
-    return {
-      w: 18,
-      head: `<label class="tk"><input type="checkbox" data-${name}-all aria-label="Select all"></label>`,
-      cell: (row) => (canTick(row)
-        ? `<label class="tk"><input type="checkbox" data-${name}-tick="${esc(row.id)}" aria-label="${esc(`Select ${row.name}`)}"${picked.has(row.id) ? ' checked' : ''}></label>`
-        : ''),
-    };
+  function ticks(attr, nameOf, canTick) {
+    const column = R.grid.tickColumn(attr, nameOf);
+    return { ...column, cell: (row) => (canTick(row) ? column.cell(row) : '') };
   }
 
   // --- roles ---
@@ -50,7 +45,9 @@
     key: 'roles',
     sort: { key: 'tier', dir: 1 },
     group: { on: true, keys: ['tier'] },
-    lead: ticks('pr', pickedRoles, canTickRole),
+    lead: ticks('prTick', (r) => r.name, canTickRole),
+    picked: () => pickedRoles.size,
+    clear: () => clearTicks(pickedRoles),
     cols: [
       { key: 'name', label: 'Role', w: 220, fixed: true, get: (r) => r.name, cell: roleCell },
       {
@@ -87,7 +84,6 @@
       { key: 'about', label: 'Description', w: 300, on: true, get: (r) => r.about },
     ],
     row: (r) => ` data-pp-rrow="${esc(r.id)}" tabindex="0"`,
-    rowClass: (r) => (pickedRoles.has(r.id) ? 'picked' : ''),
     empty: () => 'No roles match.',
     loading: () => !people.data,
     redraw: () => redraw(),
@@ -103,7 +99,9 @@
     el: $('ppl-table'),
     key: 'assignments',
     sort: { key: 'role', dir: 1 },
-    lead: ticks('pp', pickedAssignments, (row) => !whyLocked(row)),
+    lead: ticks('ppTick', whoName, (row) => !whyLocked(row)),
+    picked: () => pickedAssignments.size,
+    clear: () => clearTicks(pickedAssignments),
     cols: [
       { key: 'who', label: 'Person or group', w: 240, fixed: true, get: whoName, cell: named },
       { key: 'type', label: 'Type', w: 110, on: true, get: people.typeName },
@@ -170,7 +168,7 @@
       },
     ],
     row: (row) => ` data-pp-row="${esc(row.id)}" tabindex="0"`,
-    rowClass: (row) => `${row.via ? 'pp-via' : ''}${isEnded(row.member) ? ' off' : ''}${pickedAssignments.has(row.id) ? ' picked' : ''}`,
+    rowClass: (row) => `${row.via ? 'pp-via' : ''}${isEnded(row.member) ? ' off' : ''}`,
     empty: () => (people.data && people.assignments().length ? 'No assignments match.' : 'No assignments.'),
     loading: () => !people.data,
     redraw: () => redraw(),
@@ -211,7 +209,9 @@
     el: $('pp-people-table'),
     key: 'people',
     sort: { key: 'seen', dir: -1 },
-    lead: ticks('pe', pickedPeople, () => true),
+    lead: R.grid.tickColumn('peTick', whoName),
+    picked: () => pickedPeople.size,
+    clear: () => clearTicks(pickedPeople),
     cols: () => [
       { key: 'name', label: 'Name', w: 220, fixed: true, get: whoName, cell: named },
       { key: 'logon', label: 'Logon name', w: 150, on: true, get: (row) => row.name, cell: (row) => `<span class="mono ell">${esc(row.name)}</span>` },
@@ -239,7 +239,6 @@
       SEEN,
     ],
     row: (row) => ` data-pp-person="${esc(row.id)}" tabindex="0"`,
-    rowClass: (row) => (pickedPeople.has(row.id) ? 'picked' : ''),
     empty: () => (people.data && people.domainPeople().length ? 'Nobody matches.' : 'Nobody has signed in with Active Directory yet.'),
     loading: () => !people.data,
     redraw: () => redraw(),
@@ -285,7 +284,7 @@
   }
 
   // --- drawing ---
-  // table is the card, tick the name its boxes have, menu its Actions button
+  // attr is the data name of its ticks, button its Actions button, menu what that opens
   const lists = {
     roles: {
       grid: rolesGrid,
@@ -294,8 +293,9 @@
       count: 'pp-roles-rows',
       picked: pickedRoles,
       canTick: canTickRole,
-      tick: 'pr',
-      menu: 'pp-roles-act',
+      attr: 'prTick',
+      button: 'pp-roles-act',
+      menu: openRoleMenu,
     },
     assignments: {
       grid: assignmentsGrid,
@@ -304,8 +304,9 @@
       count: 'ppl-rows',
       picked: pickedAssignments,
       canTick: (row) => !whyLocked(row),
-      tick: 'pp',
-      menu: 'ppl-act',
+      attr: 'ppTick',
+      button: 'ppl-act',
+      menu: openAssignmentMenu,
     },
     people: {
       grid: peopleGrid,
@@ -314,11 +315,14 @@
       count: 'pp-people-rows',
       picked: pickedPeople,
       canTick: () => true,
-      tick: 'pe',
-      menu: 'pp-people-act',
+      attr: 'peTick',
+      button: 'pp-people-act',
+      menu: openPersonMenu,
     },
     local: { grid: localGrid, table: 'pp-local-table', tools: 'pp-local-tools', count: 'pp-local-rows' },
   };
+
+  const tickedLists = Object.entries(lists).filter(([, { picked }]) => picked);
 
   function draw(name, rows) {
     const list = lists[name];
@@ -329,10 +333,8 @@
     }
 
     const drawn = list.grid.draw(rows);
-    list.shown = rows;
     if (name === 'assignments') {
       drawnRows = new Map(drawn.map((row) => [row.id, row]));
-      list.shown = drawn;
     }
     list.grid.tools($(list.tools), $(list.count));
     R.paint(table);
@@ -341,113 +343,87 @@
   }
 
   function drawTicks() {
-    for (const [name, { table, picked, tick, menu }] of Object.entries(lists)) {
-      if (!picked) {
-        continue;
-      }
-      for (const box of $(table).querySelectorAll(`[data-${tick}-tick]`)) {
-        box.checked = picked.has(box.getAttribute(`data-${tick}-tick`));
-        box.closest('.tr').classList.toggle('picked', box.checked);
-      }
-      drawMenuButton($(menu), picked.size, name);
+    for (const [name, { grid, table, attr, picked, button }] of tickedLists) {
+      R.grid.ticks($(table), attr, picked);
+      R.grid.actions($(button), picked.size, `Select ${name} first`);
+      grid.recount();
     }
   }
 
-  function drawMenuButton(button, count, what) {
-    const badge = button.querySelector('.cnt');
-    button.disabled = !count;
-    badge.hidden = !count;
-    badge.textContent = count;
-    if (count) {
-      delete button.dataset.tip;
-    } else {
-      button.dataset.tip = `Select ${what} first`;
-    }
-  }
-
-  $('set-people').addEventListener('change', (e) => {
-    for (const { picked, canTick, tick, shown } of Object.values(lists)) {
-      if (!picked) {
-        continue;
-      }
-      if (e.target.matches(`[data-${tick}-tick]`)) {
-        setPicked(picked, e.target.getAttribute(`data-${tick}-tick`), e.target.checked);
-        drawTicks();
-      } else if (e.target.matches(`[data-${tick}-all]`)) {
-        shown.filter(canTick).forEach((row) => setPicked(picked, row.id, e.target.checked));
-        drawTicks();
-      }
-    }
-  });
-
-  function setPicked(picked, id, isOn) {
-    if (isOn) {
-      picked.add(id);
-    } else {
-      picked.delete(id);
-    }
+  function clearTicks(picked) {
+    picked.clear();
+    drawTicks();
   }
 
   // --- the Actions menus ---
-  const CLEAR = { act: 'clear', label: 'Clear selection' };
-
-  function openMenu(button, picked, items, actions) {
-    R.actions.open(button, {
-      items,
-      pick: (act) => {
-        if (act === 'clear') {
-          picked.clear();
-          redraw();
-        } else {
-          actions[act]();
-        }
-      },
+  function openAssignmentMenu(place, ids) {
+    const rows = [...ids].map(people.assignment).filter(Boolean);
+    const actions = {
+      edit: () => R.giveRole.edit(rows[0]),
+      export: () => assignmentsGrid.csv(rows, 'assignments'),
+      remove: () => removeAssignments(rows),
+    };
+    R.actions.open(place, {
+      items: [
+        { act: 'edit', label: 'Edit assignment…', disabled: rows.length !== 1 },
+        { act: 'export', label: 'Export to CSV' },
+        '-',
+        { act: 'remove', label: 'Remove assignments…', hint: String(rows.length), danger: true },
+      ],
+      pick: (act) => actions[act](),
     });
   }
 
-  $('ppl-act').addEventListener('click', () => {
-    const rows = [...pickedAssignments].map(people.assignment).filter(Boolean);
-    openMenu($('ppl-act'), pickedAssignments, [
-      { act: 'edit', label: 'Edit assignment…', disabled: rows.length !== 1 },
-      CLEAR,
-      '-',
-      { act: 'remove', label: 'Remove assignments…', hint: String(rows.length), danger: true },
-    ], {
-      edit: () => R.giveRole.edit(rows[0]),
-      remove: () => removeAssignments(rows),
-    });
-  });
-
-  $('pp-roles-act').addEventListener('click', () => {
-    const rows = [...pickedRoles].map(role).filter(Boolean);
-    openMenu($('pp-roles-act'), pickedRoles, [
-      { act: 'copy', label: 'Copy role…', disabled: rows.length !== 1 },
-      CLEAR,
-      '-',
-      { act: 'delete', label: 'Delete roles…', hint: String(rows.length), danger: true },
-    ], {
+  function openRoleMenu(place, ids) {
+    const rows = [...ids].map(role).filter(Boolean);
+    const actions = {
       copy: () => R.newRole.copy(rows[0]),
+      export: () => rolesGrid.csv(rows, 'roles'),
       delete: () => deleteRoles(rows),
+    };
+    R.actions.open(place, {
+      items: [
+        { act: 'copy', label: 'Copy role…', disabled: rows.length !== 1 },
+        { act: 'export', label: 'Export to CSV' },
+        '-',
+        { act: 'delete', label: 'Delete roles…', hint: String(rows.length), danger: true },
+      ],
+      pick: (act) => actions[act](),
     });
-  });
+  }
 
-  $('pp-people-act').addEventListener('click', () => {
+  function openPersonMenu(place, ids) {
     const { company } = people.data;
-    const rows = people.domainPeople().filter((row) => pickedPeople.has(row.id));
+    const rows = people.domainPeople().filter((row) => ids.has(row.id));
     const canChange = rows.filter((row) => row.person?.signIn);
     const cannotGive = rows.length !== 1 || rows[0].source !== 'ad' || !people.canGive();
-    openMenu($('pp-people-act'), pickedPeople, [
-      ...(company?.change ? [{ act: 'with', label: 'Change sign-in…', disabled: !canChange.length }] : []),
-      { act: 'give', label: 'Give a role…', disabled: cannotGive },
-      CLEAR,
-    ], {
+    const actions = {
       with: () => R.signWith.change(company, canChange, () => {
-        pickedPeople.clear();
+        canChange.forEach((row) => pickedPeople.delete(row.id));
         people.refresh();
       }),
       give: () => R.giveRole.open({ who: rows[0] }),
+      export: () => peopleGrid.csv(rows, 'people'),
+    };
+    R.actions.open(place, {
+      items: [
+        ...(company?.change ? [{ act: 'with', label: 'Change sign-in…', disabled: !canChange.length }] : []),
+        { act: 'give', label: 'Give a role…', disabled: cannotGive },
+        { act: 'export', label: 'Export to CSV' },
+      ],
+      pick: (act) => actions[act](),
     });
-  });
+  }
+
+  for (const [, { table, attr, picked, button, menu }] of tickedLists) {
+    $(table).addEventListener('click', (event) => {
+      if (R.grid.tick(event, $(table), attr, picked)) {
+        drawTicks();
+      }
+    });
+    $(button).addEventListener('click', () => menu($(button), picked));
+    R.grid.rightClick($(table), attr, () => picked, menu);
+  }
 
   // --- removing ---
   function removeAssignments(rows) {

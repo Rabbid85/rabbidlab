@@ -278,7 +278,9 @@
   }
 
   // --- the window ---
-  $('ppl-give').addEventListener('click', () => open());
+  for (const button of document.querySelectorAll('[data-give-role]')) {
+    button.addEventListener('click', () => open());
+  }
   $('gv-cancel').addEventListener('click', () => dialog.close());
   $('gv-go').addEventListener('click', save);
 

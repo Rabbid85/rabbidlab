@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.680 (2026-12-31)
+
+- Active Directory: Add members and Add to groups open a window with your OUs and what is in them. Tick an OU to select everything in it, then untick anybody you do not want.
+- Move, New user, the default OUs and every other Browse button use the same window to select an OU. New OU creates one there.
+- The Create users, groups and computers permission now also allows creating OUs, within the same scope as before.
+- Tick users, then groups: the ticks stay when you go to another list, and a strip under the list adds them to those groups or removes them.
+- Right-click a row in any list with tick boxes for its Actions menu. On a ticked row it applies to everything that is ticked. Clear, beside the number of selected rows, unticks them all.
+- New and Actions are side by side above every list, in the same grey.
+
 ## 1.1.679 (2026-12-31)
 
 - Alerts in Discord, Slack and Teams have their own pictures: Critical, Warning, Info, a computer that is offline and one that is back online. Only sensor alerts show the sensor pictures now.

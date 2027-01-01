@@ -182,27 +182,39 @@
   });
 
   // --- move to another OU ---
-  let moving = { page: 'users', rows: [] };
-
-  async function openMove(page, rows) {
-    moving = { page, rows };
-    // opens on the OU they're all in, or where new users go
-    const parent = parentOf(rows[0].dn);
-    const isSamePlace = rows.every((row) => sameText(parentOf(row.dn), parent));
-    await directory.fillPlaces($('mv-ou'), isSamePlace ? parent : directory.info.state.newUsers, 'dir-problem');
-    R.ouPicker.open($('mv-ou'), `Select the OU ${who(page, rows)} ${rows.length === 1 ? 'moves' : 'move'} to.`);
-  }
-
-  $('mv-ou').addEventListener('change', () => {
-    const { page } = moving;
-    const ou = $('mv-ou').value;
-    const rows = moving.rows.filter((row) => !sameText(parentOf(row.dn), ou));
+  function move(page, picked, ou) {
+    const rows = picked.filter((row) => !sameText(parentOf(row.dn), ou));
     run(page, rows, {
       doing: 'Moving',
       done: `Moved ${who(page, rows)} to ${directory.placePath(ou)}.`,
       request: (row) => requests.move(page, row, ou),
     });
-  });
+  }
+
+  async function openMove(page, rows) {
+    let places = [];
+    try {
+      places = await directory.readPlaces();
+    } catch (error) {
+      R.oops(error);
+      return;
+    }
+
+    // opens on the OU they're all in, or where new users go
+    const parent = parentOf(rows[0].dn);
+    const isSamePlace = rows.every((row) => sameText(parentOf(row.dn), parent));
+    R.placePicker.openOne({
+      title: `Move ${who(page, rows)}`,
+      lead: `Select the OU ${rows.length === 1 ? 'it moves' : 'they move'} to.`,
+      places,
+      at: isSamePlace ? parent : directory.info.state.newUsers,
+      notHere: isSamePlace ? parent : '',
+      canMake: R.has('ad.create'),
+      contentsOf: directory.contentsOf,
+      button: (name) => (name ? `Move to ${name}` : 'Move'),
+      pick: ({ dn }) => move(page, rows, dn),
+    });
+  }
 
   // --- delete ---
   function deleteWords(page, rows) {

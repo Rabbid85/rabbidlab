@@ -63,26 +63,21 @@
         <div class="dmain">
           <div class="lib" id="cl-${service}-lib">
             <div class="lib-body">
-              <div class="dbar">
-                <div class="tabs2" id="cl-${service}-tabs"></div>
-                <span class="grow"></span>
-                <div class="cmd-side">
-                  <span class="cmd-l">View</span>
-                  <span id="cl-${service}-rows"></span>
-                  <div class="gdock">
-                    <button type="button" data-cl-refresh data-tip="Refresh" aria-label="Refresh">${svg('refresh')}</button>
-                    <button type="button" class="gexp" data-cl-export data-tip="Export" aria-label="Export">${svg('download')}</button>
-                  </div>
-                </div>
-              </div>
               <div id="cl-${service}-fbar"></div>
               <p class="hint note" id="cl-${service}-note" hidden></p>
               <div class="gcard">
                 <div class="gbar">
                   <button type="button" class="small" id="cl-${service}-act" aria-haspopup="menu" disabled>
-                      Actions<b class="cnt" hidden></b>${svg('chevron-down', 'chev')}
-                    </button>
+                    Actions<b class="cnt" hidden></b>${svg('chevron-down', 'chev')}
+                  </button>
                   <div id="cl-${service}-tools"></div>
+                  <div class="bar-end">
+                    <span id="cl-${service}-rows"></span>
+                    <div class="gdock">
+                      <button type="button" data-cl-refresh data-tip="Refresh" aria-label="Refresh">${svg('refresh')}</button>
+                      <button type="button" class="gexp" data-cl-export data-tip="Export" aria-label="Export">${svg('download')}</button>
+                    </div>
+                  </div>
                 </div>
                 <div class="table adt drows" id="cl-${service}-table"></div>
               </div>
@@ -118,6 +113,11 @@
       empty: () => emptyWords(service),
       loading: () => !cloud.lists[listOf(service).path],
       redraw: () => draw(service),
+      picked: () => tickedRows(service).length,
+      clear() {
+        page.ticked.clear();
+        drawTicks(service);
+      },
     });
     page.filter = R.filter.bar({
       el: part(service, 'fbar'),
@@ -170,14 +170,6 @@
     page.querySelector('[data-cl-tenant]').textContent = cloud.connection.domain || cloud.connection.tenant || '';
   }
 
-  function drawTab(service, rows) {
-    const list = listOf(service);
-    const view = pages[service].view === 'all' ? null : viewOf(service);
-    const number = isRead(list) ? rows.length.toLocaleString() : '';
-    const name = view?.label || list.name;
-    part(service, 'tabs').innerHTML = `<a aria-current="true">${svg(list.icon)}${esc(name)} <small>${number}</small></a>`;
-  }
-
   function drawLine(service, name, text) {
     part(service, name).hidden = !text;
     part(service, name).textContent = text;
@@ -186,6 +178,7 @@
   function drawTicks(service) {
     R.grid.ticks(part(service, 'table'), 'clTick', pages[service].ticked);
     R.grid.actions(part(service, 'act'), tickedRows(service).length, `Select ${listOf(service).noun} first`);
+    pages[service].grid.recount();
   }
 
   function drawTable(service, rows) {
@@ -216,7 +209,6 @@
     const { lists } = services[service];
     part(service, 'stats').innerHTML = Object.values(lists).map((list) => stat(countWord(list), list.name)).join('');
     drawRail(service);
-    drawTab(service, rows);
     pages[service].filter.draw();
     pages[service].grid.tools(part(service, 'tools'), part(service, 'rows'));
     drawLine(service, 'problem', cloud.lists[listOf(service).path]?.error || '');
@@ -240,18 +232,15 @@
   };
 
   // --- clicks ---
-  function tickedRows(service) {
-    return cloud.rowsOf(listOf(service)).filter((row) => pages[service].ticked.has(cloud.keyOf(row)));
+  function rowsWith(service, keys) {
+    return cloud.rowsOf(listOf(service)).filter((row) => keys.has(cloud.keyOf(row)));
   }
+
+  const tickedRows = (service) => rowsWith(service, pages[service].ticked);
 
   function saveCsv(service, rows, name) {
     const { grid, list } = pages[service];
     grid.csv(grid.sorted(rows), `${service}-${list}${name}`);
-  }
-
-  function clearTicks(service) {
-    pages[service].ticked.clear();
-    drawTicks(service);
   }
 
   function refresh(service, button) {
@@ -274,20 +263,10 @@
     'cl-refresh': refresh,
   };
 
-  function openActions(service, button) {
-    const rows = tickedRows(service);
-    R.actions.open(button, {
-      items: [
-        { act: 'export', label: 'Export selected', hint: String(rows.length) },
-        { act: 'clear', label: 'Clear selection' },
-      ],
-      pick: (act) => {
-        if (act === 'export') {
-          saveCsv(service, rows, '-selected');
-        } else {
-          clearTicks(service);
-        }
-      },
+  function openActions(service, place, keys) {
+    R.actions.open(place, {
+      items: [{ act: 'export', label: 'Export to CSV' }],
+      pick: () => saveCsv(service, rowsWith(service, keys), '-selected'),
     });
   }
 
@@ -317,7 +296,10 @@
       }
     });
     part(service, 'table').addEventListener('click', (event) => clickTable(service, event));
-    part(service, 'act').addEventListener('click', (event) => openActions(service, event.currentTarget));
+
+    const { ticked } = pages[service];
+    part(service, 'act').addEventListener('click', ({ currentTarget }) => openActions(service, currentTarget, ticked));
+    R.grid.rightClick(part(service, 'table'), 'clTick', () => ticked, (place, keys) => openActions(service, place, keys));
   }
 
   Object.keys(services).forEach(makePage);

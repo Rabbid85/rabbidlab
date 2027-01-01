@@ -298,7 +298,7 @@
     } else if (command) {
       R.directoryCommands.run(command.dataset.dwCmd, page, [row]);
     } else if (actions) {
-      R.directoryMenu.openUnder(actions, page, [row], { alignRight: true, isInPanel: true });
+      R.directoryMenu.open(actions, page, [row], { isInPanel: true });
     } else if (tab === 'history') {
       R.directoryHistory.click(event);
     } else if (tab === 'attrs') {

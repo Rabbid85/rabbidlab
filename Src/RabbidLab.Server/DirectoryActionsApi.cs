@@ -26,6 +26,14 @@ public static class DirectoryActionsApi
                 return Results.Ok(computer);
             }));
 
+        app.MapPost("/api/ad/ous", (NewAdOu form, HttpContext context, IDirectoryActions tools, ActivityLog log) =>
+            UsersApi.Try(context, Permissions.AdCreate, async () =>
+            {
+                var ou = await tools.CreateOu(form, context.RequestAborted);
+                log.Record(context, "users", "ad.ou.create", $"Created the OU {ou.Path}", target: ou.Name);
+                return Results.Ok(ou);
+            }));
+
         app.MapPost("/api/ad/object/move", (ObjectMoveForm form, HttpContext context, IDirectoryActions tools, ActivityLog log) =>
             UsersApi.Try(context, Permissions.AdChange, async () =>
             {

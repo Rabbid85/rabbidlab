@@ -122,6 +122,7 @@
     empty: () => 'No new computers. A computer started from the boot media shows up here.',
     loading: () => !data,
     picked: () => list.rows().length,
+    clear: () => list.clear(),
     redraw: draw,
   });
 
@@ -132,10 +133,9 @@
     rows,
     file: 'new-computers-ticked',
     open: I.toggle('newpc', find, openPanel),
-    changed: () => {
-      R.grid.actions($('im-pc-act'), list.rows().length, 'Select computers first');
-      grid.recount();
-    },
+    button: $('im-pc-act'),
+    tip: 'Select computers first',
+    menu: openActions,
   });
 
   function draw() {
@@ -171,10 +171,9 @@
     }
   });
 
-  $('im-pc-act').addEventListener('click', () => {
-    const picked = list.rows();
+  function openActions(place, picked) {
     const isReady = picked.length === 1 && canApprove(picked[0]);
-    list.openActions($('im-pc-act'), {
+    list.openActions(place, picked, {
       first: data.canApprove ? [{ act: 'approve', label: 'Approve…', disabled: !isReady }] : [],
       last: I.canManage() ? [{ act: 'remove', label: 'Remove from list…', hint: String(picked.length), danger: true }] : [],
       pick: (act) => {
@@ -185,7 +184,7 @@
         }
       },
     });
-  });
+  }
 
   // --- the side panel ---
   const diskText = ({ name, size }) => `${name || 'Disk'}, ${Math.round(size / 1e9).toLocaleString()} GB`;

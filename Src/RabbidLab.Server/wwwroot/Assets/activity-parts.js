@@ -25,16 +25,11 @@
   const numberCell = (value) => R.ell(number(value));
   const resultWord = (result) => (RESULTS[result] || RESULTS.failed)[0];
 
-  function selectedWords(selected, shown) {
-    return selected ? `${number(selected)} of ${R.count(shown, 'item')} selected` : R.count(shown, 'item');
-  }
-
   R.activity = {
     KINDS,
     kindOf,
     number,
     numberCell,
-    selectedWords,
     resultWord,
   };
 })();

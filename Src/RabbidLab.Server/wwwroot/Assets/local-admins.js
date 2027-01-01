@@ -105,6 +105,7 @@
         sort: { key: sortBy, dir: 1 },
         lead: () => (canTick() ? R.grid.tickColumn('admTick') : null),
         picked: () => lists[name].rows().length,
+        clear: () => lists[name].clear(),
         cols: COLUMNS[name],
         row: (row) => ` data-row="admin:${esc(row.id)}"`,
         empty: emptyText,
@@ -123,6 +124,7 @@
       rows: name === 'people' ? A.people : A.members,
       file: 'local-admins-ticked',
       changed: () => D.drawPicked(),
+      menu: openActions,
       open: (key) => {
         if (panel.shows('devices', key)) {
           panel.close();
@@ -183,7 +185,7 @@
     acts: {
       can: canTick,
       count: () => list().rows().length,
-      open: openActions,
+      open: (button) => list().openMenu(button),
     },
   };
 
@@ -222,14 +224,13 @@
 
   const firstOf = (names) => R.shortList(names, MOST_NAMED);
 
-  function openActions(button) {
-    const ticked = list().rows();
+  function openActions(place, ticked) {
     const memberships = removable(ticked);
     const accounts = deletable(ticked);
     const usable = new Set([...memberships, ...accounts].map(({ name }) => name)).size;
     const left = ticked.length - usable;
 
-    list().openActions(button, {
+    list().openActions(place, ticked, {
       first: memberships.length
         ? [{ act: 'remove', label: 'Remove from Administrators…', hint: String(memberships.length) }]
         : [],

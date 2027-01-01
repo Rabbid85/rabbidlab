@@ -50,7 +50,7 @@
     return card;
   }
 
-  // columns, rows, sort, empty and isLoading are the table's, and adder is the button at the right over it
+  // columns, rows, sort, empty and isLoading are the table's, and adder is the button that makes one: { attribute, label }
   // actions are the Actions menu's own, and run does one of them
   // buttons are the side panel's for a row: { icon, label, run }. under is the line below the name, more goes at the end
   function makeList(key, { icon, columns, rows, sort, empty, isLoading, adder, actions, run, buttons, under, more }) {
@@ -58,7 +58,6 @@
     const card = makeCard();
     const table = card.querySelector('.table');
     const bar = card.querySelector('.gbar');
-    const actionsButton = card.querySelector('[data-bt-acts]');
     const grids = {};
     let shownButtons = [];
 
@@ -76,6 +75,8 @@
         empty: () => empty,
         loading: () => Boolean(isLoading?.()),
         redraw: drawRows,
+        picked: () => list.rows().length,
+        clear: () => list.clear(),
       });
       return grids[platform];
     }
@@ -86,7 +87,9 @@
       grid,
       rows,
       file: owner,
-      changed: () => R.grid.actions(actionsButton, list.rows().length, 'Select rows first'),
+      button: card.querySelector('[data-bt-acts]'),
+      tip: 'Select rows first',
+      menu: openActions,
       open: (id) => {
         if (panel.shows(owner, id)) {
           panel.close();
@@ -106,9 +109,10 @@
     }
 
     function draw(body) {
-      bar.querySelector('.primary')?.remove();
-      if (B.mayManage() && adder) {
-        bar.insertAdjacentHTML('beforeend', adder());
+      bar.querySelector('[data-bt-adder]')?.remove();
+      const button = B.mayManage() && adder?.();
+      if (button) {
+        bar.insertAdjacentHTML('afterbegin', B.button(`data-bt-adder ${button.attribute}`, 'plus', button.label));
       }
       body.append(card);
       drawRows();
@@ -140,12 +144,18 @@
     });
     // the row it showed isn't marked any more
     panel.el.addEventListener('close', drawRows);
-    actionsButton.addEventListener('click', () => {
-      const last = (B.mayManage() && actions?.(list.rows().length)) || [];
-      list.openActions(actionsButton, { last, pick: run });
-    });
 
-    return { draw, drawRows, leave: list.clear };
+    function openActions(place, ticked) {
+      const last = (B.mayManage() && actions?.(ticked.length)) || [];
+      list.openActions(place, ticked, { last, pick: run });
+    }
+
+    function leave() {
+      list.picked.clear();
+      drawRows();
+    }
+
+    return { draw, drawRows, leave };
   }
 
   // the same for every row that was ticked in the list

@@ -156,8 +156,9 @@
       el: $('dv-watch'),
       key: 'watch',
       sort: { key: 'name', dir: 1 },
-      lead: R.grid.tickColumn('wpTick'),
+      lead: () => (canEdit() ? R.grid.tickColumn('wpTick') : null),
       picked: () => list.rows().length,
+      clear: () => list.clear(),
       cols: COLUMNS,
       row: (program) => ` data-row="watch:${esc(program.id)}"`,
       rowClass: (program) => (program.on ? '' : 'off'),
@@ -175,6 +176,7 @@
     rows: programs,
     file: 'watched-programs-ticked',
     changed: () => D.drawPicked(),
+    menu: openActions,
     open: (row) => {
       if (panel.shows('devices', row)) {
         panel.close();
@@ -212,13 +214,12 @@
     acts: {
       can: canEdit,
       count: () => list.rows().length,
-      open: openActions,
+      open: list.openMenu,
     },
   };
 
   // --- changing them ---
-  function openActions(button) {
-    const ticked = list.rows();
+  function openActions(place, ticked) {
     const watched = ticked.filter((program) => program.on);
     const off = ticked.filter((program) => !program.on);
 
@@ -230,7 +231,7 @@
       first.push({ act: 'off', label: 'Stop watching', hint: String(watched.length) });
     }
 
-    list.openActions(button, {
+    list.openActions(place, ticked, {
       first,
       last: [{ act: 'delete', label: 'Delete…', hint: String(ticked.length), danger: true }],
       pick: (act) => {

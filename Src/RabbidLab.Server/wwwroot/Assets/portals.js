@@ -130,12 +130,18 @@
     empty: () => 'No portals match.',
     redraw: () => drawList(),
     picked: () => picked.size,
+    clear: clearTicks,
   });
 
   function drawTicks() {
     R.grid.ticks(table, 'lpTick', picked);
     R.grid.actions($('lp-act'), picked.size, 'Select portals first');
     grid.recount();
+  }
+
+  function clearTicks() {
+    picked.clear();
+    drawTicks();
   }
 
   function drawList() {
@@ -214,20 +220,16 @@
     }
   });
 
-  $('lp-act').addEventListener('click', () => {
-    const portals = all.filter(({ id }) => picked.has(id));
+  function openActions(place, ids) {
+    const portals = all.filter(({ id }) => ids.has(id));
     const notAdded = portals.filter((portal) => !P.linkOf(portal));
     const isOne = portals.length === 1;
     const does = {
       add: () => P.add(notAdded),
       open: () => L.openAll(portals.map(({ url }) => url)),
       copy: () => R.copyText(portals.map(({ url }) => url).join('\n'), isOne ? 'the link' : count(portals.length, 'link')),
-      clear: () => {
-        picked.clear();
-        drawTicks();
-      },
     };
-    R.actions.open($('lp-act'), {
+    R.actions.open(place, {
       items: [
         {
           act: 'add',
@@ -237,12 +239,12 @@
         },
         { act: 'open', label: isOne ? 'Open in a new tab' : `Open ${portals.length} in new tabs` },
         { act: 'copy', label: isOne ? 'Copy link' : `Copy ${portals.length} links` },
-        '-',
-        { act: 'clear', label: 'Clear selection' },
       ],
       pick: (act) => does[act](),
     });
-  });
+  }
+  $('lp-act').addEventListener('click', () => openActions($('lp-act'), picked));
+  R.grid.rightClick(table, 'lpTick', () => picked, openActions);
 
   // --- the sites' own icons ---
   // the server gets them the first time someone opens this

@@ -198,9 +198,13 @@
   }
 
   // --- clicks ---
-  $('ln-add').addEventListener('click', () => L.add());
-  $('ln-add-first').addEventListener('click', () => L.add());
-  $('ln-add-more').addEventListener('click', () => {
+  for (const id of ['ln-add', 'ln-new', 'ln-add-first']) {
+    $(id).addEventListener('click', () => L.add());
+  }
+  $('ln-add-more').addEventListener('click', () => openMore($('ln-add-pair')));
+  $('ln-new-more').addEventListener('click', () => openMore($('ln-new')));
+
+  function openMore(button) {
     const does = {
       one: () => L.add(),
       many: () => {
@@ -209,7 +213,7 @@
       },
       cat: R.portals.add,
     };
-    R.actions.open($('ln-add-pair'), {
+    R.actions.open(button, {
       items: [
         { act: 'one', label: 'Add a link' },
         { act: 'many', label: 'Bulk add' },
@@ -218,7 +222,7 @@
       ],
       pick: (act) => does[act](),
     });
-  });
+  }
 
   $('ln-mode').addEventListener('click', (e) => {
     const mode = e.target.closest('[data-mode]')?.dataset.mode;

@@ -172,7 +172,9 @@
     key: 'jobs',
     sort: { key: 'next', dir: 1 },
     group: { on: true, keys: ['kind'] },
-    lead: R.grid.tickColumn('jbTick'),
+    lead: () => (canMake() ? R.grid.tickColumn('jbTick') : null),
+    picked: () => picked.size,
+    clear: () => untick(rows()),
     cols: [
       {
         key: 'name',
@@ -244,6 +246,11 @@
     R.num($('jb-n-failed'), failed.length, true);
     $('jb-n-off').textContent = jobs.filter((job) => !job.on).length;
     $('rail-jobs').textContent = jobs.length || '';
+  }
+
+  function untick(jobs) {
+    jobs.forEach(({ id }) => picked.delete(id));
+    drawTicks();
   }
 
   function drawTicks() {
@@ -412,7 +419,7 @@
       await R.personJobs.copy(people);
     }
 
-    picked.clear();
+    untick(jobs);
     if (!others.length) {
       draw();
       return;
@@ -448,7 +455,7 @@
       oops(error);
     }
 
-    picked.clear();
+    untick(jobs);
     await load();
   }
 
@@ -499,8 +506,8 @@
     }
   });
 
-  function openActions() {
-    const jobs = rows().filter((job) => picked.has(job.id));
+  function openActions(place, ids) {
+    const jobs = rows().filter((job) => ids.has(job.id));
     const mine = jobs.filter((job) => job.canChange);
     const others = mine.filter((job) => !job.person);
     const off = others.filter((job) => !job.on);
@@ -521,16 +528,18 @@
       copy: () => copy(mine),
       on: () => turnOn(off, true),
       off: () => turnOn(on, false),
+      export: () => grid.csv(grid.sorted(jobs), 'jobs'),
       delete: () => remove(mine),
     };
 
-    R.actions.open($('jb-act'), {
+    R.actions.open(place, {
       items: [
         { act: 'run', label: person ? 'Run…' : 'Run now', hint: String(able.length), disabled: !able.length },
-        { act: 'edit', label: 'Edit', disabled: jobs.length !== 1 || !mine.length },
+        { act: 'edit', label: 'Edit…', disabled: jobs.length !== 1 || !mine.length },
         { act: 'copy', label: 'Copy', disabled: !mine.length },
         { act: 'on', label: 'Turn on', disabled: !off.length },
         { act: 'off', label: 'Turn off', disabled: !on.length },
+        { act: 'export', label: 'Export to CSV' },
         '-',
         { act: 'delete', label: 'Delete…', hint: String(mine.length), disabled: !mine.length, danger: true },
       ],
@@ -555,7 +564,8 @@
     });
   }
 
-  $('jb-act').addEventListener('click', openActions);
+  $('jb-act').addEventListener('click', () => openActions($('jb-act'), picked));
+  R.grid.rightClick(table, 'jbTick', () => picked, openActions);
   $('jb-new').addEventListener('click', makeNew);
   panel.el.addEventListener('close', markOpenRow);
 

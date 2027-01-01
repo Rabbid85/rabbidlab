@@ -1,0 +1,66 @@
+/* the strip under Users, Groups and Computers, it stays in sight at the foot of the window */
+.dir-strip {
+  position: sticky;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #3A3E55;
+  border-radius: 8px;
+  background: var(--win);
+  animation: strip-in .18s ease-out;
+}
+.dir-strip[hidden] { display: none; }
+@keyframes strip-in { from { opacity: 0; transform: scale(.985); } }
+
+.strip-box {
+  display: flex;
+  flex: 4 1 130px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 240px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--title);
+  font-size: 13.5px;
+  font-weight: 400;
+  text-align: left;
+}
+.strip-box:hover { border-color: #3A3E55; background: var(--field); }
+.strip-box > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip-box.blank > span { color: #6D7290; }
+.strip-box > svg { flex: none; width: 15px; height: 15px; color: #8B90A5; }
+.strip-box > b {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: var(--line-strong);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 19px;
+}
+.strip-box > b[hidden] { display: none; }
+
+.dir-strip .strip-in, .dir-strip small { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+.dir-strip .grow { flex: 1; }
+.dir-strip > :is(#strip-add, #strip-remove) { height: 34px; padding: 0 14px; border-radius: 6px; font-size: 13.5px; }
+.dir-strip .linkish { font-size: 13px; }
+
+/* how many are ticked, beside Users, Groups and Computers */
+.dnav [data-ticked] { margin-left: 8px; color: var(--title); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dnav [data-ticked][hidden] { display: none; }

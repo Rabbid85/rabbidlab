@@ -38,14 +38,7 @@
 
     function drawTicks() {
       R.grid.ticks($('tools-grid'), 'toolTick', picked);
-
-      const actions = $('tools-acts');
-      actions.disabled = !picked.size;
-      actions.dataset.tip = picked.size ? `${picked.size.toLocaleString()} selected` : `Select ${noun} first`;
-
-      const number = actions.querySelector('.cnt');
-      number.hidden = !picked.size;
-      number.textContent = picked.size.toLocaleString();
+      R.grid.actions($('tools-acts'), picked.size, `Select ${noun} first`);
     }
 
     function draw(shown) {
@@ -70,10 +63,12 @@
       }
     }
 
+    const rowsOf = (ids) => rows().filter((row) => ids.has(row.id));
+
     function clicked(event) {
       const actions = event.target.closest('#tools-acts');
       if (actions) {
-        openMenu(actions, rows().filter((row) => picked.has(row.id)));
+        openMenu(actions, rowsOf(picked));
         return;
       }
 
@@ -92,7 +87,7 @@
 
       const more = event.target.closest('[data-tool-more]');
       if (more) {
-        openMenu(more, rows().filter((row) => row.id === more.dataset.toolMore));
+        openMenu(more, rowsOf(new Set([more.dataset.toolMore])));
         return;
       }
 
@@ -102,7 +97,12 @@
       }
     }
 
-    return { button, draw, clear, mount: (pane) => pane.addEventListener('click', clicked) };
+    function mount(pane) {
+      pane.addEventListener('click', clicked);
+      R.grid.rightClick(pane, 'toolTick', () => picked, (place, ids) => openMenu(place, rowsOf(ids)));
+    }
+
+    return { button, draw, clear, mount };
   }
 
   // "Print Spooler was restarted on DC01.", or how many when there's more than one

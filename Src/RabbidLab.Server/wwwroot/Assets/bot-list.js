@@ -52,6 +52,8 @@
     empty: () => 'No bots yet. Select Add bot to add one.',
     loading: () => !B.all(),
     redraw: () => draw(),
+    picked: () => list.rows().length,
+    clear: () => list.clear(),
   });
 
   const filter = R.filter.bar({
@@ -70,7 +72,9 @@
     grid: () => grid,
     rows: () => B.all()?.bots || [],
     file: 'bots',
-    changed: () => R.grid.actions($('bt-act'), list.rows().length, 'Select rows first'),
+    button: $('bt-act'),
+    tip: 'Select bots first',
+    menu: openActions,
     open: (id) => {
       location.hash = `#bots/${id}`;
     },
@@ -105,7 +109,7 @@
   };
 
   async function run(what, bots) {
-    list.clear();
+    list.untick(bots);
     // a stopped one isn't started by Restart
     const those = what === 'restart' ? bots.filter((bot) => bot.state !== 'off') : bots;
     if (!those.length) {
@@ -125,10 +129,11 @@
     B.load();
   }
 
-  $('bt-act').addEventListener('click', () => {
+  function openActions(place, bots) {
     const work = Object.entries(WORK).map(([act, { label }]) => ({ act, label }));
-    list.openActions($('bt-act'), { last: B.mayManage() ? work : [], pick: run });
-  });
+    list.openActions(place, bots, { first: B.mayManage() ? [...work, '-'] : [], pick: run });
+  }
+
   $('bt-new').addEventListener('click', () => {
     location.hash = '#bots/new';
   });

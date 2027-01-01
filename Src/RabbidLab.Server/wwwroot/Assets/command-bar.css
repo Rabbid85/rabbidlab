@@ -1,4 +1,4 @@
-/* the buttons at the end of a page's top, and the tools at the right end of its tabs */
+/* the buttons at the end of a page's top */
 
 /* hidden for whoever can do nothing here */
 .cmdbar {
@@ -8,23 +8,7 @@
   gap: 8px;
 }
 
-.cmdbar:not(:has(> :not(.cant, [hidden], .cmd-set:empty))) { display: none; }
-
-/* what a page draws itself, Group Policy */
-.cmdbar .cmd-set { display: contents; }
-
-/* the open list's tools at the right end of its tabs */
-.cmd-side {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.cmd-side .cmd-l { margin-right: 2px; }
-
-/* so the switch lines up with the box beside it, not on the text */
-#dir-rows, #dv-rows, #gpo-rows { display: contents; }
+.cmdbar:not(:has(> :not(.cant, [hidden]))) { display: none; }
 
 .cmdbar .cmd {
   display: inline-flex;
@@ -97,13 +81,3 @@
 /* a page with nothing on it yet has Add on its empty card */
 .cmdbar.bare > * { display: none; }
 
-.cmd-l {
-  margin-right: 10px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-@media (max-width: 700px) {
-  .cmd-l { display: none; }
-}

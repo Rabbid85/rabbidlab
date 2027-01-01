@@ -84,6 +84,7 @@
     empty: emptyText,
     loading: () => !I.data,
     picked: () => list.rows().length,
+    clear: () => list.clear(),
     redraw: draw,
   });
 
@@ -104,10 +105,9 @@
     rows: setups,
     file: 'setups-ticked',
     open: I.toggle('setup', I.findSetup, openSetup),
-    changed: () => {
-      R.grid.actions($('im-act'), list.rows().length, 'Select setups first');
-      grid.recount();
-    },
+    button: $('im-act'),
+    tip: 'Select setups first',
+    menu: openActions,
   });
 
   function drawNumbers() {
@@ -134,13 +134,12 @@
     location.hash = '#imaging/new';
   });
 
-  $('im-act').addEventListener('click', () => {
-    const picked = list.rows();
-    list.openActions($('im-act'), {
+  function openActions(place, picked) {
+    list.openActions(place, picked, {
       last: I.canManage() ? [{ act: 'delete', label: 'Delete…', hint: String(picked.length), danger: true }] : [],
       pick: () => deleteSetups(picked),
     });
-  });
+  }
 
   // --- the side panel ---
   function blockPart(setup) {

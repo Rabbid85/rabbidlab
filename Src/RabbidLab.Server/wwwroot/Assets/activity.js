@@ -106,6 +106,10 @@
     sort: null,
     group: { on: false, keys: [] },
     picked: () => picked.size,
+    clear() {
+      picked.clear();
+      drawTicks();
+    },
     lead: R.grid.tickColumn('actTick'),
     cols: [
       { key: 'name', label: 'Name', w: 236, fixed: true, nofilter: true, get: (row) => row.name, cell: nameCell },
@@ -476,13 +480,13 @@
 
   async function undoRows(list) {
     if (await R.undo(list.map((row) => row.change.id), { host: table })) {
-      picked.clear();
+      list.forEach((row) => picked.delete(row.id));
       drawTicks();
     }
   }
 
-  function openActions() {
-    const list = rows.filter((row) => picked.has(row.id));
+  function openActions(place, ids) {
+    const list = rows.filter((row) => ids.has(row.id));
     const able = (action) => list.filter((row) => row.job?.can.includes(action));
     const undoable = list.filter(canUndo);
     const forJobs = Object.keys(Q.actions).filter((action) => able(action).length).map((action) => ({
@@ -492,11 +496,11 @@
       hint: String(able(action).length),
     }));
 
-    R.actions.open($('act-actions'), {
+    R.actions.open(place, {
       items: [
         ...forJobs,
         ...(undoable.length ? [{ act: 'undo', icon: 'history', label: 'Undo', hint: String(undoable.length) }] : []),
-        { act: 'export', icon: 'csv', label: 'Export', hint: String(list.length) },
+        { act: 'export', icon: 'csv', label: 'Export to CSV', hint: String(list.length) },
       ],
       pick: (action) => {
         if (action === 'undo') {
@@ -566,7 +570,8 @@
     }
   });
 
-  $('act-actions').addEventListener('click', openActions);
+  $('act-actions').addEventListener('click', () => openActions($('act-actions'), picked));
+  R.grid.rightClick(table, 'actTick', () => picked, openActions);
   $('act-export').addEventListener('click', exportAll);
   $('act-report').addEventListener('click', openReport);
   $('act-days').addEventListener('change', () => {

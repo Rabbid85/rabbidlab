@@ -1,7 +1,6 @@
 /* Devices, Deploy the client */
 
 /* a page of its own where the others have a list */
-.seats-page[data-at="deploy"] .dbar > :not(.tabs2):not(.grow) { display: none; }
 
 .deploy {
   display: grid;

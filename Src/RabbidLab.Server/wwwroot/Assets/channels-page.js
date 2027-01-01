@@ -108,6 +108,7 @@
     loading: () => !C.list() && !C.problem(),
     redraw: draw,
     picked: () => list.rows().length,
+    clear: () => list.clear(),
   });
 
   const list = R.tickedList({
@@ -116,7 +117,9 @@
     grid: () => grid,
     rows: shownChannels,
     file: 'notification-channels',
-    changed: () => R.grid.actions($('nt-act'), list.rows().length, 'Select channels first'),
+    button: $('nt-act'),
+    tip: 'Select channels first',
+    menu: openActions,
     open: (id) => {
       if (panel.shows('channel', id)) {
         panel.close();
@@ -139,6 +142,7 @@
       return;
     }
 
+    grid.tools($('nt-tools'));
     grid.draw(shownChannels());
     list.draw();
     if (panel.is('channel')) {
@@ -291,15 +295,28 @@
       openMenu(more, C.find(more.dataset.ntMore));
     }
   });
-  $('nt-act').addEventListener('click', () => {
-    const ticked = list.rows();
-    const mine = ticked.filter((channel) => !isBuiltIn(channel));
-    list.openActions($('nt-act'), {
-      first: [{ act: 'test', label: 'Send test', hint: String(ticked.length) }],
-      last: mine.length ? [{ act: 'delete', label: 'Delete', hint: String(mine.length), danger: true }] : [],
-      pick: (act) => (act === 'test' ? sendTests(ticked) : deleteChannels(mine)),
+
+  function openActions(place, channels) {
+    const mine = channels.filter((channel) => !isBuiltIn(channel));
+    list.openActions(place, channels, {
+      first: [
+        { act: 'test', label: 'Send test', hint: String(channels.length) },
+        { act: 'edit', label: 'Edit…', disabled: channels.length !== 1 || !mine.length },
+        '-',
+      ],
+      last: mine.length ? [{ act: 'delete', label: 'Delete…', hint: String(mine.length), danger: true }] : [],
+      pick: (act) => {
+        if (act === 'test') {
+          sendTests(channels);
+        } else if (act === 'edit') {
+          C.open(channels[0].id);
+        } else {
+          deleteChannels(mine);
+        }
+      },
     });
-  });
+  }
+
   $('nt-find').addEventListener('input', draw);
   $('nt-add').addEventListener('click', () => C.open());
 

@@ -3,9 +3,10 @@
 
 .pp-rule {
   display: flex;
+  flex: 1;
   align-items: flex-start;
   gap: 9px;
-  margin: -6px 0 18px;
+  margin: 0;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.45;
@@ -230,17 +231,21 @@
 #give-dialog { width: min(720px, calc(100vw - 32px)); }
 
 /* the page has Settings to itself */
-.pp-cmds {
+.pp-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 24px;
   margin: 0 0 16px;
 }
 
-.pp-cmds button { display: inline-flex; align-items: center; gap: 7px; }
-.pp-cmds button svg { width: 15px; height: 15px; }
-.pp-cmds button .chev { width: 12px; height: 12px; }
+.pp-top > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+}
+.pp-top > button svg { width: 15px; height: 15px; }
+.pp-top > button .chev { width: 12px; height: 12px; }
 .set-area.pp-own > .srail { display: none; }
 #pp-fbar:not(:empty) { margin-bottom: 12px; }
 .set-area .sub.people-sub .gcard + .gcard { margin-top: 0; }

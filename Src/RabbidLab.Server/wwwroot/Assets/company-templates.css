@@ -1,7 +1,6 @@
 /* Settings, Company templates: the list, New, Edit and Export. the page itself is jobs.css */
 .set-area .sub.ct-sub { max-width: none; min-width: 0; }
 
-.ct-sub .gbar :is(.primary, #ct-import):not([hidden]) { display: inline-flex; align-items: center; gap: 7px; }
 .ct-sub .gbar .grow { flex: 1; }
 .ct-edit .hint.problem { margin: 0 0 14px; }
 

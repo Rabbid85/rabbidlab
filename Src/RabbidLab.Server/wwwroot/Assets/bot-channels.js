@@ -30,9 +30,9 @@
   function adder() {
     const { platform } = B.open();
     if (platform === 'slack') {
-      return '';
+      return null;
     }
-    return B.button('data-bt-channel', 'plus', platform === 'teams' ? 'Add a channel' : 'New channel', true);
+    return { attribute: 'data-bt-channel', label: platform === 'teams' ? 'Add a channel' : 'New channel' };
   }
 
   function askToRemove({ id, name }) {

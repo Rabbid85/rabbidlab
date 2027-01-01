@@ -91,6 +91,21 @@
   overflow: visible;
 }
 
+.xact:focus { outline: none; }
+
+/* who a menu at the pointer is for */
+.xact-of {
+  margin: 0 -6px 6px;
+  padding: 4px 18px 9px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  color: var(--title);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .xact-note {
   display: flex;
   gap: 10px;

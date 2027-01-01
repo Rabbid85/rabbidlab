@@ -492,8 +492,8 @@
           <b>${esc(computer)}</b>${esc(problem)}
         </li>`).join('');
     },
-    open(onComputer) {
-      choice = onComputer ? `c:${onComputer.id}` : 'ticked';
+    open(computers) {
+      choice = computers.length === 1 ? `c:${computers[0].id}` : 'ticked';
       location.hash = '#seats/wmi';
     },
   };

@@ -19,7 +19,7 @@
   R.grid.tickColumn = (attr, nameOf = (row) => row.name || row.computer, keyOf = (row) => row.id) => ({
     w: 18,
     head: tickBox(`${dataName(attr)}-all`, 'Select all'),
-    cell: (row) => tickBox(`${dataName(attr)}="${esc(keyOf(row))}"`, `Select ${nameOf(row)}`),
+    cell: (row) => tickBox(`${dataName(attr)}="${esc(keyOf(row))}" data-name="${esc(nameOf(row))}"`, `Select ${nameOf(row)}`),
   });
 
   // shows what is in picked, a Set of keys
@@ -70,6 +70,25 @@
     }
     return true;
   };
+
+  // a right-click opens the list's Actions menu at the pointer. On a ticked row it's for everything ticked, on any other just for that row
+  // open gets the place for the menu and the keys it's for
+  R.grid.rightClick = (table, attr, picked, open) => table.addEventListener('contextmenu', (event) => {
+    const row = event.target.closest('.tr');
+    const box = row?.querySelector(`[${dataName(attr)}]`);
+    if (!box) {
+      return;
+    }
+
+    event.preventDefault();
+    const { [attr]: key, name } = box.dataset;
+    const ticked = picked();
+    const keys = ticked.has(key) ? ticked : new Set([key]);
+    const title = keys.size === 1 ? name : `${keys.size.toLocaleString()} selected`;
+    // from the keyboard there's no pointer
+    const { left, bottom } = row.getBoundingClientRect();
+    open({ x: event.clientX || left + 40, y: event.clientY || bottom, row, title }, keys);
+  });
 
   // the Actions button over a list, with how many are ticked
   R.grid.actions = (button, number, tip) => {

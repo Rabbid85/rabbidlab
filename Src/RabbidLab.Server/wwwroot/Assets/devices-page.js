@@ -145,7 +145,6 @@
     shown = hasList ? openList().rows().filter(filterBar().test()) : [];
     $('dv-fbar').hidden = !hasList;
     $('dv-card').hidden = !hasList;
-    $('dv-side').hidden = !hasList;
 
     drawStopped();
     drawSidebar();

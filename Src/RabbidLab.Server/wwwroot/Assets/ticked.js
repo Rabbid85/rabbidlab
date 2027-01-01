@@ -1,18 +1,25 @@
-// lists with a tick on every row: the clicks, the Actions menu, and deleting several at once
+// lists with a tick on every row: the clicks, the Actions menu, the right-click, and deleting several at once
 (() => {
   const R = window.RabbidLab;
   const { toast, sure } = R;
 
   // grid is a function because most lists only make theirs when they're first opened
-  function tickedList({ table, attr, grid, rows, file, open, changed }) {
+  // button is its Actions button, tip what that says with nothing ticked. menu opens the Actions menu: it gets where, and the rows it's for
+  function tickedList({ table, attr, grid, rows, file, open, changed, button, tip, menu }) {
     const picked = new Set();
 
-    function pickedRows() {
-      return rows().filter((row) => picked.has(row.id));
+    function rowsOf(keys) {
+      return rows().filter((row) => keys.has(row.id));
     }
+
+    const pickedRows = () => rowsOf(picked);
 
     function draw() {
       R.grid.ticks(table, attr, picked);
+      if (button) {
+        R.grid.actions(button, pickedRows().length, tip);
+        grid().recount();
+      }
       changed?.();
     }
 
@@ -21,27 +28,36 @@
       draw();
     }
 
+    // a row that was only right-clicked wasn't ticked, so the ticks on the others stay
+    function untick(done) {
+      for (const { id } of done) {
+        picked.delete(id);
+      }
+      draw();
+    }
+
     // first goes above Export, last goes at the bottom in red
-    function openActions(button, { first = [], last = [], note = '', pick }) {
-      R.actions.open(button, {
+    function openActions(place, forRows, { first = [], last = [], note = '', pick }) {
+      R.actions.open(place, {
         items: [
           ...first,
-          { act: 'export', label: 'Export selected' },
-          { act: 'clear', label: 'Clear selection' },
+          { act: 'export', label: 'Export to CSV' },
           ...(last.length ? ['-', ...last] : []),
         ],
         note,
         pick: (act) => {
           if (act === 'export') {
-            grid().csv(grid().sorted(pickedRows()), file);
-          } else if (act === 'clear') {
-            clear();
+            grid().csv(grid().sorted(forRows), file);
           } else {
-            pick(act, pickedRows());
+            pick(act, forRows);
           }
         },
       });
     }
+
+    const openMenu = (from) => menu(from, pickedRows());
+    button?.addEventListener('click', () => openMenu(button));
+    R.grid.rightClick(table, attr, () => picked, (place, keys) => menu(place, rowsOf(keys)));
 
     table.addEventListener('click', (event) => {
       const ticked = R.grid.tick(event, table, attr, picked);
@@ -65,7 +81,7 @@
       }
     });
 
-    return { picked, rows: pickedRows, draw, clear, openActions };
+    return { picked, rows: pickedRows, draw, clear, untick, openActions, openMenu };
   }
 
   // one request each, so one that fails doesn't stop the rest

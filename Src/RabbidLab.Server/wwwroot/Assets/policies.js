@@ -191,6 +191,7 @@
       sort: { key: 'name', dir: 1 },
       lead: R.grid.tickColumn('polTick'),
       picked: () => list.rows().length,
+      clear: () => list.clear(),
       cols: COLUMNS,
       row: (policy) => ` data-row="policy:${esc(policy.id)}"`,
       empty: emptyText,
@@ -207,6 +208,7 @@
     rows: visible,
     file: 'device-policies-ticked',
     changed: () => D.drawPicked(),
+    menu: openActions,
     open: (row) => {
       if (panel.shows('devices', row)) {
         panel.close();
@@ -226,11 +228,10 @@
     return 'Your roles have no level for any device policy. A level is set on the role, in Roles and people.';
   }
 
-  function openActions(button) {
-    const ticked = list.rows();
+  function openActions(place, ticked) {
     const deletable = ticked.filter(canDelete).length;
 
-    list.openActions(button, {
+    list.openActions(place, ticked, {
       last: [{ act: 'delete', label: 'Delete…', hint: String(deletable), danger: true, disabled: !deletable }],
       pick: () => deletePolicies(ticked),
     });
@@ -253,7 +254,7 @@
     acts: {
       can: () => true,
       count: () => list.rows().length,
-      open: openActions,
+      open: list.openMenu,
     },
   };
 

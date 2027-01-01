@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const A = R.connectedApps;
-  const { $, esc, get, has, count, listed, nameCell, muted, badge, panel, toMs } = R;
+  const { $, esc, get, has, listed, nameCell, muted, badge, panel, toMs } = R;
 
   let tab = 'apps';
 
@@ -90,7 +90,7 @@
   ];
 
   // --- both lists ---
-  function makeList({ table, key, sort, columns, nameOf, empty, rows, panelKind, open }) {
+  function makeList({ table, key, sort, columns, nameOf, empty, rows, panelKind, open, menu }) {
     let made = null;
 
     function grid() {
@@ -98,12 +98,14 @@
         el: $(table),
         key,
         sort: { key: sort, dir: 1 },
-        lead: R.grid.tickColumn('apTick', nameOf),
+        lead: () => (A.canManage() ? R.grid.tickColumn('apTick', nameOf) : null),
         cols: columns,
         row: (row) => ` data-row="${esc(row.id)}"`,
         empty: () => empty,
         loading: () => !A.data(),
         redraw: draw,
+        picked: () => ticked.rows().length,
+        clear: () => ticked.clear(),
       });
       return made;
     }
@@ -113,7 +115,9 @@
       attr: 'apTick',
       grid,
       rows,
+      file: key === 'apps' ? 'connected-apps' : 'access-rules',
       changed: drawActions,
+      menu,
       open: (id) => {
         if (panel.shows(panelKind, id)) {
           panel.close();
@@ -136,6 +140,7 @@
       rows: () => A.data()?.apps || [],
       panelKind: 'app',
       open: (id) => A.openApp(A.findApp(id)),
+      menu: openAppMenu,
     }),
     rules: makeList({
       table: 'ap-rules',
@@ -147,6 +152,7 @@
       rows: () => A.data()?.rules || [],
       panelKind: 'aprule',
       open: (id) => A.openRule(A.findRule(id)),
+      menu: openRuleMenu,
     }),
   };
 
@@ -162,16 +168,10 @@
     $('rail-apps').textContent = apps.length || '';
   }
 
-  function drawCounter(button, value) {
-    const counter = button.querySelector('.cnt');
-    counter.hidden = !value;
-    counter.textContent = value;
-  }
-
   function drawActions() {
-    const number = LISTS[tab].ticked.rows().length;
-    $('ap-acts').disabled = !number;
-    drawCounter($('ap-acts'), number);
+    const { grid, ticked } = LISTS[tab];
+    R.grid.actions($('ap-acts'), ticked.rows().length, 'Select rows first');
+    grid().recount();
   }
 
   function drawButtons() {
@@ -181,7 +181,11 @@
     $('ap-rule').hidden = !A.canManage() || !isRules || !apps.length;
     $('ap-acts').hidden = !A.canManage();
     $('ap-review').hidden = !plan.length;
-    drawCounter($('ap-review'), plan.filter((change) => change.kind !== 'blocked').length);
+
+    const toReview = plan.filter((change) => change.kind !== 'blocked').length;
+    const counter = $('ap-review').querySelector('.cnt');
+    counter.hidden = !toReview;
+    counter.textContent = toReview;
   }
 
   function drawTabs() {
@@ -197,7 +201,6 @@
     $('ap-t-rules').textContent = rules.length;
     $('ap-list').hidden = tab !== 'apps';
     $('ap-rules').hidden = tab !== 'rules';
-    $('ap-count').textContent = tab === 'rules' ? count(rules.length, 'rule') : count(apps.length, 'app');
   }
 
   function draw() {
@@ -211,6 +214,7 @@
     drawTabs();
     drawButtons();
     const { grid, ticked, rows } = LISTS[tab];
+    grid().tools($('ap-tools'), $('ap-rows'));
     grid().draw(rows());
     ticked.draw();
   }
@@ -238,27 +242,26 @@
     remove: A.removeApps,
   };
 
-  $('ap-acts').addEventListener('click', () => {
-    const ticked = LISTS[tab].ticked.rows();
-    const hint = String(ticked.length);
-    if (tab === 'rules') {
-      R.actions.open($('ap-acts'), {
-        items: [{ act: 'delete', label: 'Delete…', hint, danger: true }],
-        pick: () => A.deleteRules(ticked),
-      });
-      return;
-    }
-    R.actions.open($('ap-acts'), {
-      items: [
+  function openRuleMenu(place, rules) {
+    LISTS.rules.ticked.openActions(place, rules, {
+      last: [{ act: 'delete', label: 'Delete…', hint: String(rules.length), danger: true }],
+      pick: () => A.deleteRules(rules),
+    });
+  }
+
+  function openAppMenu(place, apps) {
+    LISTS.apps.ticked.openActions(place, apps, {
+      first: [
         { act: 'sync', label: 'Sync now' },
         { act: 'pause', label: 'Pause sync' },
         { act: 'resume', label: 'Resume sync' },
-        '-',
-        { act: 'remove', label: 'Remove…', hint, danger: true },
       ],
-      pick: (action) => APP_ACTIONS[action](ticked),
+      last: [{ act: 'remove', label: 'Remove…', hint: String(apps.length), danger: true }],
+      pick: (action) => APP_ACTIONS[action](apps),
     });
-  });
+  }
+
+  $('ap-acts').addEventListener('click', () => LISTS[tab].ticked.openMenu($('ap-acts')));
 
   $('ap-new').addEventListener('click', () => A.openConnect());
   $('ap-rule').addEventListener('click', () => A.openGive());

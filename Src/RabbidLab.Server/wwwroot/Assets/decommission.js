@@ -111,8 +111,9 @@
       key: 'decommissioned',
       sort: { key: 'computer', dir: 1 },
       cols: COLUMNS,
-      lead: R.grid.tickColumn('goneTick'),
+      lead: () => (canTick() ? R.grid.tickColumn('goneTick') : null),
       picked: () => list.rows().length,
+      clear: () => list.clear(),
       row: (computer) => ` data-row="gone:${esc(computer.id)}"`,
       empty: emptyText,
       loading: () => !gone && !D.failed(),
@@ -121,6 +122,8 @@
     return madeGrid;
   }
 
+  const canTick = () => has('seats.decommission') || has('seats.remove');
+
   const list = R.tickedList({
     table: $('dv-gone'),
     attr: 'goneTick',
@@ -128,6 +131,7 @@
     rows,
     file: 'decommissioned-ticked',
     changed: () => D.drawPicked(),
+    menu: openActions,
     open: (row) => {
       if (panel.shows('devices', row)) {
         panel.close();
@@ -137,12 +141,11 @@
     },
   });
 
-  function openActions(button) {
-    const ticked = list.rows();
+  function openActions(place, ticked) {
     const back = ticked.filter(canBringBack);
     const removable = ticked.filter(canRemove);
 
-    list.openActions(button, {
+    list.openActions(place, ticked, {
       first: [{ act: 'back', label: 'Recommission…', hint: String(back.length), disabled: !back.length }, '-'],
       last: [{ act: 'remove', label: 'Remove from Devices…', hint: String(removable.length), danger: true, disabled: !removable.length }],
       pick: (act) => {
@@ -341,9 +344,9 @@
     load,
     empty: emptyText,
     acts: {
-      can: () => has('seats.decommission') || has('seats.remove'),
+      can: canTick,
       count: () => list.rows().length,
-      open: openActions,
+      open: list.openMenu,
     },
   };
   D.onDraw('gone', drawAfter);

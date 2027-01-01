@@ -84,7 +84,7 @@ public static partial class Permissions
         new("ad", "Active Directory", "users",
         [
             new(AdView, "View Active Directory", "Users, groups and computers in the role's scope, and group members."),
-            new(AdCreate, "Create users, groups and computers", "New users with a password and groups, new groups and new computer accounts."),
+            new(AdCreate, "Create users, groups, computers and OUs", "New users with a password and groups, new groups, new computer accounts and new OUs."),
             new(AdPassword, "Reset passwords and unlock accounts", "Set a new password, require a password change at next sign-in, and unlock accounts."),
             new(AdEnable, "Enable and disable accounts", "Enable and disable users and computers."),
             new(AdGroups, "Change group membership", "Add and remove group members."),

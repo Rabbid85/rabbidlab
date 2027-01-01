@@ -221,8 +221,7 @@
     me: ['only yours', 'Nobody else sees them.'],
   };
 
-  L.showTo = async (who, roles = null) => {
-    const links = L.pickedLinks();
+  L.showTo = async (links, who, roles = null) => {
     const before = links.map((link) => ({ id: link.id, who: L.whoSees(link), roles: link.roles }));
     // their sensors are gone, nothing to go back to
     const canUndo = who !== 'me' || !links.some(({ sensor }) => sensor);
@@ -238,24 +237,23 @@
     finish(result, title, text, canUndo ? undo : null);
   };
 
-  L.showOnlyToYou = () => {
-    const links = L.pickedLinks();
+  L.showOnlyToYou = (links) => {
     const withAlerts = links.filter(({ sensor }) => sensor).length;
     if (!withAlerts) {
-      L.showTo('me');
+      L.showTo(links, 'me');
       return;
     }
     const lead = withAlerts === 1
       ? 'One of them has alerts on. Its sensor is deleted, because sensors are shared.'
       : `${withAlerts} of them have alerts on. Their sensors are deleted, because sensors are shared.`;
-    R.sure(`Make ${count(links.length, 'link')} only yours?`, lead, 'Change', () => L.showTo('me'));
+    R.sure(`Make ${count(links.length, 'link')} only yours?`, lead, 'Change', () => L.showTo(links, 'me'));
   };
 
-  L.pickRoles = (button, isRight) => {
+  L.pickRoles = (links, button, isRight) => {
     const picked = new Set();
     const show = () => {
       if (picked.size) {
-        L.showTo('roles', [...picked]);
+        L.showTo(links, 'roles', [...picked]);
       } else {
         toast('No role was ticked.', 'Tick at least one role.');
       }
@@ -296,8 +294,8 @@
     }
   }
 
-  L.moveTo = async (group) => {
-    const links = L.pickedLinks().filter((link) => (link.group || '') !== group);
+  L.moveTo = async (chosen, group) => {
+    const links = chosen.filter((link) => (link.group || '') !== group);
     if (!links.length) {
       toast('They are in that group already.');
       return;
@@ -321,8 +319,8 @@
   };
 
   // --- alerts, hide and delete ---
-  L.setAlerts = async (isOn) => {
-    const ids = L.pickedLinks()
+  L.setAlerts = async (links, isOn) => {
+    const ids = links
       .filter((link) => L.isChecked(link) && !link.owner && Boolean(link.sensor) !== isOn)
       .map(({ id }) => id);
     if (!ids.length) {
@@ -343,8 +341,8 @@
     L.take(await R.send('/api/links/hide', { id, hidden: isHidden }));
   });
 
-  L.hidePicked = async () => {
-    const links = L.pickedLinks().filter(({ id }) => !L.hidden.has(id));
+  L.hide = async (chosen) => {
+    const links = chosen.filter(({ id }) => !L.hidden.has(id));
     if (!links.length) {
       toast('They are hidden already.');
       return;
@@ -356,8 +354,7 @@
     });
   };
 
-  L.deletePicked = () => {
-    const links = L.pickedLinks();
+  L.delete = (links) => {
     const sensors = links.filter(({ sensor }) => sensor).length;
     const lead = links.every(({ owner }) => owner)
       ? 'Only you see them, so nobody else loses them.'
@@ -378,32 +375,35 @@
   // --- the bar's buttons ---
   $('ln-select').addEventListener('click', () => L.setMode('select'));
   $('lb-done').addEventListener('click', () => L.setMode(''));
-  $('lb-hide').addEventListener('click', L.hidePicked);
-  $('lb-delete').addEventListener('click', L.deletePicked);
+  $('lb-hide').addEventListener('click', () => L.hide(L.pickedLinks()));
+  $('lb-delete').addEventListener('click', () => L.delete(L.pickedLinks()));
 
   $('lb-who').addEventListener('click', () => {
     const button = $('lb-who');
+    const links = L.pickedLinks();
     R.picker.menu(button, [
       { head: 'Visible to' },
-      { label: 'Everyone', icon: 'users', run: () => L.showTo('all') },
-      { label: 'People with a role…', icon: 'shield', off: !L.roles.length, run: () => L.pickRoles(button, true) },
-      { label: 'Only you', icon: 'user', off: !has('links.own'), run: L.showOnlyToYou },
+      { label: 'Everyone', icon: 'users', run: () => L.showTo(links, 'all') },
+      { label: 'People with a role…', icon: 'shield', off: !L.roles.length, run: () => L.pickRoles(links, button, true) },
+      { label: 'Only you', icon: 'user', off: !has('links.own'), run: () => L.showOnlyToYou(links) },
     ], { key: 'lb-who', right: true });
   });
 
   $('lb-move').addEventListener('click', () => {
+    const links = L.pickedLinks();
     R.picker.menu($('lb-move'), [
       { head: 'Move to' },
-      ...L.groups.map((group) => ({ label: group, icon: 'folder', run: () => L.moveTo(group) })),
+      ...L.groups.map((group) => ({ label: group, icon: 'folder', run: () => L.moveTo(links, group) })),
       '-',
-      { label: L.NO_GROUP, run: () => L.moveTo('') },
+      { label: L.NO_GROUP, run: () => L.moveTo(links, '') },
     ], { key: 'lb-move', right: true });
   });
 
   $('lb-watch').addEventListener('click', () => {
+    const links = L.pickedLinks();
     R.picker.menu($('lb-watch'), [
-      { label: 'Turn on', icon: 'shield', run: () => L.setAlerts(true) },
-      { label: 'Turn off', icon: 'x', run: () => L.setAlerts(false) },
+      { label: 'Turn on', icon: 'shield', run: () => L.setAlerts(links, true) },
+      { label: 'Turn off', icon: 'x', run: () => L.setAlerts(links, false) },
     ], { key: 'lb-watch', right: true });
   });
 })();

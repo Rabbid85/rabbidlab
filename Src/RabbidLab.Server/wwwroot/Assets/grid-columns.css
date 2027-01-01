@@ -54,7 +54,7 @@ body.col-dragging, body.col-dragging * { cursor: col-resize !important; user-sel
 .table.dgrid .tr > .pin.edge-r { margin-right: -16px; padding-right: 16px; }
 .table.dgrid .tr > .pin-l.last { box-shadow: 1px 0 0 var(--line-strong); }
 .table.dgrid .tr > .pin-r.first { box-shadow: -1px 0 0 var(--line-strong); }
-.table.dgrid .tr:not(.th):where(:hover, :focus-visible, .picked, .dw-on) > .pin { background-color: inherit; }
+.table.dgrid .tr:not(.th):where(:hover, :focus-visible, .picked, .dw-on, .menu-for) > .pin { background-color: inherit; }
 .table.dgrid .tr.th > .pin > .th-grip { right: -7px; }
 :is(.dgrid.measuring, .measuring .dgrid) .tr > .pin { margin: 0 !important; padding: 0 !important; }
 

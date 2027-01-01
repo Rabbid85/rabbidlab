@@ -91,6 +91,7 @@
       empty: emptyText,
       loading: () => !packages && !D.failed(),
       picked: () => list.rows().length,
+      clear: () => list.clear(),
       redraw: () => D.draw(),
     });
     return madeGrid;
@@ -107,6 +108,7 @@
     rows: D.apps,
     file: 'installs-ticked',
     changed: () => D.drawPicked(),
+    menu: openActions,
     open: (row) => {
       const item = packageOf(row.slice('app:'.length));
       if (panel.shows('devices', row)) {
@@ -117,12 +119,11 @@
     },
   });
 
-  function openActions(button) {
-    const picked = list.rows();
+  function openActions(place, picked) {
     const deletable = picked.filter((item) => !item.builtIn);
     const builtIn = picked.length - deletable.length;
 
-    list.openActions(button, {
+    list.openActions(place, picked, {
       first: [{ act: 'install', label: 'Install on computers…', hint: String(picked.length) }],
       last: deletable.length ? [{ act: 'delete', label: 'Delete…', hint: String(deletable.length), danger: true }] : [],
       note: deletable.length && builtIn ? `${builtIn} of ${picked.length} are built-in and cannot be deleted.` : '',
@@ -157,7 +158,7 @@
     fields: () => FILTERS,
     empty: emptyText,
     tabs: (makeTab) => makeTab('#seats/installs', D.at() === 'installs', 'box', 'Packages', packages ? packages.length : ''),
-    acts: { can: canInstall, count: () => list.rows().length, open: openActions, clear: list.clear },
+    acts: { can: canInstall, count: () => list.rows().length, open: list.openMenu, clear: list.clear },
   };
 
   D.hooks.addApp = () => {

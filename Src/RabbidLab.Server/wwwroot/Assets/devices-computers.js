@@ -358,6 +358,7 @@
       lead: () => D.hooks.lead(),
       tail: buttonColumn,
       picked: () => D.shown().filter((computer) => D.picked.has(computer.id)).length,
+      clear: () => D.clearTicks(),
       row: (computer) => ` data-client="${esc(computer.id)}"`,
       rowClass: (computer) => (computer.rejected || (computer.approved && !computer.online) ? 'off' : ''),
       empty: emptyText,

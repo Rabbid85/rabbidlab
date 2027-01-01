@@ -47,7 +47,7 @@
     rows: () => (B.open()?.posts || []).map((post) => ({ ...post, name: nameOf(post) })),
     sort: () => ({ key: 'at', dir: -1 }),
     empty: 'No posts yet. Select New post to write one.',
-    adder: () => B.button('data-bt-post', 'plus', 'New post', true),
+    adder: () => ({ attribute: 'data-bt-post', label: 'New post' }),
     actions: (count) => [{ act: 'delete', label: 'Delete…', hint: String(count), danger: true }],
     run: (act, posts) => askToDelete(posts),
     buttons: (post) => [

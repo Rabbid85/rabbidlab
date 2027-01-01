@@ -46,12 +46,14 @@
     store: 'rabbidlab.reports',
     key: 'sent',
     sort: { key: 'at', dir: -1 },
-    lead: R.grid.tickColumn('rpTick', (report) => `the report from ${R.dayAndTime(report.at)}`),
+    lead: R.grid.tickColumn('rpTick', (report) => R.dayAndTime(report.at)),
     cols: COLUMNS,
     row: (report) => ` data-row="${esc(report.id)}" tabindex="0"`,
     empty: 'No reports have been sent yet.',
     loading: () => !reports,
     redraw: drawSent,
+    picked: () => list.rows().length,
+    clear: () => list.clear(),
   });
 
   const list = R.tickedList({
@@ -61,11 +63,12 @@
     rows: sentReports,
     file: 'activity-reports-sent',
     open: toggleReport,
-    changed: () => {
-      const ticked = list.rows().length;
-      R.grid.actions($('rp-act'), ticked, 'Select reports first');
-      $('rp-count').textContent = reports ? A.selectedWords(ticked, sentReports().length) : '';
-    },
+    button: $('rp-act'),
+    tip: 'Select reports first',
+    menu: (place, chosen) => list.openActions(place, chosen, {
+      first: canChange() ? [{ act: 'again', label: chosen.length === 1 ? 'Send again' : `Send ${chosen.length} again` }] : [],
+      pick: () => sendAgain(chosen),
+    }),
   });
 
   function markOpenRow() {
@@ -75,6 +78,7 @@
   }
 
   function drawSent() {
+    grid.tools($('rp-tools'));
     grid.draw(sentReports());
     list.draw();
     markOpenRow();
@@ -317,15 +321,6 @@
     }
   });
   panel.el.addEventListener('close', markOpenRow);
-
-  $('rp-act').addEventListener('click', () => {
-    const ticked = list.rows();
-    const label = ticked.length === 1 ? 'Send again' : `Send ${ticked.length} again`;
-    list.openActions($('rp-act'), {
-      first: canChange() ? [{ act: 'again', label }] : [],
-      pick: () => sendAgain(ticked),
-    });
-  });
 
   $('rp-hour').innerHTML = R.options(hourChoices());
   // empty until the schedule is here

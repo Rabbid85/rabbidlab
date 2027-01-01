@@ -130,12 +130,14 @@
       key: 'pjobs',
       sort: { key: 'submitted', dir: 1 },
       cols: [DOCUMENT, PRINTER, ...PROGRESS, SERVER, POSITION, NUMBER],
-      lead: R.grid.tickColumn('pjTick'),
+      lead: () => (canManage() ? R.grid.tickColumn('pjTick') : null),
       tail: { w: 100, cell: rowButtons },
       row: (job) => ` data-row="printjob:${esc(job.id)}"`,
       empty: emptyText,
       loading: () => !latest.jobs && !latest.problem,
       redraw: () => D.draw(),
+      picked: () => list.rows().length,
+      clear: () => list.clear(),
     });
     return madeGrid;
   }
@@ -147,6 +149,7 @@
     rows: allJobs,
     file: 'print-jobs-ticked',
     changed: () => D.drawPicked(),
+    menu: openMenu,
     open: (row) => {
       if (panel.shows('devices', row)) {
         panel.close();
@@ -220,7 +223,7 @@
       toast(`${did} ${many(done, 'print job')}.`, changed.length === 1 ? changed[0].document : '');
     }
 
-    list.clear();
+    list.untick(changed);
     P.queue.clearTicks();
     live.now();
     P.queue.read();
@@ -237,8 +240,8 @@
     sure(title, lead, 'Cancel jobs', () => change(changed, action, host));
   }
 
-  function openMenu(button, ticked, host = null) {
-    R.actions.open(button, {
+  function openMenu(place, ticked, host = null) {
+    R.actions.open(place, {
       items: [
         { act: 'pause', label: 'Pause' },
         { act: 'resume', label: 'Resume' },
@@ -353,7 +356,7 @@
     actions: {
       can: canManage,
       count: () => list.rows().length,
-      open: (button) => openMenu(button, list.rows()),
+      open: list.openMenu,
     },
     jobsOf,
     askChange,

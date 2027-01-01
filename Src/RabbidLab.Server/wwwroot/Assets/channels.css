@@ -210,15 +210,6 @@
   margin: 22px 0 18px;
 }
 .nt-bar .side-find { width: min(320px, 100%); }
-.nt-bar .primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 36px;
-  padding: 0 16px;
-  white-space: nowrap;
-}
-.nt-bar .primary svg { width: 15px; height: 15px; }
 #nt-card { margin-top: 0; }
 #nt-list .chan-ic { width: 28px; height: 28px; border-radius: 7px; }
 #nt-list .chan-ic svg { width: 15px; height: 15px; }
@@ -286,7 +277,6 @@
 }
 .dialog .seg.sn-seg button { display: inline-flex; align-items: center; }
 .seg button small { margin-left: 6px; color: #6D7290; font-weight: 600; }
-.nt-bar .grow { flex: 1; }
 #nf-mail, #nf-hook { margin-top: 12px; }
 .ar-type .np-chip, .ar-to .np-chip { height: 24px; font-size: 12px; }
 .ar-type .np-chip .chan-ic, .ar-to .np-chip .chan-ic { width: 18px; height: 18px; }

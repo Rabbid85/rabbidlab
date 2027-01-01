@@ -37,44 +37,7 @@
 .adt .tr-more .at-more { margin-top: 0; }
 .adt .tr:hover .at-more, .adt .tr:focus-within .at-more, .adt .tr.picked .at-more { opacity: 1; }
 
-/* the menu of a row, some of it opens beside it */
-.gear-menu.cmd-menu {
-  position: fixed;
-  inset: auto;
-  width: 250px;
-  margin: 0;
-  overflow: visible;
-}
-
-.cmd-menu .am-link > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.cmd-menu .am-link:disabled { opacity: .4; cursor: default; }
-.cmd-menu .am-link:disabled:hover { background: none; color: #D7DAE8; }
-.cmd-menu .am-link .chev { width: 13px; height: 13px; margin-left: auto; }
-.cmd-menu .am-link small { flex: none; }
-.cmd-sub { position: relative; }
-.cmd-sub.open > .am-link { background: #1A1D2B; color: #fff; }
-
-.gear-menu.cmd-fly {
-  position: absolute;
-  top: -7px;
-  left: calc(100% + 8px);
-  display: none;
-  width: max-content;
-  min-width: 230px;
-  max-width: 380px;
-  margin: 0;
-}
-
-.cmd-sub.left > .cmd-fly { left: auto; right: calc(100% + 8px); }
-.cmd-sub.open > .cmd-fly { display: block; }
-
+/* the line over a menu, who or what it's for */
 .cmd-head {
   margin: 0;
   padding: 13px 18px 11px;
@@ -117,5 +80,3 @@
 
 .dbar .cnt[hidden] { display: none; }
 .dbar .small .chev { width: 12px; height: 12px; color: #8B90A5; }
-#dir-act:disabled { opacity: .45; cursor: default; }
-.cmd-head .cmd-clear { float: right; font-size: 12.5px; font-weight: 500; }

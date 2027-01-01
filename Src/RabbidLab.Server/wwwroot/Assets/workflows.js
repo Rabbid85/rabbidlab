@@ -81,6 +81,10 @@
     key: 'flows',
     sort: { key: 'name', dir: 1 },
     picked: () => picked.size,
+    clear() {
+      picked.clear();
+      drawTicks();
+    },
     lead: R.grid.tickColumn('wfTick'),
     cols: [
       {
@@ -191,7 +195,7 @@
           await act(source(), ids);
         }
       }
-      picked.clear();
+      workflows.forEach(({ id }) => picked.delete(id));
       toast(done, workflows.map(({ name }) => name).join(', '));
     } catch (error) {
       oops(error);
@@ -234,18 +238,19 @@
       `${nounFor(workflows)} deleted.`));
   }
 
-  function openActions() {
-    const workflows = rows().filter(({ id }) => picked.has(id));
+  function openActions(place, ids) {
+    const workflows = rows().filter(({ id }) => ids.has(id));
     const mine = workflows.filter((workflow) => !isReadOnly(workflow));
     const one = workflows.length === 1 ? workflows[0] : null;
     const canRun = one && !one.unpublished && (one.category === 'Computers' || one.on);
 
-    R.actions.open($('wf-act'), {
+    R.actions.open(place, {
       items: [
         { act: 'run', label: 'Run…', disabled: !canRun },
-        { act: 'edit', label: 'Edit', disabled: !one || !mine.length },
+        { act: 'edit', label: 'Edit…', disabled: !one || !mine.length },
         { act: 'on', label: 'Enable', disabled: !mine.some(({ on }) => !on) },
         { act: 'off', label: 'Disable', disabled: !mine.some(({ on }) => on) },
+        { act: 'export', label: 'Export to CSV' },
         '-',
         { act: 'delete', label: 'Delete…', hint: String(mine.length), disabled: !mine.length, danger: true },
       ],
@@ -254,6 +259,9 @@
           case 'run':
           case 'edit':
             sourceOf(one)[act](one.workflowId);
+            break;
+          case 'export':
+            grid.csv(grid.sorted(workflows), 'workflows');
             break;
           case 'delete':
             askDelete(mine);
@@ -295,7 +303,8 @@
     }
   });
 
-  $('wf-act').addEventListener('click', openActions);
+  $('wf-act').addEventListener('click', () => openActions($('wf-act'), picked));
+  R.grid.rightClick(table, 'wfTick', () => picked, openActions);
   $('wf-new').addEventListener('click', () => {
     location.hash = '#workflows/new';
   });

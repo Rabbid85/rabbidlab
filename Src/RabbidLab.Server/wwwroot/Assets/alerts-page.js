@@ -359,6 +359,7 @@
       loading: () => !A.data(),
       redraw: draw,
       picked: () => (LISTS[name].lead ? list.rows().length : 0),
+      clear: () => list.clear(),
       ...LISTS[name],
     });
     return grids[name];
@@ -395,8 +396,10 @@
     grid: () => gridOf(tab),
     rows: shownRows,
     file: 'alerts',
-    changed: () => R.grid.actions($('ea-acts'), list.rows().length, 'Select alerts first'),
     open: openRow,
+    button: $('ea-acts'),
+    tip: 'Select alerts first',
+    menu: (place, chosen) => (tab === 'fired' ? openFiredActions : openRuleActions)(place, chosen),
   });
 
   // --- the page ---
@@ -510,13 +513,14 @@
     drawTabs();
     drawStatus();
     drawAreas();
-    $('ea-new').hidden = isTypes;
+    $('ea-bar').hidden = isTypes;
     $('ea-acts').hidden = !LISTS[tab].lead;
     $('ea-ackall').hidden = !A.unacknowledged().length;
     $('ea-where').hidden = !isTypes;
     $('ea-types-h').hidden = !isTypes;
     $('ea-fbar').hidden = isTypes;
 
+    gridOf(tab).tools($('ea-tools'), $('ea-rows'));
     gridOf(tab).draw(shownRows());
     if (isTypes) {
       gridOf('channels').draw(A.data()?.channels || []);
@@ -624,7 +628,7 @@
     });
   }
 
-  function openFiredMenu(button, fired) {
+  function openFiredMenu(place, fired) {
     const items = [{ act: 'open', label: 'Open in the side panel' }];
     if (A.ruleOf(fired.rule)) {
       items.push({ act: 'edit', label: 'Edit the alert…' });
@@ -650,7 +654,7 @@
       },
       dismiss: () => A.dismissWorkflow(fired),
     };
-    R.actions.open(button, { items, pick: (act) => actions[act]() });
+    R.actions.open(place, { items, pick: (act) => actions[act]() });
   }
 
   $('ea-list').addEventListener('click', ({ target }) => {
@@ -667,42 +671,46 @@
   });
 
   // --- the ticked ones ---
-  function openTickedRules() {
-    const number = String(list.rows().length);
-    list.openActions($('ea-acts'), {
+  function openRuleActions(place, chosen) {
+    const isOne = chosen.length === 1;
+    list.openActions(place, chosen, {
       first: [
+        { act: 'edit', label: 'Edit…', disabled: !isOne },
+        { act: 'test', label: 'Send test', disabled: !isOne },
+        '-',
         { act: 'on', label: 'Turn on' },
         { act: 'off', label: 'Turn off' },
       ],
-      last: [{ act: 'delete', label: 'Delete…', hint: number, danger: true }],
-      pick: async (act, rules) => {
+      last: [{ act: 'delete', label: 'Delete…', hint: String(chosen.length), danger: true }],
+      pick: async (act) => {
         if (act === 'delete') {
-          A.remove(rules);
-          return;
+          A.remove(chosen);
+        } else if (act === 'edit') {
+          A.edit(chosen[0].id);
+        } else if (act === 'test') {
+          A.test(chosen[0]);
+        } else {
+          await A.turnAll(chosen, act === 'on');
+          list.untick(chosen);
         }
-        await A.turnAll(rules, act === 'on');
-        list.clear();
       },
     });
   }
 
-  function openTickedFired() {
-    list.openActions($('ea-acts'), {
-      first: [{ act: 'acknowledge', label: 'Acknowledge' }],
-      pick: async (act, fired) => {
-        await A.acknowledge(fired.map((one) => one.id));
-        list.clear();
-      },
-    });
-  }
-
-  $('ea-acts').addEventListener('click', () => {
-    if (tab === 'fired') {
-      openTickedFired();
-    } else {
-      openTickedRules();
+  function openFiredActions(place, chosen) {
+    if (chosen.length === 1) {
+      openFiredMenu(place, chosen[0]);
+      return;
     }
-  });
+    list.openActions(place, chosen, {
+      first: [{ act: 'acknowledge', label: 'Acknowledge' }],
+      pick: async () => {
+        await A.acknowledge(chosen.map((one) => one.id));
+        list.untick(chosen);
+      },
+    });
+  }
+
   $('ea-ackall').addEventListener('click', () => A.acknowledge());
   $('ea-new').addEventListener('click', A.addNew);
 

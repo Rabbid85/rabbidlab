@@ -447,7 +447,7 @@
       tab = find('tab').dataset.gpoTab;
       draw();
     } else if (find('menu')) {
-      policy.menu.openRow(find('menu'), open.kind, openRow());
+      policy.menu.openInPanel(find('menu'), open.kind, openRow());
     } else if (find('link')) {
       openLinkMenu(target, find('link'));
     } else if (find('open')) {

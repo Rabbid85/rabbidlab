@@ -1,4 +1,4 @@
-// the menu under an Actions button, with sub-menus
+// the Actions menu, with sub-menus: under its button, or at the pointer where a row was right-clicked
 (() => {
   const R = window.RabbidLab;
   const { esc, svg } = R;
@@ -11,10 +11,11 @@
   menu.id = 'act-menu';
   menu.setAttribute('popover', '');
   menu.setAttribute('role', 'menu');
+  menu.tabIndex = -1;
   document.body.append(menu);
 
-  let opened = null; // { button, items, pick }
-  let lastClosed = { button: null, at: 0 };
+  let opened = null; // { place, items, pick }
+  let lastClosed = { place: null, at: 0 };
 
   const isOpen = () => menu.matches(':popover-open');
   const subMenu = () => menu.querySelector('.xact-sub');
@@ -51,10 +52,18 @@
 
   // a line only stays between two items
   function withoutLooseLines(items) {
-    return items.filter((item, index) => {
-      const isInside = index > 0 && index < items.length - 1;
-      return item !== '-' || (isInside && items[index - 1] !== '-');
-    });
+    const kept = [];
+    for (const item of items) {
+      if (item !== '-') {
+        kept.push(item.sub ? { ...item, sub: withoutLooseLines(item.sub) } : item);
+      } else if (kept.length && kept.at(-1) !== '-') {
+        kept.push(item);
+      }
+    }
+    if (kept.at(-1) === '-') {
+      kept.pop();
+    }
+    return kept;
   }
 
   // --- the sub-menu ---
@@ -120,7 +129,7 @@
 
   // the focus is still on the button when the menu has just opened
   document.addEventListener('keydown', (event) => {
-    if (!isOpen() || !(menu.contains(event.target) || event.target === opened.button)) {
+    if (!isOpen() || !(menu.contains(event.target) || event.target === opened.place)) {
       return;
     }
     const button = event.target.closest('.xact-item');
@@ -155,45 +164,61 @@
     }
   });
 
+  // the button stays pressed and the row stays lit while their menu is open
+  function mark(place, on) {
+    if (place.row) {
+      place.row.classList.toggle('menu-for', on);
+    } else {
+      place.setAttribute('aria-expanded', String(on));
+    }
+  }
+
   menu.addEventListener('toggle', (event) => {
     if (event.newState === 'closed' && opened) {
-      opened.button.setAttribute('aria-expanded', 'false');
-      lastClosed = { button: opened.button, at: Date.now() };
+      mark(opened.place, false);
+      lastClosed = { place: opened.place, at: Date.now() };
       opened = null;
     }
   });
 
   // --- opening it ---
-  // under the button, or above it when there's more room there
-  function place(button) {
-    const { left, top, bottom } = button.getBoundingClientRect();
-    const { offsetWidth: width, offsetHeight: height } = menu;
-    const isAbove = bottom + 6 + height > innerHeight - EDGE && top > innerHeight - bottom;
-    menu.style.left = `${Math.max(EDGE, Math.min(left, innerWidth - width - EDGE))}px`;
-    menu.style.top = `${isAbove ? Math.max(EDGE, top - 6 - height) : bottom + 6}px`;
+  function moveTo(left, top) {
+    menu.style.left = `${Math.max(EDGE, Math.min(left, innerWidth - menu.offsetWidth - EDGE))}px`;
+    menu.style.top = `${Math.max(EDGE, top)}px`;
   }
 
+  // under the button, or above it when there's more room there
+  function moveUnder(button) {
+    const { left, top, bottom } = button.getBoundingClientRect();
+    const height = menu.offsetHeight;
+    const isAbove = bottom + 6 + height > innerHeight - EDGE && top > innerHeight - bottom;
+    moveTo(left, isAbove ? top - 6 - height : bottom + 6);
+  }
+
+  // place is a button, or { x, y, row, title } for the pointer. title says who the menu is for
   // items are { act, label, icon, hint, danger, disabled, on, sub }, '-' for a line. on makes it a tick, sub is a list like this one
-  function open(button, { items, pick, note = '' }) {
+  function open(place, { items, pick, note = '' }) {
     // the press on its own button has just closed it
-    if (lastClosed.button === button && Date.now() - lastClosed.at < 400) {
+    if (lastClosed.place === place && Date.now() - lastClosed.at < 400) {
       return;
     }
-    opened?.button.setAttribute('aria-expanded', 'false');
+    if (opened) {
+      mark(opened.place, false);
+    }
     if (isOpen()) {
       menu.hidePopover();
-      if (opened.button === button) {
+      if (opened.place === place) {
         return;
       }
     }
 
     // nothing outside an open window can be clicked
-    const host = button.closest('dialog:modal') || document.body;
+    const host = (place.row || place).closest('dialog:modal') || document.body;
     if (menu.parentElement !== host) {
       host.append(menu);
     }
 
-    opened = { button, items: withoutLooseLines(items), pick };
+    opened = { place, items: withoutLooseLines(items), pick };
     const noteHtml = `
       <p class="xact-note">
         ${svg('alert')}
@@ -201,13 +226,19 @@
       </p>`;
     const list = opened.items.map((item, index) => itemHtml(item, String(index))).join('');
     menu.innerHTML = `
+      ${place.title ? `<p class="xact-of">${esc(place.title)}</p>` : ''}
       ${note ? noteHtml : ''}
       ${list || '<p class="xact-none">No actions available.</p>'}`;
 
     menu.style.cssText = 'position:fixed;inset:auto;margin:0;left:0;top:0';
     menu.showPopover();
-    button.setAttribute('aria-expanded', 'true');
-    place(button);
+    mark(place, true);
+    if (place.row) {
+      moveTo(place.x, Math.min(place.y, innerHeight - menu.offsetHeight - EDGE));
+      menu.focus({ preventScroll: true }); // for the arrow keys
+    } else {
+      moveUnder(place);
+    }
   }
 
   R.actions = { open };

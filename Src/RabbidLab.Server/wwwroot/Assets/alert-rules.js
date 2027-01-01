@@ -221,6 +221,7 @@
     loading: () => !T.settings(),
     redraw: drawList,
     picked: () => list.rows().length,
+    clear: () => list.clear(),
   });
 
   const list = R.tickedList({
@@ -229,7 +230,9 @@
     grid: () => grid,
     rows: shownRows,
     file: 'alert-rules',
-    changed: () => R.grid.actions($('ar-act'), list.rows().length, 'Select alerts first'),
+    button: $('ar-act'),
+    tip: 'Select alerts first',
+    menu: openActions,
     open: (id) => {
       if (panel.shows('alert-row', id)) {
         panel.close();
@@ -365,19 +368,18 @@
       drawList();
     }
   });
-  $('ar-act').addEventListener('click', () => {
-    list.openActions($('ar-act'), {
+
+  function openActions(place, rows) {
+    list.openActions(place, rows, {
       first: [
         ...T.list().map((type) => ({ act: type.id, label: `Send with ${type.name}` })),
         { act: 'none', label: 'Don’t alert' },
       ],
-      pick: assignTicked,
+      pick: (type) => {
+        list.untick(rows);
+        assign(rows, type);
+      },
     });
-  });
-
-  function assignTicked(type, rows) {
-    list.clear();
-    assign(rows, type);
   }
 
   // --- the side panel: an alert ---

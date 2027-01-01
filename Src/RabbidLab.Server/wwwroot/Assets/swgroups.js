@@ -92,6 +92,7 @@
       empty: emptyText,
       loading: () => !groups && !D.failed(),
       picked: () => list.rows().length,
+      clear: () => list.clear(),
       redraw: () => D.draw(),
     });
     return madeGrid;
@@ -111,6 +112,7 @@
     rows,
     file: 'software-groups-ticked',
     changed: () => D.drawPicked(),
+    menu: openActions,
     open: (row) => {
       if (panel.shows('devices', row)) {
         panel.close();
@@ -120,10 +122,8 @@
     },
   });
 
-  function openActions(button) {
-    const picked = list.rows();
-
-    list.openActions(button, {
+  function openActions(place, picked) {
+    list.openActions(place, picked, {
       first: [{ act: 'install', label: 'Install on computers…', disabled: picked.length !== 1 }],
       last: [{ act: 'delete', label: 'Delete…', hint: String(picked.length), danger: true }],
       note: picked.length > 1 ? 'Install one software group at a time.' : '',
@@ -151,7 +151,7 @@
     fields: () => FILTERS,
     empty: emptyText,
     tabs: (makeTab) => makeTab('#seats/swgroups', D.at() === 'swgroups', 'folder', 'Software groups', groups ? groups.length : ''),
-    acts: { can: canInstall, count: () => list.rows().length, open: openActions },
+    acts: { can: canInstall, count: () => list.rows().length, open: list.openMenu },
   };
 
   D.hooks.addSwGroup = () => {
@@ -396,36 +396,28 @@
   const PAGE_ACTIONS = {
     leave,
     save,
-    openActions: openPageActions,
+    openActions: (button) => openPageActions(button, editor.ticked),
     moveUp: (button, id) => move(id, -1),
     moveDown: (button, id) => move(id, 1),
     remove: (button, id) => removePackages(new Set([id])),
   };
 
-  function openPageActions(button) {
-    R.actions.open(button, {
+  function openPageActions(place, ids) {
+    R.actions.open(place, {
       items: [
         { act: 'top', label: 'Move to top' },
         { act: 'bottom', label: 'Move to bottom' },
-        { act: 'clear', label: 'Clear selection' },
         '-',
-        { act: 'remove', label: 'Remove from group', hint: String(editor.ticked.size), danger: true },
+        { act: 'remove', label: 'Remove from group', hint: String(ids.size), danger: true },
       ],
       pick: (act) => {
-        const ticked = editor.apps.filter((id) => editor.ticked.has(id));
-        const others = editor.apps.filter((id) => !editor.ticked.has(id));
-
         if (act === 'remove') {
-          removePackages(editor.ticked);
+          removePackages(ids);
           return;
         }
-        if (act === 'top') {
-          editor.apps = [...ticked, ...others];
-        } else if (act === 'bottom') {
-          editor.apps = [...others, ...ticked];
-        } else {
-          editor.ticked.clear();
-        }
+        const moved = editor.apps.filter((id) => ids.has(id));
+        const others = editor.apps.filter((id) => !ids.has(id));
+        editor.apps = act === 'top' ? [...moved, ...others] : [...others, ...moved];
         drawPackages();
       },
     });
@@ -542,6 +534,8 @@
       D.showApp(row.dataset.sgPkg);
     }
   });
+
+  R.grid.rightClick($('sg-edit'), 'sgpTick', () => editor.ticked, openPageActions);
 
   $('sg-edit').addEventListener('input', (event) => {
     const field = event.target.dataset.sgField;

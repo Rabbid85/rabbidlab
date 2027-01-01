@@ -27,7 +27,8 @@
   const isListed = (row) => !middle.issue || row.tone === middle.issue || row.issues.includes(middle.issue);
   const listedRows = () => O.computers.filter(isListed);
   const matchingRows = () => listedRows().filter(filter.test());
-  const tickedComputers = () => O.computers.filter((row) => ticked.has(row.id)).map((row) => row.computer);
+  const rowsOf = (ids) => O.computers.filter((row) => ids.has(row.id));
+  const tickedComputers = () => rowsOf(ticked).map((row) => row.computer);
   const healthOf = (row) => STATES[row.tone];
   const issuesOrHealth = (row) => O.issueWords(row) || healthOf(row);
   const groupOf = (row) => R.groups.name(row.computer.group) || 'No group';
@@ -107,6 +108,11 @@
       sort: { key: 'health', dir: 1 },
       cols: () => columns,
       picked: () => listedRows().filter((row) => ticked.has(row.id)).length,
+      clear() {
+        ticked.clear();
+        drawTicks();
+        grid.recount();
+      },
       lead: R.grid.tickColumn('hmTick', (row) => row.computer.computer),
       row: (row) => ` data-hm-pc="${esc(row.id)}" tabindex="0"`,
       rowClass: (row) => (panel.shows('seats', row.id) ? 'dw-on' : ''),
@@ -139,6 +145,7 @@
       drawTicks();
       grid.recount();
     });
+    R.grid.rightClick(table, 'hmTick', () => ticked, (place, ids) => openActions(place, rowsOf(ids)));
     waitingList = makeWaitingList();
   }
 
@@ -416,19 +423,29 @@
     return O.fixOf(key, computers.filter((computer) => withIssue.includes(computer)))?.computers || [];
   }
 
-  function openActions() {
-    const computers = tickedComputers();
+  function openActions(place, rows) {
+    const computers = rows.map((row) => row.computer);
     const fixes = FIXES
       .map((key) => ({ key, computers: computersFor(key, computers) }))
       .filter((fix) => fix.computers.length);
-    R.actions.open($('hm-do'), {
-      items: fixes.map((fix) => ({
-        act: fix.key,
-        icon: ISSUES[fix.key].icon,
-        label: buttonLabel(fix.key),
-        hint: fix.computers.length === computers.length ? '' : `${fix.computers.length} of ${computers.length}`,
-      })),
-      pick: (key) => startFix(key, fixes.find((fix) => fix.key === key).computers),
+    R.actions.open(place, {
+      items: [
+        ...fixes.map((fix) => ({
+          act: fix.key,
+          icon: ISSUES[fix.key].icon,
+          label: buttonLabel(fix.key),
+          hint: fix.computers.length === computers.length ? '' : `${fix.computers.length} of ${computers.length}`,
+        })),
+        '-',
+        { act: 'export', icon: 'download', label: 'Export to CSV' },
+      ],
+      pick(act) {
+        if (act === 'export') {
+          grid.csv(grid.sorted(rows), 'overview-computers');
+        } else {
+          startFix(act, fixes.find((fix) => fix.key === act).computers);
+        }
+      },
     });
   }
 
@@ -442,7 +459,7 @@
     } else if (fix) {
       startFix(middle.issue, fix.computers);
     } else {
-      openActions();
+      openActions($('hm-do'), rowsOf(ticked));
     }
   });
 

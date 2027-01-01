@@ -120,7 +120,7 @@
     R.saveCsv(file, [headings, ...lines]);
   }
 
-  // options: el, key, store, cols, sort, group, lead, tail, row, rowClass, empty, loading, picked, headButton, redraw
+  // options: el, key, store, cols, sort, group, lead, tail, row, rowClass, empty, loading, picked, clear, headButton, redraw
   function makeGrid(options) {
     const layout = G.layoutOf(options);
     const closed = new Set(); // groups, until the page is opened again

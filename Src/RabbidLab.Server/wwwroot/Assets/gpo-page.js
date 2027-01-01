@@ -13,7 +13,6 @@
     + 'copy, delete and backup require it. Links, names, status and WMI filters work without it.';
 
   const picked = new Set(); // ticked rows of the open list
-  let drawnCommands = null; // so a redraw keeps the buttons
   let wanted = ''; // a GPO another page asked for, until it's read
 
   const isOnPage = () => R.where()[0] === 'gpo';
@@ -31,6 +30,11 @@
     empty: () => (policy.problem ? 'Could not load Group Policy.' : 'No items.'),
     loading: () => !policy.data && !policy.problem,
     redraw: draw,
+    picked: () => tickedRows().length,
+    clear() {
+      picked.clear();
+      drawTicks();
+    },
   });
 
   const filterBar = R.filter.bar({
@@ -92,61 +96,40 @@
   const makers = () => Object.values(LISTS).filter(({ make }) => make.can());
   const makerHere = () => (list().make.can() ? list() : makers()[0]);
 
-  function commandsHtml() {
+  function drawNew() {
     const maker = makerHere();
-    if (!maker) {
-      return '';
+    for (const id of ['gpo-new', 'gpo-new-more']) {
+      $(id).hidden = !maker;
+      $(id).disabled = !policy.data;
     }
-    const off = policy.data ? '' : ' disabled';
-    return `
-      <div class="cmd-pair">
-        <button type="button" class="cmd" data-make${off}>${svg(maker.icon)}<span>${esc(maker.make.label)}</span></button>
-        <i class="cmd-rule"></i>
-        <button type="button" class="cmd cmd-arrow" data-make-more aria-haspopup="menu"
-          data-tip="New GPO, link, WMI filter or backup" aria-label="More create options"${off}>${svg('chevron-down', 'chev')}</button>
-      </div>`;
+    if (maker) {
+      R.newLabel($('gpo-new'), maker.icon, maker.make.label);
+    }
   }
 
-  function drawCommands() {
-    const html = commandsHtml();
-    if (html !== drawnCommands) {
-      $('gpo-cmd').innerHTML = html;
-      drawnCommands = html;
-    }
-    $('gpo-cmdbar').hidden = isNotSetUp();
-  }
-
-  function openMakeMenu(pair) {
+  function openMakeMenu() {
     const items = makers().map(({ icon, make }) => ({ label: make.label, icon, run: make.run }));
     // a backup makes nothing new, it gets a line above it
     const backup = makers().indexOf(LISTS.backups);
     if (backup > 0) {
       items.splice(backup, 0, '-');
     }
-    R.picker.menu(pair, items, { key: 'gpo.new' });
+    R.picker.menu($('gpo-new'), items, { key: 'gpo.new' });
   }
 
-  $('gpo-cmd').addEventListener('click', ({ target }) => {
-    if (target.closest('[data-make]')) {
-      makerHere().make.run();
-    } else if (target.closest('[data-make-more]')) {
-      openMakeMenu(target.closest('.cmd-pair'));
-    }
-  });
+  $('gpo-new').addEventListener('click', () => makerHere().make.run());
+  $('gpo-new-more').addEventListener('click', openMakeMenu);
 
   // --- the list ---
-  const tickedRows = () => list().rows().filter((row) => picked.has(list().key(row)));
+  const rowsOf = (keys) => list().rows().filter((row) => keys.has(list().key(row)));
+  const tickedRows = () => rowsOf(picked);
 
   function drawTicks() {
     const button = $('gpo-act');
     button.hidden = !list().canTick() || !policy.data;
     R.grid.actions(button, tickedRows().length, `Select ${list().noun} first`);
     R.grid.ticks(table, 'gpoTick', picked);
-  }
-
-  function clearTicks() {
-    picked.clear();
-    drawTicks();
+    grid.recount();
   }
 
   function drawNote() {
@@ -176,18 +159,14 @@
     }
     drawNumbers();
     drawRail();
-    drawCommands();
-
-    const { name, icon } = list();
-    const rows = shownRows();
-    $('gpo-tabs').innerHTML = `<a aria-current="true">${svg(icon)}${esc(name)} <small>${policy.data ? rows.length : ''}</small></a>`;
+    drawNew();
     filterBar.draw();
     grid.tools($('gpo-tools'), $('gpo-rows'));
     say('gpo-problem', policy.problem);
     drawNote();
 
     if (policy.data || policy.problem) {
-      grid.draw(rows);
+      grid.draw(shownRows());
     } else {
       R.skeleton(table, 'rows', 6);
     }
@@ -207,7 +186,10 @@
     }
   });
 
-  $('gpo-act').addEventListener('click', () => policy.menu.openTicked($('gpo-act'), tickedRows()));
+  const openActions = (place, keys) => policy.menu.openRows(place, policy.list, rowsOf(keys));
+  $('gpo-act').addEventListener('click', () => openActions($('gpo-act'), picked));
+  R.grid.rightClick(table, 'gpoTick', () => picked, openActions);
+
   $('gpo-export').addEventListener('click', () => grid.csv(grid.sorted(shownRows()), `group-policy-${policy.list}`));
 
   // --- reading ---
@@ -315,8 +297,8 @@
   };
 
   function exportRows(rows) {
-    grid.csv(grid.sorted(rows), `group-policy-${policy.list}-ticked`);
+    grid.csv(grid.sorted(rows), `group-policy-${policy.list}-selected`);
   }
 
-  Object.assign(policy, { load, changed, draw, openGpo, clearTicks, exportRows });
+  Object.assign(policy, { load, changed, draw, openGpo, exportRows });
 })();

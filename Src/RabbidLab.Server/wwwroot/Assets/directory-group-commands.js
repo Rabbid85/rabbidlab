@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const { count, sameText, toast } = R;
-  const { pages, lists } = R.directory;
+  const { pages, lists, more } = R.directory;
   const { requests, run, who, notIn } = R.directoryChanges;
   const { displayName, groupType } = R.directoryParts;
 
@@ -32,6 +32,28 @@
     return lists[page].map((row) => ({ dn: row.dn, name: displayName(row), kind: KINDS[page], sub: detail(page, row), row }));
   }
 
+  // what the window with the tree needs to know about them
+  const aboutThem = { users: (row) => row.title || row.username, groups: groupType, computers: (row) => row.os || row.host };
+
+  // there are the DNs of who can't be ticked, they're in it already
+  async function readForTree(wantedPages, butNot, there) {
+    const skip = new Set(butNot.map((dn) => dn.toLowerCase()));
+    await Promise.all(wantedPages.map(rowsOf));
+    const things = wantedPages.flatMap((page) => lists[page].map((row) => ({
+      dn: row.dn,
+      name: displayName(row),
+      kind: KINDS[page],
+      about: aboutThem[page](row),
+      row,
+    })));
+    const cut = wantedPages.filter((page) => more[page]).map((page) => `${lists[page].length.toLocaleString()} ${page}`);
+    return {
+      things: things.filter((thing) => !skip.has(thing.dn.toLowerCase())),
+      there,
+      note: cut.length ? `Only the first ${R.listed(cut)} are listed.` : '',
+    };
+  }
+
   async function everythingIn(wantedPages, butNot) {
     const skip = new Set(butNot.map((dn) => dn.toLowerCase()));
     const found = await Promise.all(wantedPages.map(rowsOf));
@@ -41,15 +63,14 @@
   // --- groups ---
   function addToGroups(page, rows) {
     const name = who(page, rows);
-    // several can each be in something else, so nothing is left out for them
-    const already = rows.length === 1 ? dnsOf(rows[0].groups || []) : [];
-    R.objectPicker.open({
-      title: 'Add to groups',
-      lead: `Select the groups to add ${name} to.`,
-      button: 'Add to groups',
-      nouns: GROUPS,
-      none: `${name} ${isAre(rows)} already in every group`,
-      rows: everythingIn(['groups'], [...dnsOf(rows), ...already]),
+    const isInAll = (group) => rows.every((row) => row.groups?.some((own) => sameText(own.dn, group.dn)));
+    const already = (rows[0].groups || []).filter(isInAll);
+    R.placePicker.openMany({
+      title: `Add ${name} to groups`,
+      lead: 'Tick an OU to select every group in it, then untick the ones you do not want.',
+      kinds: ['group'],
+      button: (number) => (number ? `Add to ${count(number, 'group')}` : 'Add to groups'),
+      answer: readForTree(['groups'], dnsOf(rows), dnsOf(already)),
       pick: (groups) => run(page, rows, {
         doing: 'Adding to groups',
         done: `Added ${name} to ${namesOf(groups, GROUPS)}.`,
@@ -150,20 +171,20 @@
   // --- members ---
   async function newMembers(groups) {
     // they can still be picked if this can't be read, AD says no to the ones already in
-    const already = groups.length === 1 ? await R.directoryMembership.read(groups[0]).catch(() => []) : [];
-    return everythingIn(['users', 'groups', 'computers'], [...dnsOf(groups), ...dnsOf(already)]);
+    const members = await Promise.all(groups.map((group) => R.directoryMembership.read(group).catch(() => [])));
+    const [first, ...others] = members.map(dnsOf);
+    const inAll = first.filter((dn) => others.every((dns) => dns.includes(dn)));
+    return readForTree(['users', 'groups', 'computers'], dnsOf(groups), inAll);
   }
 
   function addMembers(page, groups) {
     const name = who(page, groups);
-    R.objectPicker.open({
-      title: 'Add members',
-      lead: `Select the users, groups and computers to add to ${name}.`,
-      button: 'Add members',
-      nouns: MEMBERS,
-      hasKinds: true,
-      none: 'All users, groups and computers are already members',
-      rows: newMembers(groups),
+    R.placePicker.openMany({
+      title: `Add members to ${name}`,
+      lead: 'Tick an OU to select everything in it, then untick anybody you do not want.',
+      kinds: Object.values(KINDS),
+      button: (number) => (number ? `Add ${count(number, 'member')}` : 'Add members'),
+      answer: newMembers(groups),
       pick: (members) => run(page, groups, {
         doing: 'Adding members',
         done: `Added ${namesOf(members, MEMBERS)} to ${name}.`,
@@ -172,20 +193,35 @@
     });
   }
 
-  function removeMembers(page, [group]) {
+  function removeMembers(page, groups) {
+    const name = who(page, groups);
+    const inside = new Map(); // a group's DN -> the members' DNs
+
+    async function readAll() {
+      const found = await Promise.all(groups.map(R.directoryMembership.read));
+      found.forEach((members, index) => inside.set(groups[index].dn, new Set(dnsOf(members))));
+      const sub = (same) => (groups.length > 1 ? `${same.length} of ${groups.length}` : same[0].sub);
+      return [...Map.groupBy(found.flat(), (member) => member.dn).values()]
+        .map((same) => ({ ...same[0], sub: sub(same) }))
+        .sort(byName);
+    }
+
     R.objectPicker.open({
       title: 'Remove members',
-      lead: `Select the members to remove from ${group.name}.`,
+      lead: `Select the members to remove from ${name}.`,
       button: 'Remove members',
       nouns: MEMBERS,
       hasKinds: true,
-      none: `${group.name} has no members.`,
-      rows: R.directoryMembership.read(group).then((members) => members.sort(byName)),
-      pick: (members) => run(page, [group], {
-        doing: 'Removing members',
-        done: `Removed ${namesOf(members, MEMBERS)} from ${group.name}.`,
-        request: () => requests.members(group, { remove: dnsOf(members) }),
-      }),
+      none: groups.length > 1 ? 'These groups have no members.' : `${name} has no members.`,
+      rows: readAll(),
+      pick(members) {
+        const membersIn = (group) => dnsOf(members).filter((dn) => inside.get(group.dn).has(dn));
+        run(page, groups.filter((group) => membersIn(group).length), {
+          doing: 'Removing members',
+          done: `Removed ${namesOf(members, MEMBERS)} from ${name}.`,
+          request: (group) => requests.members(group, { remove: membersIn(group) }),
+        });
+      },
     });
   }
 

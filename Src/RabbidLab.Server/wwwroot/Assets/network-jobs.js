@@ -90,6 +90,10 @@
     loading: () => !N.data(),
     redraw: () => draw(),
     picked: () => picked.size,
+    clear() {
+      picked.clear();
+      drawTicks();
+    },
   });
 
   // --- the box ---
@@ -151,8 +155,8 @@
   }
 
   // --- the menu ---
-  function openMenu() {
-    const chosen = jobs().filter((job) => picked.has(job.id));
+  function openMenu(place, ids) {
+    const chosen = jobs().filter((job) => ids.has(job.id));
     const changeable = chosen.filter((job) => job.canChange);
     const run = {
       run: () => R.jobs.runNow(changeable),
@@ -161,13 +165,13 @@
       off: () => R.jobs.turnOn(chosen.filter((job) => job.on), false),
       delete() {
         R.jobs.remove(chosen);
-        picked.clear();
+        chosen.forEach((job) => picked.delete(job.id));
       },
     };
-    R.actions.open($('net-jact'), {
+    R.actions.open(place, {
       items: [
         { act: 'run', label: 'Run now', hint: String(changeable.length), disabled: !changeable.length },
-        { act: 'edit', label: 'Edit', disabled: chosen.length !== 1 || !changeable.length },
+        { act: 'edit', label: 'Edit…', disabled: chosen.length !== 1 || !changeable.length },
         { act: 'on', label: 'Turn on', disabled: !changeable.some((job) => !job.on) },
         { act: 'off', label: 'Turn off', disabled: !chosen.some((job) => job.on) },
         '-',
@@ -189,7 +193,8 @@
   });
   $('net-newjob').addEventListener('click', openNewJob);
   $('net-alljobs').addEventListener('click', () => { location.hash = '#jobs'; });
-  $('net-jact').addEventListener('click', openMenu);
+  $('net-jact').addEventListener('click', () => openMenu($('net-jact'), picked));
+  R.grid.rightClick(table, 'netJtick', () => picked, openMenu);
 
   table.addEventListener('click', (event) => {
     const isTicked = R.grid.tick(event, table, 'netJtick', picked);

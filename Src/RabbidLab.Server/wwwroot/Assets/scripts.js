@@ -72,6 +72,7 @@
     key: 'scripts',
     group: { on: true, keys: ['cat'] },
     picked: () => list.picked.size,
+    clear: () => list.clear(),
     lead: R.grid.tickColumn('scTick'),
     cols: [
       { key: 'name', label: 'Name', w: 240, fixed: true, get: (s) => s.name, cell: nameHtml },
@@ -120,7 +121,9 @@
     grid: () => grid,
     rows: all,
     file: 'scripts-ticked',
-    changed: drawActions,
+    button: $('sp-act'),
+    tip: 'Select scripts first',
+    menu: openActions,
     open: (row) => {
       if (panel.shows('devices', row)) {
         panel.close();
@@ -145,18 +148,6 @@
       return 'Could not load the list.';
     }
     return canAdd() ? 'No scripts yet. Select New script to add one.' : 'No scripts yet.';
-  }
-
-  function drawActions() {
-    const count = list.picked.size;
-    const button = $('sp-act');
-    const counter = button.querySelector('.cnt');
-
-    button.disabled = !count;
-    button.dataset.tip = count ? '' : 'Select scripts first';
-    counter.hidden = !count;
-    counter.textContent = count;
-    grid.recount();
   }
 
   function drawPage() {
@@ -187,30 +178,29 @@
     list.draw();
   }
 
-  function runTicked() {
-    D.runScripts(list.rows().filter(canRun).map((script) => script.id));
+  function run(chosen) {
+    D.runScripts(chosen.filter(canRun).map((script) => script.id));
   }
 
-  $('sp-new').addEventListener('click', () => D.scripts.edit(null));
-  $('sp-run').addEventListener('click', runTicked);
-  $('sp-act').addEventListener('click', () => {
-    const ticked = list.rows();
-    const runnable = ticked.filter(canRun).length;
-
-    R.actions.open($('sp-act'), {
-      items: [
+  function openActions(place, chosen) {
+    const runnable = chosen.filter(canRun).length;
+    list.openActions(place, chosen, {
+      first: [
         { act: 'run', label: 'Run…', hint: String(runnable), disabled: !runnable },
-        { act: 'copy', label: 'Duplicate', disabled: ticked.length !== 1 || !canCopy(ticked[0]) },
+        { act: 'copy', label: 'Duplicate', disabled: chosen.length !== 1 || !canCopy(chosen[0]) },
       ],
       pick: (act) => {
         if (act === 'run') {
-          runTicked();
+          run(chosen);
         } else {
-          D.scripts.edit(ticked[0], true);
+          D.scripts.edit(chosen[0], true);
         }
       },
     });
-  });
+  }
+
+  $('sp-new').addEventListener('click', () => D.scripts.edit(null));
+  $('sp-run').addEventListener('click', () => run(list.rows()));
 
   // --- reading it again ---
   document.addEventListener('rabbidlab:show', async (event) => {

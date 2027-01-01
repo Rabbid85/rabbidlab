@@ -3,14 +3,13 @@
   const R = window.RabbidLab;
   const { $, esc, svg, sameText, say } = R;
   const { directory } = R;
-  const { pages, lists, more, open, keyOf } = directory;
+  const { pages, lists, more, ticked, open, keyOf } = directory;
   const views = R.directoryViews;
   const table = $('dir-table');
 
   const COLUMNS = 'rabbidlab.ad.cols.';
   const LATER_COLUMNS = { users: 'role', computers: 'role', groups: 'privileged', dcs: 'current' };
 
-  const ticked = { users: new Set(), groups: new Set(), computers: new Set(), audit: new Set() }; // keys
   let shown = []; // the rows on screen
   let filtered = []; // what the view and the filter leave, on every page of the list
   let empty = '';
@@ -60,6 +59,11 @@
     empty: () => empty,
     loading: () => !lists[open.page] && !open.problem && canView(),
     redraw: draw,
+    picked: () => ticked[open.page]?.size || 0,
+    clear() {
+      ticked[open.page].clear();
+      drawTicks();
+    },
   });
 
   const filter = R.filter.bar({
@@ -75,8 +79,7 @@
   });
 
   // --- ticks ---
-  function tickedRows() {
-    const keys = ticked[open.page];
+  function rowsOf(keys) {
     return grid.sorted((lists[open.page] || []).filter((row) => keys.has(keyOf(open.page, row))));
   }
 
@@ -87,19 +90,18 @@
       R.grid.actions($('dir-act'), keys.size, `Select ${pages[open.page].nouns[1]} first`);
       R.grid.ticks(table, 'tick', keys);
     }
+    grid.recount();
+    R.directoryStrip.draw();
   }
 
   function forgetGoneTicks() {
     const list = lists[open.page];
-    if (ticked[open.page] && list) {
-      ticked[open.page] = ticked[open.page].intersection(new Set(list.map((row) => keyOf(open.page, row))));
+    const keys = ticked[open.page];
+    if (keys && list) {
+      const there = new Set(list.map((row) => keyOf(open.page, row)));
+      [...keys].filter((key) => !there.has(key)).forEach((key) => keys.delete(key));
     }
   }
-
-  directory.clearTicks = (page) => {
-    ticked[page].clear();
-    drawTicks();
-  };
 
   // --- drawing ---
   function accountWords({ problem, account, readOnly }) {
@@ -406,10 +408,7 @@
   });
 
   // --- clicks on the list ---
-  // a ticked row's menu is for everything that's ticked
-  function menuRows(row) {
-    return ticked[open.page].has(keyOf(open.page, row)) ? tickedRows() : [row];
-  }
+  const openActions = (place, keys) => R.directoryMenu.open(place, open.page, rowsOf(keys));
 
   table.addEventListener('click', (event) => {
     const isTicked = ticked[open.page] ? R.grid.tick(event, table, 'tick', ticked[open.page]) : null;
@@ -421,27 +420,13 @@
     const dots = event.target.closest('[data-row-menu]');
     const row = event.target.closest('[data-i]');
     if (dots) {
-      R.directoryMenu.openUnder(dots, open.page, menuRows(shown[Number(dots.dataset.rowMenu)]), { alignRight: true });
+      openActions(dots, new Set([keyOf(open.page, shown[Number(dots.dataset.rowMenu)])]));
     } else if (row) {
       R.directoryPanel.toggle(open.page, shown[Number(row.dataset.i)]);
     }
   });
 
-  table.addEventListener('contextmenu', (event) => {
-    const line = ticked[open.page] && event.target.closest('[data-i]');
-    if (!line) {
-      return;
-    }
-    event.preventDefault();
-    // from the keyboard there's no pointer
-    const box = line.getBoundingClientRect();
-    R.directoryMenu.openAt({
-      x: event.clientX || box.left + 40,
-      y: event.clientY || box.bottom,
-      page: open.page,
-      rows: menuRows(shown[Number(line.dataset.i)]),
-    });
-  });
+  R.grid.rightClick(table, 'tick', () => ticked[open.page], openActions);
 
   table.addEventListener('keydown', (event) => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-i]')) {
@@ -450,7 +435,7 @@
     }
   });
 
-  $('dir-act').addEventListener('click', () => R.directoryMenu.openUnder($('dir-act'), open.page, tickedRows()));
+  $('dir-act').addEventListener('click', () => openActions($('dir-act'), ticked[open.page]));
 
   // --- what happens elsewhere ---
   // an undo or an offboarding can touch any list
@@ -515,5 +500,5 @@
     }
   });
 
-  Object.assign(directory, { read, reload, draw, drawBanner, exportCsv, openWhenRead });
+  Object.assign(directory, { read, reload, draw, drawTicks, drawBanner, exportCsv, openWhenRead });
 })();

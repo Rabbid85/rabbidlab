@@ -83,6 +83,52 @@ public sealed partial class DirectoryTools
         return places;
     }
 
+    public async Task<AdOu> CreateOu(NewAdOu form, CancellationToken stop)
+    {
+        var name = form.Name?.Trim() ?? "";
+        if (name.Length is 0 or > 64 || name.Any(char.IsControl))
+        {
+            throw new ToolProblem("OU names must be 1 to 64 characters.");
+        }
+
+        using var ad = await OpenSession(stop);
+        var parent = await FindPlaceForNew(ad, form.In, ad.Scope);
+        CheckMayCreateIn(ad, parent, "OUs");
+        CheckReach(parent);
+        if (parent.StartsWith("CN=", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ToolProblem($"{ad.PathOf(parent)} is a container. An OU can only be created in the domain or in another OU.");
+        }
+
+        var dn = $"OU={Ldap.Escape(name)},{parent}";
+        await AddOu(ad, dn);
+
+        var row = await ad.Read(dn, "ou", "objectGUID") ?? throw new ToolProblem($"{name} was created, but could not be read back.");
+        NoteNoUndo(
+            ToChanged(row, "ou"),
+            "Undoing a create would delete the OU. Delete it in Active Directory Users and Computers instead.",
+            new ChangeStep("OU", ["None"], [$"{name} in {ad.PlaceName(parent)}"]));
+        return new AdOu(row.Dn, name, ad.PathOf(row.Dn));
+    }
+
+    private static async Task AddOu(AdSession ad, string dn)
+    {
+        try
+        {
+            await ad.Connection.Add(dn, new Dictionary<string, object[]> { ["objectClass"] = ["organizationalUnit"] }, ad.Stop);
+        }
+        catch (LdapRefused e)
+        {
+            var place = ad.PlaceName(Ldap.Parent(dn));
+            throw new ToolProblem(e.Code switch
+            {
+                LdapRefused.EntryExists => $"An object named {Ldap.Name(dn)} already exists in {place}.",
+                LdapRefused.InsufficientRights => $"Access denied. {ad.Account} does not have permission to create OUs in {place}.",
+                _ => Explain(e, ad.Account),
+            });
+        }
+    }
+
     private void SaveDefault(DirectoryToolsFile before, Action<DirectoryToolsFile> change)
     {
         lock (file.Gate)

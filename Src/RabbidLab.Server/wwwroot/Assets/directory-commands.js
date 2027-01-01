@@ -151,7 +151,6 @@
   const COMMANDS = {
     open: free((page, rows) => R.directoryPanel.open(page, rows[0])),
     openobj: free((page, rows) => directory.openChanged(rows[0])),
-    'clear-sel': free((page) => directory.clearTicks(page)),
     attrs: free((page, rows) => openAttributes(rows[0])),
     copy: free(copy),
     export: free(exportRows),

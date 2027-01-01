@@ -31,7 +31,7 @@
 
     // they closed the login before anything was changed
     if (!done.length && !failed.length) {
-      return false;
+      return;
     }
 
     if (failed.length) {
@@ -40,7 +40,6 @@
     } else {
       await policy.changed(doneWords(done), more);
     }
-    return true;
   }
 
   // --- GPOs ---
@@ -51,7 +50,7 @@
     status[half] = !status[half];
 
     ask(`${word} ${half} configuration settings for ${gpo.name}?`, NEXT_REFRESH, 'Change', async () => {
-      await change(pathOf(gpo, 'status'), status, panel.body);
+      await change(pathOf(gpo, 'status'), status, policy.panel.cover());
       await policy.changed(`GPO status saved for ${gpo.name}.`);
     });
   }
@@ -61,8 +60,10 @@
     const links = length ? `It is linked to ${policy.locations(length)}. These links are also deleted.` : 'It is not linked.';
 
     ask(`Delete ${gpo.name}?`, `${links} A backup is made first, so it can be restored from Backups.`, 'Delete', async () => {
-      await change(pathOf(gpo, 'delete'), {}, panel.body);
-      panel.close();
+      await change(pathOf(gpo, 'delete'), {}, policy.panel.cover());
+      if (panel.shows('gpo', `gpos:${gpo.id}`)) {
+        panel.close();
+      }
       await policy.changed(`${gpo.name} deleted.`, 'A backup was saved under Backups.');
     });
   }
@@ -81,7 +82,7 @@
     const lead = `${names}. Their links are also deleted. Each GPO is backed up first.${skipped}`;
 
     ask(`Delete ${count(gpos.length, 'GPO')}?`, lead, 'Delete', async () => {
-      const isDone = await changeMany({
+      await changeMany({
         rows: gpos,
         changeOne: (gpo) => change(pathOf(gpo, 'delete')),
         noun: 'GPO',
@@ -89,9 +90,6 @@
         doneWords: (done) => `${count(done.length, 'GPO')} deleted.`,
         more: 'Backups were saved under Backups.',
       });
-      if (isDone) {
-        policy.clearTicks();
-      }
     });
   }
 
@@ -171,7 +169,7 @@
     const lead = `This cannot be undone.${used.length ? ` ${namesOf(used)} ${why} in use.` : ''}`;
 
     ask(`Delete ${nameOrCount(filters, 'WMI filter')}?`, lead, 'Delete', async () => {
-      const isDone = await changeMany({
+      await changeMany({
         rows: filters,
         changeOne: (filter) => change(
           `/api/gpo/wmi-filters/${encodeURIComponent(filter.id)}/delete`,
@@ -182,9 +180,6 @@
         verb: 'delete',
         doneWords: (done) => `${nameOrCount(done, 'WMI filter')} deleted.`,
       });
-      if (isDone) {
-        policy.clearTicks();
-      }
     });
   }
 

@@ -12,6 +12,7 @@
   const lists = {}; // what was read last, by page
   const more = {}; // by page, true when AD had more than it sent
   const totals = {}; // by page, how many it had when it was last read
+  const ticked = { users: new Set(), groups: new Set(), computers: new Set(), audit: new Set() }; // by page, the keys
   const open = { page: 'users', view: 'all', tab: '', problem: '' }; // problem is why it couldn't be read
   let places = null;
   let infoAsked = null;
@@ -67,6 +68,14 @@
     places ??= await R.get('/api/ad/places');
     return places;
   }
+
+  // one that was just made
+  function addPlace(place) {
+    places?.push(place);
+    places?.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  const contentsOf = (dn) => R.get(`/api/ad/browse?dn=${encodeURIComponent(dn)}`);
 
   function placeOption(place, selected) {
     const isSelected = place.dn === selected ? ' selected' : '';
@@ -134,6 +143,7 @@
     lists,
     more,
     totals,
+    ticked,
     open,
     KIND_ICONS,
     KIND_PAGES,
@@ -142,6 +152,9 @@
     account,
     forgetLists,
     accountChanged,
+    readPlaces,
+    addPlace,
+    contentsOf,
     fillPlaces,
     placePath,
     whereOf,

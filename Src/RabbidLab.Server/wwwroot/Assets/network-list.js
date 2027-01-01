@@ -252,6 +252,7 @@
     loading: () => !N.data() && !N.problem(),
     redraw: () => N.draw(),
     picked: () => picked.size,
+    clear: clearTicks,
   });
 
   const filterBar = R.filter.bar({
@@ -319,31 +320,29 @@
     drawTicks();
   }
 
-  function openPickedMenu() {
-    const pickedDevices = () => N.devices().filter((device) => picked.has(device.id));
-    const total = String(picked.size);
-    const news = pickedDevices().filter((device) => device.isNew).length;
+  function openPickedMenu(place, ids) {
+    const devices = N.devices().filter((device) => ids.has(device.id));
+    const total = String(devices.length);
+    const news = devices.filter((device) => device.isNew).length;
     const canScan = N.canScan();
 
-    const items = [
-      { act: 'export', label: 'Export selected' },
-      { act: 'clear', label: 'Clear selection' },
-    ];
+    const items = [{ act: 'export', label: 'Export to CSV' }];
     if (canScan) {
       items.unshift(
+        { act: 'edit', label: 'Edit…', disabled: devices.length !== 1 },
         { act: 'known', label: 'Mark as known', hint: news ? String(news) : '', disabled: !news },
         { act: 'again', label: 'Scan again', hint: total },
       );
       items.push('-', { act: 'forget', label: 'Remove from list…', hint: total, danger: true });
     }
     const run = {
-      known: () => N.markKnown(pickedDevices()),
-      again: () => N.scanAgain(pickedDevices()),
-      export: () => grid.csv(grid.sorted(pickedDevices()), 'network-selected'),
-      clear: clearTicks,
-      forget: () => N.forget(pickedDevices()),
+      edit: () => N.panel.edit(devices[0]),
+      known: () => N.markKnown(devices),
+      again: () => N.scanAgain(devices),
+      export: () => grid.csv(grid.sorted(devices), 'network-selected'),
+      forget: () => N.forget(devices),
     };
-    R.actions.open($('net-act'), { items, pick: (act) => run[act]() });
+    R.actions.open(place, { items, pick: (act) => run[act]() });
   }
 
   function openTag(value) {
@@ -375,7 +374,8 @@
       N.panel.toggle(row.dataset.netRow);
     }
   });
-  $('net-act').addEventListener('click', openPickedMenu);
+  $('net-act').addEventListener('click', () => openPickedMenu($('net-act'), picked));
+  R.grid.rightClick(table, 'netTick', () => picked, openPickedMenu);
 
   N.list = {
     draw,

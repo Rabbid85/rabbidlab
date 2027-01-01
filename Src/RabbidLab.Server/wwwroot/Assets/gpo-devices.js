@@ -269,6 +269,8 @@
       empty: () => (D.failed() ? 'Could not load the list.' : 'No computers yet.'),
       loading: D.reading,
       redraw: () => D.draw(),
+      picked: () => list.rows().length,
+      clear: () => list.clear(),
     });
     return grid;
   }
@@ -279,23 +281,14 @@
     grid: listGrid,
     rows: computers,
     changed: () => D.drawPicked(),
+    menu: openActions,
     open: (id) => D.open(id, 'gp'),
   });
 
-  function openActions(button) {
-    const ticked = list.rows();
-    R.actions.open(button, {
-      items: [
-        { act: 'gpupdate', label: 'Run gpupdate…', hint: String(ticked.length) },
-        { act: 'clear', label: 'Clear selection' },
-      ],
-      pick: (act) => {
-        if (act === 'gpupdate') {
-          D.run('gpupdate', list.rows());
-        } else {
-          list.clear();
-        }
-      },
+  function openActions(place, ticked) {
+    R.actions.open(place, {
+      items: [{ act: 'gpupdate', label: 'Run gpupdate…', hint: String(ticked.length) }],
+      pick: () => D.run('gpupdate', ticked),
     });
   }
 
@@ -312,7 +305,7 @@
     acts: {
       can: () => has('seats.actions'),
       count: () => list.rows().length,
-      open: openActions,
+      open: list.openMenu,
     },
   };
   D.onDraw('gplocal', list.draw);

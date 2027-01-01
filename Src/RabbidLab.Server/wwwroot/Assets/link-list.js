@@ -166,6 +166,10 @@
     empty: 'No links match the filter.',
     redraw: () => L.draw(),
     picked: () => L.picked.size,
+    clear() {
+      L.picked.clear();
+      drawTicks();
+    },
   });
 
   function drawTicks() {
@@ -195,29 +199,25 @@
     }
   });
 
-  function openActions() {
-    const links = L.pickedLinks();
+  function openActions(place, ids) {
+    const links = L.all.filter(({ id }) => ids.has(id));
     const isOne = links.length === 1;
     const canChangeAll = links.every(L.canChange);
     const canManage = has('links.edit');
-    const button = $('ln-act');
 
     const does = {
       open: () => L.openAll(links.map(({ url }) => url)),
       copy: () => R.copyText(links.map(({ url }) => url).join('\n'), isOne ? 'the link' : count(links.length, 'link')),
       edit: () => L.edit(links[0]),
-      all: () => L.showTo('all'),
-      roles: () => L.pickRoles(button, false),
-      me: L.showOnlyToYou,
-      move: ({ to }) => L.moveTo(to),
-      watch: () => L.setAlerts(true),
-      unwatch: () => L.setAlerts(false),
-      hide: L.hidePicked,
-      delete: L.deletePicked,
-      clear: () => {
-        L.picked.clear();
-        drawTicks();
-      },
+      all: () => L.showTo(links, 'all'),
+      roles: () => L.pickRoles(links, place.row || place, false),
+      me: () => L.showOnlyToYou(links),
+      move: ({ to }) => L.moveTo(links, to),
+      watch: () => L.setAlerts(links, true),
+      unwatch: () => L.setAlerts(links, false),
+      hide: () => L.hide(links),
+      export: () => grid.csv(grid.sorted(links), 'links'),
+      delete: () => L.delete(links),
     };
 
     const visibleTo = {
@@ -242,7 +242,7 @@
       ],
     };
 
-    R.actions.open(button, {
+    R.actions.open(place, {
       items: [
         { act: 'open', label: isOne ? 'Open in a new tab' : `Open ${links.length} in new tabs` },
         { act: 'copy', label: isOne ? 'Copy link' : `Copy ${links.length} links` },
@@ -252,12 +252,13 @@
         L.canAdd() && moveTo,
         canManage && has('sensors.edit') && alerts,
         { act: 'hide', label: 'Hide from your links', disabled: links.every(({ id }) => L.hidden.has(id)) },
-        { act: 'clear', label: 'Clear selection' },
+        { act: 'export', label: 'Export to CSV' },
         '-',
         L.canAdd() && { act: 'delete', label: 'Delete…', danger: true, disabled: !canChangeAll },
       ].filter(Boolean),
       pick: (act, item) => does[act](item),
     });
   }
-  $('ln-act').addEventListener('click', openActions);
+  $('ln-act').addEventListener('click', () => openActions($('ln-act'), L.picked));
+  R.grid.rightClick(table, 'lnTick', () => L.picked, openActions);
 })();

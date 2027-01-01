@@ -46,6 +46,9 @@ public sealed record NewAdGroup(
 /// <summary>made before the computer joins</summary>
 public sealed record NewAdComputer(string? Name, string? Ou, string? Description);
 
+/// <summary>In is the domain or the OU it goes in</summary>
+public sealed record NewAdOu(string? Name, string? In);
+
 /// <summary>null leaves a field alone, empty clears it</summary>
 public sealed record UserEdit(
     string? First,

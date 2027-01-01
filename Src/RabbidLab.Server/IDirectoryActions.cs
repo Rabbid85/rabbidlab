@@ -14,6 +14,8 @@ public interface IDirectoryActions
 
     Task<AdComputer> CreateComputer(NewAdComputer form, CancellationToken stop);
 
+    Task<AdOu> CreateOu(NewAdOu form, CancellationToken stop);
+
     Task SetFlag(string username, string flag, bool on, CancellationToken stop);
 
     /// <summary>works until that day ends, null for never</summary>

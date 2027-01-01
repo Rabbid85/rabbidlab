@@ -79,6 +79,7 @@
     empty: () => 'No images. Select Capture an image to make one from a reference computer.',
     loading: () => !data,
     picked: () => list.rows().length,
+    clear: () => list.clear(),
     redraw: draw,
   });
 
@@ -89,10 +90,9 @@
     rows,
     file: 'images-ticked',
     open: I.toggle('image', find, openPanel),
-    changed: () => {
-      R.grid.actions($('im-img-act'), list.rows().length, 'Select images first');
-      grid.recount();
-    },
+    button: $('im-img-act'),
+    tip: 'Select images first',
+    menu: openActions,
   });
 
   function draw() {
@@ -124,13 +124,12 @@
     draw();
   }
 
-  $('im-img-act').addEventListener('click', () => {
-    const picked = list.rows();
-    list.openActions($('im-img-act'), {
-      last: I.canManage() ? [{ act: 'delete', label: 'Delete…', hint: String(picked.length), danger: true }] : [],
-      pick: () => deleteImages(picked),
+  function openActions(place, images) {
+    list.openActions(place, images, {
+      last: I.canManage() ? [{ act: 'delete', label: 'Delete…', hint: String(images.length), danger: true }] : [],
+      pick: () => deleteImages(images),
     });
-  });
+  }
 
   // --- the side panel ---
   function factsOf(image) {

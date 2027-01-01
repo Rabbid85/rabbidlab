@@ -168,9 +168,12 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
   border-bottom: 1px solid var(--line);
 }
 
+/* with one tab there's nothing to pick. Deploy the client has no list, there it's the page's name */
+.page:not([data-at="deploy"]) .dbar:has(> .tabs2 > a:only-child) { display: none; }
+
 /* clear of the line under the tabs */
 .dbar + .dbar { margin-top: 14px; }
-.dbar .tabs2 { gap: 6px; margin: 0; border: 0; }
+.dbar .tabs2 { flex-wrap: wrap; gap: 0 6px; margin: 0; border: 0; }
 
 .dbar .tabs2 a {
   display: flex;
@@ -198,9 +201,6 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
   font: inherit;
   font-size: 13px;
 }
-
-/* the one beside Refresh and Export lines up with that box instead */
-.dbar > .vswitch { margin: 0 0 8px; }
 
 .dbar > .primary, .dbar > .small {
   display: inline-flex;

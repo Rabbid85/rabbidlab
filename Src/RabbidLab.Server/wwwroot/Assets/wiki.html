@@ -215,7 +215,7 @@
   <p>On <a href="#seats">Devices</a>, you can run scripts on computers, install missing Windows updates, or restart computers. Scripts are written in PowerShell or Command and run as SYSTEM.</p>
   <h3>Choose the computers</h3>
   <ul>
-    <li>For several computers, tick them, then select <b>Actions</b>. Shift-click selects a range.</li>
+    <li>For several computers, tick them, then select <b>Actions</b> or right-click one of them. Shift-click selects a range.</li>
     <li>For one computer, select it. <b>Actions</b> at the top of its panel has the same menu, and its <b>Run history</b> tab lists what ran on it.</li>
     <li>An offline computer receives a job when it is back online, for up to one day. After that, its result is <b>Was off</b>.</li>
   </ul>
@@ -286,7 +286,7 @@
     <li><b>Drives</b> shows its drives, disks, BitLocker and mapped drives, with <b>Free up space</b>, <b>Check for errors</b> and <b>Eject</b>.</li>
     <li><b>Screenshot</b> takes a picture of the screen of whoever is signed in. They see a note that IT took one.</li>
   </ul>
-  <p>In a list, each row has a tick and a menu button, and <b>Actions</b> in the bar does the same for every row that is ticked. The lists refresh while the tab is open.</p>
+  <p>In a list, each row has a tick and a menu button, and <b>Actions</b> in the bar does the same for every row that is ticked. Right-click a row for the same menu. The lists refresh while the tab is open.</p>
   <p>You are asked to verify your identity before a tool changes anything. Every change and every command is recorded in Activity and in the computer's Activity tab.</p>
   <p class="tip">Processes and Services require client 1.1.460 or later, the command line 1.1.461, running a command as someone who is signed in and the event log 1.1.462, and the other tools 1.1.466.</p>
 </article>
@@ -571,7 +571,8 @@
   <h3>Not now</h3>
   <p><b>Not now</b> on the setup card enables read-only mode for the whole server, after you verify your identity. Only admins whose role can set up the service account can enable it. Those admins, and users whose role has <b>View in read-only mode</b>, can view the Active Directory pages within their role's scope. Other users cannot until the service account is set up. In read-only mode, the pages read the domain as this server's computer account, which can read most of the directory, and no changes can be made until the service account is set up. Group Policy changes still work with domain admin credentials. Enabling or disabling read-only mode is recorded in Activity. To exit read-only mode, select <b>Disable read-only</b> in <a href="#settings/ad">Settings &gt; Active Directory</a>.</p>
   <h3>Select an OU</h3>
-  <p><b>Browse…</b> beside any OU list opens <b>Select an OU</b>, with the OUs listed on the left. An OU that contains other OUs expands when you select it. Type in <b>Find an OU</b> to search, then select <b>Use this OU</b>, or double-click the OU.</p>
+  <p><b>Browse…</b> beside any OU list opens <b>Select an OU</b>, with the OUs of the domain as a tree and what is in the selected one on the right. Type in <b>Find an OU</b> to search, then select the OU and the button at the bottom, or double-click the OU.</p>
+  <p><b>New OU</b> creates an OU in the selected one: enter its name and press Enter. It is shown where an OU can be created, such as New user, Move and the default OUs, to people with the <b>Create users, groups, computers and OUs</b> permission.</p>
   <h3>When sign-in fails</h3>
   <p>The server tests the service account every 15 minutes. If the password is rejected, or the account is locked out, disabled or expired, the Active Directory pages switch to read-only: lists and searches still work, read with this server's computer account, and changes are refused. The alert <b>Service account stopped working</b> is sent, and <a href="#settings/ad">Settings &gt; Active Directory</a> shows the problem with the button that fixes it:</p>
   <ul>
@@ -588,7 +589,7 @@
 
 <article data-key="dir-new-user" data-group="Active Directory" data-title="Create a user">
   <ol>
-    <li>Open <a href="#ad/users">Users</a> and select <b>New</b> at the top right. Its arrow has New user, New group and New computer on every Active Directory page.</li>
+    <li>Open <a href="#ad/users">Users</a> and select <b>New user</b>, beside <b>Actions</b> above the list. Its arrow has New user, New group and New computer on every Active Directory page.</li>
     <li>Enter the first and last name. The display name and username are filled in automatically; you can change them.</li>
     <li>Select the OU, and optionally enter an email address, job title and description.</li>
     <li>Leave <b>Generate password</b> selected, or select <b>Enter password</b>.</li>
@@ -609,15 +610,16 @@
 </article>
 
 <article data-key="dir-actions" data-group="Active Directory" data-title="Edit users, groups and computers">
-  <p>Select a row anywhere in the console (Users, Groups, Computers, Domain health, AD audit, Recycle Bin, Devices, Roles and people) to open it in a panel on the right. The panel shows the object's details, its groups (and a group's members), and buttons for common changes. Select the round <b>›</b> on the panel's edge, or the row again, to collapse the panel to a narrow strip on the right; select the strip or the row to expand it again. Each row also has a menu with every available change: open it from <b>⋯</b> at the end of the row, or right-click the row.</p>
+  <p>Select a row anywhere in the console (Users, Groups, Computers, Domain health, AD audit, Recycle Bin, Devices, Roles and people) to open it in a panel on the right. The panel shows the object's details, its groups (and a group's members), and buttons for common changes. Select the round <b>›</b> on the panel's edge, or the row again, to collapse the panel to a narrow strip on the right; select the strip or the row to expand it again. Right-click a row for a menu with every change you can make to it.</p>
   <ol>
-    <li>To change several objects at once, tick them on the left (Shift-click selects a range), then select <b>Actions</b> in the toolbar. It shows how many are selected.</li>
+    <li>To change several objects at once, tick them on the left (Shift-click selects a range), then select <b>Actions</b> in the toolbar, or right-click one of them. The bar shows how many are selected, and <b>Clear</b> beside it unticks them all. A right-click on a row that is not ticked opens the menu for that row only.</li>
     <li>Select a category: <b>Account</b> (enable, disable, unlock, expiration), <b>Password</b>, <b>Groups</b>, <b>Security</b> or <b>Organization</b> (edit properties, rename, move).</li>
     <li>Groups have <b>Members</b> (add, remove, copy from or to another group) and <b>Member of</b>. Computers have <b>Account</b>, <b>Groups</b> and <b>Organization</b>.</li>
     <li>The menu lists only the actions that apply. With several objects selected, each item shows how many of them it applies to.</li>
     <li>The panel's <b>Attributes</b> tab lists every attribute of the user, group or computer in Active Directory, as ADSI Edit shows them. Search filters the list, <b>Show empty</b> adds attributes with no value, and <b>Export</b> saves them as a CSV file. Each row's <b>⋯</b> (or a right-click) copies the attribute and, with the Edit attributes permission, edits or clears it. <b>Attribute browser</b> opens the same object in the Attribute browser.</li>
     <li>In the panel, <b>Member of</b> and a group's <b>Members</b> have a tick on each row and <b>Select all</b> above them. Tick some, then select <b>Remove</b> to remove them all at once; you are asked to confirm when more than one is selected. The cross on a row removes only that one.</li>
-    <li><b>Add to groups</b>, <b>Add members</b> and the remove and copy actions show a list with a tick on each item. Search to filter it, tick as many items as you need (<b>Select all shown</b> ticks every item in the filtered list), and the count shows at the bottom. Groups the object is already a member of, and existing members, are not listed.</li>
+    <li><b>Add to groups</b> and <b>Add members</b> show the OUs of the domain with what is in them. Tick users, groups or computers one by one, or tick an OU to select everything in it and then untick the ones you do not want. Members the group already has are ticked and cannot be changed. The bottom of the window shows who is selected.</li>
+    <li>The remove and copy actions show a list with a tick on each item. Search to filter it, and tick as many items as you need. <b>Select all shown</b> ticks every item in the filtered list.</li>
   </ol>
   <p>Protected and built-in accounts and groups can also be changed; Active Directory rejects any change the service account does not have permission to make. Some actions are never offered: changing the password or sign-in settings of the <span data-app>Rabbid Lab</span> service account, or deleting it (it would lock itself out); disabling, moving or deleting a domain controller; and deleting a built-in group. Every change is recorded in Activity.</p>
 </article>
@@ -634,8 +636,9 @@
   </ul>
   <p>The list has its own bar:</p>
   <ul>
-    <li><b>Actions</b> applies to the ticked rows, and shows how many are selected.</li>
+    <li><b>Actions</b> applies to the ticked rows, and shows how many are selected. Right-click a row for the same menu. <b>Export to CSV</b> in it saves the ticked rows.</li>
     <li><b>Group by</b> groups the rows under a heading for each value of the selected column, with a count. Select a heading to collapse or expand it. Select two columns to create nested groups.</li>
+    <li>The count shows how many rows are in the list and how many are ticked. <b>Clear</b> beside it unticks them all.</li>
     <li>The two buttons after the count switch between <b>Compact</b> rows (the default) and <b>Relaxed</b> rows.</li>
     <li>Select a column name to sort by it, and select it again to reverse the order. The <b>⋮</b> beside it sorts, pins the column to the left or right so it stays in place when the list scrolls horizontally, groups by the column or hides it. <b>Autosize all columns</b> fits every column to its contents, and <b>Choose columns</b> sets which columns show. Drag the edge of a column name to resize the column; double-click the edge to fit the column to its contents.</li>
     <li>The button at the end of the column names sets which columns the list shows, such as email, job title, office, manager, OU or password dates. <b>Reset columns, order, widths and sort</b> restores the defaults.</li>
@@ -678,15 +681,21 @@
 <article data-key="dir-groups" data-group="Active Directory" data-title="Create groups and manage members">
   <h3>Create a group</h3>
   <ol>
-    <li>Open <a href="#ad/groups">Groups</a> and select <b>New</b>, or select <b>New group</b> from its arrow.</li>
+    <li>Open <a href="#ad/groups">Groups</a> and select <b>New group</b>, beside <b>Actions</b> above the list.</li>
     <li>Enter a name, and select the OU, the group scope (Global is typical) and the group type (Security for permissions, Distribution for email only).</li>
     <li>Select <b>Create group</b>.</li>
   </ol>
   <h3>Add or remove members</h3>
   <ol>
     <li>Select the group. Its panel lists its members under Members.</li>
-    <li>Select <b>Add members</b>, tick the users, groups or computers to add, then select <b>Add members</b> again to confirm.</li>
+    <li>Select <b>Add members</b> and tick the users, groups or computers to add. Tick an OU to select everything in it. Then select the button at the bottom, which says how many members it adds.</li>
     <li>To remove a member, select the cross beside it.</li>
+  </ol>
+  <h3>Several members and several groups</h3>
+  <ol>
+    <li>Tick users in <a href="#ad/users">Users</a> or computers in <a href="#ad/computers">Computers</a>. A strip opens under the list, and the ticks stay when you go to another list.</li>
+    <li>Tick the groups in <a href="#ad/groups">Groups</a>. You can also choose the members and the groups in the strip itself.</li>
+    <li>Select <b>Add</b> or <b>Remove</b> in the strip. It says how many of them are in those groups already.</li>
   </ol>
   <p>You can also change a user's group memberships from their panel in <a href="#ad/users">Users</a>.</p>
   <p class="tip"><a href="#ad/groups/empty">Empty groups</a> lists groups with no members, for cleanup.</p>
@@ -1058,7 +1067,7 @@
 
 <article data-key="people" data-group="Access" data-title="Assign roles">
   <ol>
-    <li>Open <a href="#settings/people">Roles and people</a> and select <b>Give a role</b>.</li>
+    <li>Open <a href="#settings/people">Roles and people</a> and select <b>Give a role</b> on the <b>Assignments</b> or <b>People</b> tab.</li>
     <li>Search for an Active Directory group, a user or a local account, and select it.</li>
     <li>Select the role. Roles in your own tier or higher cannot be selected.</li>
     <li>Under <b>Where</b>, select <b>Entire domain</b>, or <b>Only these OUs</b> and add the OUs its Active Directory tasks work in. Child OUs are included.</li>
@@ -1073,7 +1082,7 @@
 <article data-key="local-signin" data-group="Access" data-title="Local accounts">
   <p>Local accounts in <span data-app>Rabbid Lab</span> are sign-in accounts that belong to <span data-app>Rabbid Lab</span>, separate from Windows and AD. Use them when there is no domain, or as a fallback if AD is unavailable.</p>
   <ol>
-    <li>In <a href="#settings/people">Roles and people</a>, select <b>New local account</b>.</li>
+    <li>In <a href="#settings/people">Roles and people</a>, open the <b>Local accounts</b> tab and select <b>New local account</b>.</li>
     <li>Enter a username and a password of at least 8 characters, and select <b>Create account</b>. It has the User role.</li>
     <li>Select <b>Give a role</b> in its panel to give it more roles.</li>
   </ol>
@@ -1180,7 +1189,7 @@
     <li>The view button at the right end of the tabs' line says the view you are on. It opens the seven views, each with a small picture of your own links that way: <b>Panels</b> (a panel per group, its links as cards with their response time, when you last opened them and whether alerts are on), <b>No boxes</b> (the logo, the name and the address), <b>Big logos</b> (the links you opened lately first; with a search typed, Enter opens the first link it leaves), <b>Pictures</b> (a picture of each page, drawn in its site's colour, with when you last opened it), <b>Board</b>, <b>Folders</b> and <b>List</b>. Your view is kept with your account, so it follows you to any browser.</li>
     <li>On the <b>Board</b>, select <b>Arrange</b> beside a group's name, then select a link to change its size: small (the logo and the name), wide (what it is and the address too) or big (its figures too, as picked in Edit). Select <b>Done</b> when it is right. Sizes are kept for you alone.</li>
     <li>In <b>Folders</b> each group is a folder showing its first nine logos, with a red count when links in it are down. Select a folder to open it over the page; select outside it, its cross or press Escape to close it.</li>
-    <li>In <b>List</b> every link is a row with its state, description, address, group, alerts and response time; <b>Columns</b> adds when you last opened it and more. Select a row to open the link in a new tab. Tick rows and select <b>Actions</b> to change several at once. Sort, resize and choose the columns as in any other list.</li>
+    <li>In <b>List</b> every link is a row with its state, description, address, group, alerts and response time; <b>Columns</b> adds when you last opened it and more. Select a row to open the link in a new tab. Tick rows and select <b>Actions</b>, or right-click one, to change several at once. Sort, resize and choose the columns as in any other list.</li>
     <li>The <b>Group</b> chip in the filter bar shows only the groups you tick.</li>
   </ul>
 </article>

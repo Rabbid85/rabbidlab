@@ -34,6 +34,40 @@ public sealed class DirectorySetupTests : DirectoryToolsTestsBase
     }
 
     [Fact]
+    public async Task A_new_OU_goes_in_the_domain_or_in_another_OU_and_shows_up_with_the_rest()
+    {
+        await Connect();
+        var none = CancellationToken.None;
+
+        var berlin = await tools.CreateOu(new NewAdOu(" Berlin, Office ", $"OU=People,{Lab}"), none);
+
+        Assert.Equal(new AdOu($@"OU=Berlin\, Office,OU=People,{Lab}", "Berlin, Office", "Lab / People / Berlin, Office"), berlin);
+        Assert.Contains(berlin, await tools.Places(none));
+    }
+
+    [Fact]
+    public async Task An_OU_is_refused_with_the_reason()
+    {
+        await Connect();
+        ad.Add($"CN=Printers,{Lab}", ("objectClass", "container"), ("cn", "Printers"));
+
+        async Task<string> Why(string name, string place) =>
+            (await Refused(() => tools.CreateOu(new NewAdOu(name, place), CancellationToken.None))).Message;
+
+        Assert.Equal("OU names must be 1 to 64 characters.", await Why(" ", Lab));
+        Assert.Equal("The service account can only create OUs in Lab.", await Why("Berlin", Other));
+        Assert.Contains("Lab / Printers is a container", await Why("Berlin", $"CN=Printers,{Lab}"));
+
+        void RefuseWith(int code) =>
+            ad.Fail = operation => operation.StartsWith("add", StringComparison.Ordinal) ? new LdapRefused(code, "") : null;
+
+        RefuseWith(LdapRefused.EntryExists);
+        Assert.Equal("An object named People already exists in Lab.", await Why("People", Lab));
+        RefuseWith(LdapRefused.InsufficientRights);
+        Assert.Contains("does not have permission to create OUs in Lab", await Why("Berlin", Lab));
+    }
+
+    [Fact]
     public async Task Groups_for_new_users_the_OU_for_offboarded_users_and_the_archive_share_are_checked_kept_and_cleared()
     {
         await Connect();
